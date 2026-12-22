@@ -6,6 +6,7 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/admin/domain/repositories/admin_repository.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
@@ -108,6 +109,8 @@ double _amount(String s) => double.parse(
 );
 
 void main() {
+  setUpAll(CairoClock.ensureInitialized); // as main.dart does
+
   setUp(() {
     MissingCheckOutRule.debugReset();
     sl.allowReassignment = true;

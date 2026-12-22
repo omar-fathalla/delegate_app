@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:material_ui/material_ui.dart';
@@ -118,11 +119,16 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       await MissingCheckOutRule.ensureLoaded(HRMonthlyPayrollScreen._firestore);
 
       // 1. Fetch Company Payroll Configuration
+      String? zone;
       try {
         final configDoc = await HRMonthlyPayrollScreen._firestore
             .collection('company_payroll_configs')
             .doc(widget.hrDelegate.companyUID)
             .get();
+        zone = CompanyClock.zoneFor(
+          timeZone: configDoc.data()?['timeZone'],
+          currency: configDoc.data()?['currency'],
+        );
 
         if (configDoc.exists && configDoc.data() != null) {
           _companyPayrollConfig = CompanyPayrollConfigModel.fromFirestore(
@@ -234,6 +240,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             penalties: penaltiesByDelegateId[d.uid] ?? const [],
             month: _selectedMonth,
             now: now,
+            zone: zone,
           ),
       ];
 

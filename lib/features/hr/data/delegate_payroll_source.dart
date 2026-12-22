@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/data/models/company_payroll_config_model.dart';
@@ -65,7 +66,7 @@ class DelegatePayrollSource {
           .get(),
     ]);
 
-    final config = results[0] as CompanyPayrollConfig;
+    final (config, zone) = results[0] as (CompanyPayrollConfig, String);
     final wallet = results[1] as Map<String, dynamic>;
     final attendance = [
       for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs)
@@ -90,6 +91,7 @@ class DelegatePayrollSource {
       penalties: penalties,
       month: m,
       now: at,
+      zone: zone,
     );
 
     return DelegatePayrollEstimate(
@@ -98,18 +100,27 @@ class DelegatePayrollSource {
     );
   }
 
-  /// Company policy; the default policy when it is missing (as on the HR
+  /// Company policy and zone; the default policy when it is missing (as on the HR
   /// screen). A read error is not hidden: the estimate would be wrong.
-  Future<CompanyPayrollConfig> _config(String company) async {
-    if (company.isEmpty)
-      return DelegatePayrollCalculator.defaultConfig(company);
+  Future<(CompanyPayrollConfig, String)> _config(String company) async {
+    final fallback = (
+      DelegatePayrollCalculator.defaultConfig(company),
+      CompanyClock.zoneFor(),
+    );
+    if (company.isEmpty) return fallback;
     final doc = await _db
         .collection('company_payroll_configs')
         .doc(company)
         .get();
-    if (!doc.exists || doc.data() == null)
-      return DelegatePayrollCalculator.defaultConfig(company);
-    return CompanyPayrollConfigModel.fromFirestore(doc);
+    final data = doc.data();
+    if (!doc.exists || data == null) return fallback;
+    return (
+      CompanyPayrollConfigModel.fromFirestore(doc),
+      CompanyClock.zoneFor(
+        timeZone: data['timeZone'],
+        currency: data['currency'],
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> _wallet(Delegate delegate) async {

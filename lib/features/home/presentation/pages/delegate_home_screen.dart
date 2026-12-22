@@ -3,6 +3,7 @@ import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/hr/presentation/hr_account_pages.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
@@ -1013,21 +1014,13 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
           .where('status', isEqualTo: 'approved')
           .getResilient(forceServer: forceRefresh);
 
+      // TAS-1114: a leave counts only its days up to today.
       final now = _getTrustedNow();
-      int count = 0;
-      for (final doc in leavesSnap.docs) {
-        final data = doc.data();
-        if (data['isHourly'] == true) continue;
-        final start = data['startDate'];
-        if (start is Timestamp) {
-          final date = start.toDate();
-          if (date.year == now.year && date.month == now.month) {
-            final days = (data['daysCount'] as num?)?.toInt() ?? 1;
-            count += days;
-          }
-        }
-      }
-      approvedLeaves = count;
+      approvedLeaves = LeaveDays.approvedInMonth(
+        leavesSnap.docs.map((d) => d.data()),
+        month: now,
+        now: now,
+      );
     } catch (_) {}
 
     // 3. Remote fetch: every session of the current month across all
