@@ -33,7 +33,7 @@ void main() {
       'salary',
       'help_videos',
       'tasks',
-      'penalty_rules_catalog',
+      // No fines catalog for the delegate (TAS-1117).
       'penalties',
       'org_switch',
       'settings',

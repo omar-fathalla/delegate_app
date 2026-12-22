@@ -61,11 +61,9 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/assert-main-menu-item.yaml
     env:
-      MENU_ITEM: "لائحة الغرامات والجزاءات(\\n.*)?"
-- runFlow:
-    file: ../subflows/assert-main-menu-item.yaml
-    env:
       MENU_ITEM: "نظام الغرامات والمخالفات(\\n.*)?"
+# TAS-1117: the fines catalog sat right above it; hidden from the supervisor.
+- assertNotVisible: "لائحة الغرامات والجزاءات(\\n.*)?"
 - runFlow:
     file: ../subflows/assert-main-menu-item.yaml
     env:

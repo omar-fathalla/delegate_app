@@ -3,6 +3,7 @@ import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/analytics_events.dart';
 import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_policy.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
@@ -129,12 +130,13 @@ List<(String, IconData, IconData, String)> delegateMenuEntries({
       l10n.helpVideosTitle,
     ),
     ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
-    (
-      'penalty_rules_catalog',
-      Icons.menu_book_outlined,
-      Icons.menu_book_rounded,
-      l10n.violationsPolicy,
-    ),
+    if (canViewPenaltyCatalog(role))
+      (
+        'penalty_rules_catalog',
+        Icons.menu_book_outlined,
+        Icons.menu_book_rounded,
+        l10n.violationsPolicy,
+      ),
     ('penalties', Icons.gavel_outlined, Icons.gavel_rounded, l10n.myViolations),
     if (role == UserRole.superAdmin)
       (
