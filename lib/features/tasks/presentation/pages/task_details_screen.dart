@@ -132,7 +132,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   int get _checklistLeft => _task.checklist.where((i) => !i.isCompleted).length;
 
   Future<void> _toggleChecklistItem(TaskChecklistItem item, bool done) async {
-    final by = _viewerId;
+    // The id the rules accept as the caller, as for proofs (TAS-1109).
+    final by = _selfWriteId;
     if (by == null || by.isEmpty || _checklistBusy != null) return;
     final before = _task;
     setState(() {

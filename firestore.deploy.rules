@@ -1190,9 +1190,10 @@ let d = request.resource.data;
 let ids = resource.data.get('checklistIds', []);
 let k = d.get('checklistLastItem', '');
 let done = d.get('checklistDone', {});
+let dk = done.diff(resource.data.get('checklistDone', {})).affectedKeys();
 return !ch.hasAny(['checklistDone', 'checklistLastItem'])
-|| (k in ids && done.keys().hasOnly(ids)
-&& done.diff(resource.data.get('checklistDone', {})).affectedKeys().hasOnly([k])
+|| (k in ids && done.keys().hasOnly(ids) && dk.hasOnly([k]) && dk.hasAll([k])
+&& resource.data.get('status', '') in ['pending', 'inProgress']
 && (!(k in done) || (done[k].keys().hasOnly(['at', 'by'])
 && done[k].at == request.time && ownsDelegateId(done[k].by))));
 }
@@ -1215,6 +1216,13 @@ return taskDelegateTarget()
 && (!ch.hasAny(['status'])
 || request.resource.data.status in ['pending', 'inProgress', 'completed']);
 }
+function taskStaffTicksOk() {
+let dd = request.resource.data.get('checklistDone', {})
+.diff(resource.data.get('checklistDone', {}));
+return dd.addedKeys().size() == 0 && dd.changedKeys().size() == 0
+&& !request.resource.data.diff(resource.data).affectedKeys()
+.hasAny(['checklistLastItem']);
+}
 function taskStaffCanUpdate() {
 let scope = taskStaffScope(resource.data.get('companyId', ''));
 let isSender = resource.data.get('createdBy', '') == request.auth.uid;
@@ -1224,6 +1232,7 @@ return scope > 0
 && (scope == 1 || (taskKeepsSender()
 && (isSender || !taskTouchesSenderKeys())))
 && taskImageChangeOk()
+&& taskStaffTicksOk()
 && canAssign;
 }
 function taskCanUpdate() {

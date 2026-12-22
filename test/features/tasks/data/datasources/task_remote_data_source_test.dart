@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tasks/data/datasources/task_remote_data_source.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,44 @@ void main() {
         expect(doc.data()!['title'], equals('Test Task'));
       },
     );
+    // TAS-1105: the create path rebuilt the model field by field and left
+    // the checklist out, so a task sent with steps was saved without them.
+    test('keeps the checklist steps and the require-all flag', () async {
+      final withSteps = TaskModel.fromEntity(
+        tTaskModel.copyWith(
+          checklist: const [
+            TaskChecklistItem(id: 'sa1', title: 'Check shelf'),
+            TaskChecklistItem(id: 'sb2', title: 'Count stock'),
+            TaskChecklistItem(id: 'sc3', title: 'Take photo'),
+          ],
+          requireAllChecklistItems: true,
+        ),
+      );
+
+      final result = await dataSource.createTask('org123', withSteps);
+
+      final data =
+          (await fakeFirestore
+                  .collection('organizations')
+                  .doc('org123')
+                  .collection('tasks')
+                  .doc(result.uid)
+                  .get())
+              .data()!;
+      expect(data['checklist'], [
+        {'id': 'sa1', 'title': 'Check shelf'},
+        {'id': 'sb2', 'title': 'Count stock'},
+        {'id': 'sc3', 'title': 'Take photo'},
+      ]);
+      expect(data['checklistIds'], ['sa1', 'sb2', 'sc3']);
+      expect(data['requireAllChecklistItems'], isTrue);
+      expect(data.containsKey('checklistDone'), isFalse);
+      expect(result.checklist.map((i) => i.title), [
+        'Check shelf',
+        'Count stock',
+        'Take photo',
+      ]);
+    });
   });
 
   group('updateTaskStatus', () {
