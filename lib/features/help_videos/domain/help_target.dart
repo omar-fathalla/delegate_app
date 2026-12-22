@@ -17,6 +17,7 @@ const _delegateTargets = <String, HelpTarget>{
   'tasks': HelpTarget.menu('tasks'),
   'penalties': HelpTarget.menu('penalties'),
   'profile': HelpTarget.menu('profile'),
+  'salary': HelpTarget.menu('salary'),
   'settings': HelpTarget.menu('settings'),
 };
 
