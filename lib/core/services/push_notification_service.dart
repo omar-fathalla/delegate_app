@@ -269,7 +269,15 @@ class PushNotificationService {
     );
   }
 
+  /// The last FCM message a tap opened. On Android `getInitialMessage()`
+  /// returns a tapped message again on the next call (from the activity's
+  /// intent), so the next user to sign in would land on it.
+  String? _lastTapId;
+
   void _handleNotificationTap(RemoteMessage message, String source) {
+    final id = message.messageId;
+    if (source == 'initial' && id != null && id == _lastTapId) return;
+    _lastTapId = id;
     _logTap(source, message.data['type']?.toString(), message.messageId);
     onNotificationTap?.call(message.data);
   }
