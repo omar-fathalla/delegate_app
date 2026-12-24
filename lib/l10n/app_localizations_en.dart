@@ -13111,4 +13111,115 @@ class AppLocalizationsEn extends AppLocalizations {
   String filterUnboundCount(String count) {
     return 'Available $count';
   }
+
+  @override
+  String get supervisorPhotosTitle => 'Photo system';
+
+  @override
+  String get supervisorTabPhotoPermissions => 'Photo permissions';
+
+  @override
+  String get supervisorAttendanceLog => 'Attendance log';
+
+  @override
+  String get supervisorSearchDelegate => 'Search by delegate name';
+
+  @override
+  String get supervisorFilterTooltip => 'Filter';
+
+  @override
+  String get supervisorExportTooltip => 'Export to Excel';
+
+  @override
+  String get supervisorPreviousDay => 'Previous day';
+
+  @override
+  String get supervisorNextDay => 'Next day';
+
+  @override
+  String get supervisorPickDay => 'Pick a day';
+
+  @override
+  String get supervisorThisMonth => 'This month';
+
+  @override
+  String get supervisorPermissionWaiting => 'Waiting for approval';
+
+  @override
+  String get supervisorCheckIn => 'Check-in';
+
+  @override
+  String get supervisorCheckOut => 'Check-out';
+
+  @override
+  String supervisorAdjustedBy(String name) {
+    return 'By $name';
+  }
+
+  @override
+  String get supervisorApprovedBy => 'Approved by: ';
+
+  @override
+  String get supervisorSecurityCheck => 'Security check of the record';
+
+  @override
+  String get supervisorGeofenceCheck => 'Check-in location check';
+
+  @override
+  String supervisorBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+      zero: 'No branches',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filterPresentCount(String count) {
+    return 'Present $count';
+  }
+
+  @override
+  String filterDepartedCount(String count) {
+    return 'Checked out $count';
+  }
+
+  @override
+  String filterAbsentCount(String count) {
+    return 'Absent $count';
+  }
+
+  @override
+  String filterLeaveCount(String count) {
+    return 'On leave $count';
+  }
+
+  @override
+  String filterViolationCount(String count) {
+    return 'Violations $count';
+  }
+
+  @override
+  String filterActiveCount(String count) {
+    return 'Active $count';
+  }
+
+  @override
+  String filterWaitingCount(String count) {
+    return 'Pending $count';
+  }
+
+  @override
+  String filterExpiredCount(String count) {
+    return 'Expired $count';
+  }
+
+  @override
+  String get supervisorAllDelegates => 'All delegates';
+
+  @override
+  String get sppPermissionTitle => 'Photo permission';
 }

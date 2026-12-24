@@ -10,7 +10,8 @@ import 'package:material_ui/material_ui.dart';
 bool supervisorTabsScroll(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.15;
 
-/// A [Tab] with its pending count after the label; no badge at 0.
+/// A [Tab] with its pending count after the label; no badge at 0. On a narrow
+/// phone the label shrinks a little and is never cut.
 class SupervisorCountTab extends StatelessWidget {
   const SupervisorCountTab({super.key, required this.label, this.count});
 
@@ -20,23 +21,26 @@ class SupervisorCountTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = this.count;
-    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final text = Text(label, maxLines: 1);
     return Tab(
-      child: count == null
-          ? text
-          : ValueListenableBuilder<int>(
-              valueListenable: count,
-              builder: (context, n, _) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(child: text),
-                  if (n > 0) ...[
-                    const SizedBox(width: TashilSpacing.sm),
-                    Badge(label: Text(Bidi.ltr('$n'))),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: count == null
+            ? text
+            : ValueListenableBuilder<int>(
+                valueListenable: count,
+                builder: (context, n, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    text,
+                    if (n > 0) ...[
+                      const SizedBox(width: TashilSpacing.sm),
+                      Badge(label: Text(Bidi.ltr('$n'))),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

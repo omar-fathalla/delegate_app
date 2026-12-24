@@ -289,6 +289,20 @@ class HRAttendanceViewData {
   /// Reloads delegates, branches and attendance and clears [errorMessage].
   final Future<void> Function()? onReload;
 
+  /// [allRecords] of the selected chain and branch: what the status counts
+  /// are made of (TAS-1130).
+  final List<HRAttendanceRecord> scopedRecords;
+
+  /// The tab's own exports and record actions, for a view that shows them
+  /// (the company supervisor's «سجل الحضور», TAS-1130).
+  final VoidCallback? onExportDaily;
+  final VoidCallback? onExportMonthly;
+  final ValueChanged<HRAttendanceRecord>? onSecurityDetails;
+  final ValueChanged<HRAttendanceRecord>? onInspectGeofence;
+  final ValueChanged<HRAttendanceRecord>? onOpenMap;
+  final ValueChanged<HRAttendanceRecord>? onCall;
+  final ValueChanged<HRAttendanceRecord>? onWhatsApp;
+
   const HRAttendanceViewData({
     required this.isLoading,
     required this.errorMessage,
@@ -311,6 +325,14 @@ class HRAttendanceViewData {
     this.branchesByName = const {},
     this.recordsDay,
     this.onReload,
+    this.scopedRecords = const [],
+    this.onExportDaily,
+    this.onExportMonthly,
+    this.onSecurityDetails,
+    this.onInspectGeofence,
+    this.onOpenMap,
+    this.onCall,
+    this.onWhatsApp,
   });
 }
 
@@ -1162,7 +1184,32 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     allRecords: _records,
     branchesByName: _branchesByName,
     onReload: _loadInitialData,
+    scopedRecords: _scopedRecords,
+    onExportDaily: _exportDailyToExcel,
+    onExportMonthly: _exportMonthlyConsolidatedToExcel,
+    onSecurityDetails: (r) => _showTrustScoreDialog(context, r),
+    onInspectGeofence: (r) => _showGeofenceInspectionDialog(context, r),
+    onOpenMap: (r) => _openGoogleMaps(r.latitude!, r.longitude!),
+    onCall: (r) => _callPhone(r.delegate.phoneNumber),
+    onWhatsApp: (r) => _openWhatsApp(r.delegate.phoneNumber),
   );
+
+  /// The records of the selected chain and branch, for the status counts.
+  List<HRAttendanceRecord> get _scopedRecords => _records.where((record) {
+    if (_selectedChain != 'all') {
+      final matchesOrg =
+          record.delegate.organizationName == _selectedChain ||
+          record.delegate.allOrganizationNames.contains(_selectedChain);
+      final branchObj =
+          _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
+      final matchesBranchOrg = branchObj?.organizationName == _selectedChain;
+      if (!matchesOrg && !matchesBranchOrg) return false;
+    }
+    if (_selectedBranch != 'all' && record.branchName != _selectedBranch) {
+      return false;
+    }
+    return true;
+  }).toList();
 
   List<HRAttendanceRecord> get _filteredRecords {
     final query = _searchController.text.trim().toLowerCase();
@@ -2311,21 +2358,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     final isDesktop = screenWidth >= 1050;
 
     // Base records scoped to selected Chain and Branch for the KPI counts
-    final baseRecords = _records.where((record) {
-      if (_selectedChain != 'all') {
-        final matchesOrg =
-            record.delegate.organizationName == _selectedChain ||
-            record.delegate.allOrganizationNames.contains(_selectedChain);
-        final branchObj =
-            _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
-        final matchesBranchOrg = branchObj?.organizationName == _selectedChain;
-        if (!matchesOrg && !matchesBranchOrg) return false;
-      }
-      if (_selectedBranch != 'all' && record.branchName != _selectedBranch) {
-        return false;
-      }
-      return true;
-    }).toList();
+    final baseRecords = _scopedRecords;
 
     final totalCount = baseRecords.length;
     final presentCount = baseRecords.where((r) => r.isPresent).length;

@@ -252,6 +252,50 @@ String buildAttendanceAdjustmentsCsv({
   return buffer.toString();
 }
 
+/// The log, its filters and its actions, for a view that draws them its own
+/// way (the company supervisor's «سجل الحضور», TAS-1130).
+class HrAdjustmentsViewData {
+  const HrAdjustmentsViewData({
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRetry,
+    required this.allRecords,
+    required this.records,
+    required this.searchController,
+    required this.reasons,
+    required this.reason,
+    required this.onReasonChanged,
+    required this.period,
+    required this.onPeriodChanged,
+    required this.onExport,
+    required this.onOpen,
+    required this.photoUrlOf,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+  final VoidCallback onRetry;
+
+  /// The company's whole log, newest first.
+  final List<AttendanceAdjustmentRecord> allRecords;
+
+  /// [allRecords] after the search, reason and period filters.
+  final List<AttendanceAdjustmentRecord> records;
+  final TextEditingController searchController;
+  final Set<String> reasons;
+
+  /// `all` or one of [reasons].
+  final String reason;
+  final ValueChanged<String> onReasonChanged;
+
+  /// `all`, `today`, `this_week` or `this_month`.
+  final String period;
+  final ValueChanged<String> onPeriodChanged;
+  final VoidCallback onExport;
+  final ValueChanged<AttendanceAdjustmentRecord> onOpen;
+  final String? Function(AttendanceAdjustmentRecord) photoUrlOf;
+}
+
 class HRAttendanceAdjustmentsScreen extends StatefulWidget {
   final Delegate hrDelegate;
   final bool showAppBar;
@@ -261,12 +305,16 @@ class HRAttendanceAdjustmentsScreen extends StatefulWidget {
   /// (TAS-146). Shown as a chip the user can clear.
   final HrAdjustmentsDelegateFilter? delegateFilter;
 
+  /// Draws the log only, without this screen's header, tabs and controls.
+  final Widget Function(BuildContext, HrAdjustmentsViewData)? viewBuilder;
+
   const HRAttendanceAdjustmentsScreen({
     super.key,
     required this.hrDelegate,
     this.showAppBar = true,
     this.initialDelegateUID,
     this.delegateFilter,
+    this.viewBuilder,
   });
 
   /// Tests swap in a fake Firestore for the reads.
@@ -476,26 +524,75 @@ class _HRAttendanceAdjustmentsScreenState
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isWide = MediaQuery.of(context).size.width >= 900;
-
-    // Strict multi-tenant query
+  /// Strict multi-tenant query.
+  Query<Map<String, dynamic>> _logQuery() {
     final db =
         HRAttendanceAdjustmentsScreen.debugFirestore?.call() ??
         FirebaseFirestore.instance;
-    Query<Map<String, dynamic>> query = db.collection(
-      kAttendanceAdjustmentLogsCollection,
-    );
+    final log = db.collection(kAttendanceAdjustmentLogsCollection);
+    final companyUID = widget.hrDelegate.companyUID;
+    return companyUID.isEmpty
+        ? log
+        : log.where('companyUID', isEqualTo: companyUID);
+  }
 
-    if (widget.hrDelegate.companyUID.isNotEmpty) {
-      query = query.where(
-        'companyUID',
-        isEqualTo: widget.hrDelegate.companyUID,
+  /// [HRAttendanceAdjustmentsScreen.viewBuilder] only: one listener for the
+  /// screen's life, so typing in the search never reads the log again.
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _viewStream = _logQuery()
+      .snapshots();
+
+  Widget _buildView(
+    Widget Function(BuildContext, HrAdjustmentsViewData) builder,
+  ) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    key: ValueKey(_loadAttempt),
+    stream: _viewStream,
+    builder: (context, snapshot) {
+      final all = [
+        for (final doc in snapshot.data?.docs ?? const [])
+          AttendanceAdjustmentRecord.fromFirestore(doc),
+      ]..sort((a, b) => b.adjustedAt.compareTo(a.adjustedAt));
+      final records = _filterRecords(all);
+      final error = snapshot.error;
+      return builder(
+        context,
+        HrAdjustmentsViewData(
+          isLoading: snapshot.connectionState == ConnectionState.waiting,
+          errorMessage: error == null
+              ? null
+              : hrAdjustmentsLoadErrorMessage(_l10n, error),
+          onRetry: () => setState(() {
+            _loadAttempt++;
+            _viewStream = _logQuery().snapshots();
+          }),
+          allRecords: all,
+          records: records,
+          searchController: _searchController,
+          reasons: {
+            for (final r in all)
+              if (r.reason.isNotEmpty) r.reason,
+          },
+          reason: _selectedReasonFilter,
+          onReasonChanged: (v) => setState(() => _selectedReasonFilter = v),
+          period: _selectedPeriodFilter,
+          onPeriodChanged: (v) => setState(() => _selectedPeriodFilter = v),
+          onExport: () => _exportToCSV(records),
+          onOpen: _showRecordDetailsModal,
+          photoUrlOf: (r) =>
+              r.delegatePhotoUrl ??
+              _delegatesByUid[r.delegateUID]?.personalPhotoUrl,
+        ),
       );
-    }
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final viewBuilder = widget.viewBuilder;
+    if (viewBuilder != null) return _buildView(viewBuilder);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isWide = MediaQuery.of(context).size.width >= 900;
+    final query = _logQuery();
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,

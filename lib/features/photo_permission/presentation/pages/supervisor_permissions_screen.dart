@@ -25,6 +25,42 @@ import 'package:delegate_app/injection_container.dart' as di;
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 
+/// The company's permissions, for a view that draws them its own way (the
+/// company supervisor's «نظام الصور», TAS-1130).
+class PhotoPermissionsViewData {
+  const PhotoPermissionsViewData({
+    required this.isLoading,
+    required this.errorMessage,
+    required this.permissions,
+    required this.onRefresh,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+  final List<PhotoPermission> permissions;
+  final Future<void> Function() onRefresh;
+}
+
+/// The «request photo permission» sheet over the [PhotoPermissionBloc] of
+/// [context].
+void showSupervisorPhotoRequestSheet(
+  BuildContext context,
+  Delegate supervisor,
+) {
+  // TAS-961: colour, shape and drag handle from the sheet theme.
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => BlocProvider.value(
+      value: context.read<PhotoPermissionBloc>(),
+      child: SupervisorPhotoRequestSheet(
+        supervisorDelegate: supervisor,
+        parentContext: context,
+      ),
+    ),
+  );
+}
+
 class SupervisorPermissionsScreen extends StatefulWidget {
   final Delegate supervisorDelegate;
   final bool showAppBar;
@@ -32,11 +68,16 @@ class SupervisorPermissionsScreen extends StatefulWidget {
   /// TAS-584: the request a tapped push is about; shown first and outlined.
   final String? focusPermissionId;
 
+  /// Draws the list only, inside another page: no app bar, no button. That
+  /// page owns the bloc and has already asked it to load.
+  final Widget Function(BuildContext, PhotoPermissionsViewData)? viewBuilder;
+
   const SupervisorPermissionsScreen({
     super.key,
     required this.supervisorDelegate,
     this.showAppBar = true,
     this.focusPermissionId,
+    this.viewBuilder,
   });
 
   @override
@@ -55,7 +96,7 @@ class _SupervisorPermissionsScreenState
   @override
   void initState() {
     super.initState();
-    _loadData();
+    if (widget.viewBuilder == null) _loadData();
   }
 
   void _loadData() {
@@ -109,7 +150,9 @@ class _SupervisorPermissionsScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+
+    final viewBuilder = widget.viewBuilder;
+    if (viewBuilder != null) return _buildBody(theme, viewBuilder);
 
     return Scaffold(
       appBar: widget.showAppBar
@@ -145,213 +188,215 @@ class _SupervisorPermissionsScreenState
               ],
             )
           : null,
-      body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
-        // TAS-932: a refused duplicate request is a snackbar plus a reload,
-        // not a load failure: keep the list instead of the error view.
-        // TAS-1065: an action's result is a snackbar over the list.
-        // TAS-978: a request on its way or refused (offline) keeps the list
-        // too: no spinner, no error view, only the snackbar.
-        buildWhen: (_, state) =>
-            !(state is PhotoPermissionError && state.alreadyExists) &&
-            state is! PhotoPermissionRequestInProgress &&
-            state is! PhotoPermissionActionFailure &&
-            state is! PhotoPermissionActionSuccess,
-        listener: (context, state) {
-          if (state is PermissionActionSuccess) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionText(_l10n, state.result),
-            );
-            _loadData();
-          } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionText(_l10n, state.result),
-            );
-            _loadData();
-          } else if (state is PhotoPermissionActionFailure) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionFailureText(_l10n, state),
-            );
-          } else if (state is PhotoPermissionError) {
-            showTashilSnackBar(
-              context,
-              photoPermissionErrorText(
-                state,
-                existsText: _l10n.sppAlreadyActive,
+      body: _buildBody(theme, null),
+      floatingActionButton:
+          widget.supervisorDelegate.role == UserRole.organizationAdmin
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'supervisor_permissions_fab',
+              onPressed: () => _showCreateRequestSheet(context),
+              label: Text(_l10n.sppRequestPermission),
+              icon: const Icon(Icons.add_a_photo_rounded),
+            ),
+    );
+  }
+
+  /// The last loaded list, for [SupervisorPermissionsScreen.viewBuilder]:
+  /// the counts stay while it loads again.
+  List<PhotoPermission> _shown = const [];
+
+  Widget _buildBody(
+    ThemeData theme,
+    Widget Function(BuildContext, PhotoPermissionsViewData)? viewBuilder,
+  ) {
+    final colorScheme = theme.colorScheme;
+    return BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+      // TAS-932: a refused duplicate request is a snackbar plus a reload,
+      // not a load failure: keep the list instead of the error view.
+      // TAS-1065: an action's result is a snackbar over the list.
+      // TAS-978: a request on its way or refused (offline) keeps the list
+      // too: no spinner, no error view, only the snackbar.
+      buildWhen: (_, state) =>
+          !(state is PhotoPermissionError && state.alreadyExists) &&
+          state is! PhotoPermissionRequestInProgress &&
+          state is! PhotoPermissionActionFailure &&
+          state is! PhotoPermissionActionSuccess,
+      listener: (context, state) {
+        if (state is PermissionActionSuccess) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionText(_l10n, state.result),
+          );
+          _loadData();
+        } else if (state is PhotoPermissionActionSuccess) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionText(_l10n, state.result),
+          );
+          _loadData();
+        } else if (state is PhotoPermissionActionFailure) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionFailureText(_l10n, state),
+          );
+        } else if (state is PhotoPermissionError) {
+          showTashilSnackBar(
+            context,
+            photoPermissionErrorText(state, existsText: _l10n.sppAlreadyActive),
+          );
+          // TAS-856: a refused duplicate is not a load failure: bring the
+          // list (with the existing permission) back under the snackbar.
+          if (state.alreadyExists) _loadData();
+        }
+      },
+      builder: (context, state) {
+        if (viewBuilder != null) {
+          if (state is PhotoPermissionsLoaded) _shown = state.permissions;
+          return viewBuilder(
+            context,
+            PhotoPermissionsViewData(
+              isLoading:
+                  state is! PhotoPermissionsLoaded &&
+                  state is! PhotoPermissionError,
+              errorMessage: state is PhotoPermissionError
+                  ? photoPermissionErrorText(
+                      state,
+                      existsText: _l10n.sppAlreadyActive,
+                    )
+                  : null,
+              permissions: _shown,
+              onRefresh: () async => _loadData(),
+            ),
+          );
+        }
+
+        if (state is PhotoPermissionLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (state is PhotoPermissionsLoaded) {
+          final permissions = state.permissions;
+          if (permissions.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: () async => _loadData(),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.7,
+                    child: _buildEmptyState(theme),
+                  ),
+                ],
               ),
             );
-            // TAS-856: a refused duplicate is not a load failure: bring the
-            // list (with the existing permission) back under the snackbar.
-            if (state.alreadyExists) _loadData();
-          }
-        },
-        builder: (context, state) {
-          if (state is PhotoPermissionLoading) {
-            return const Center(child: CircularProgressIndicator());
           }
 
-          if (state is PhotoPermissionsLoaded) {
-            final permissions = state.permissions;
-            if (permissions.isEmpty) {
-              return RefreshIndicator(
-                onRefresh: () async => _loadData(),
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    SizedBox(
-                      height: MediaQuery.of(context).size.height * 0.7,
-                      child: _buildEmptyState(theme),
-                    ),
-                  ],
+          final now = DateTime.now();
+          final todayStart = DateTime(now.year, now.month, now.day);
+
+          final activeList = permissions
+              .where(
+                (p) =>
+                    p.status.toLowerCase() == 'approved' &&
+                    !p.endDate.isBefore(todayStart),
+              )
+              .toList();
+          final pendingList = permissions
+              .where((p) => p.status.toLowerCase() == 'pending')
+              .toList();
+          final expiredList = permissions
+              .where(
+                (p) =>
+                    p.status.toLowerCase() == 'rejected' ||
+                    p.endDate.isBefore(todayStart),
+              )
+              .toList();
+
+          List<PhotoPermission> filteredList;
+          switch (_selectedFilter) {
+            case 'active':
+              filteredList = activeList;
+              break;
+            case 'pending':
+              filteredList = pendingList;
+              break;
+            case 'expired':
+              filteredList = expiredList;
+              break;
+            case 'all':
+            default:
+              filteredList = permissions;
+              break;
+          }
+          // TAS-584: the request a push opened the screen on comes first.
+          filteredList = focusPermissionFirst(
+            filteredList,
+            widget.focusPermissionId,
+          );
+
+          return Column(
+            children: [
+              // Quick Action: Supervisor Photo Actions Banner (Camera Capture + Monthly Archive)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                padding: const EdgeInsets.all(14),
+                // TAS-604: one flat container role, no gradient or alpha border.
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
-              );
-            }
-
-            final now = DateTime.now();
-            final todayStart = DateTime(now.year, now.month, now.day);
-
-            final activeList = permissions
-                .where(
-                  (p) =>
-                      p.status.toLowerCase() == 'approved' &&
-                      !p.endDate.isBefore(todayStart),
-                )
-                .toList();
-            final pendingList = permissions
-                .where((p) => p.status.toLowerCase() == 'pending')
-                .toList();
-            final expiredList = permissions
-                .where(
-                  (p) =>
-                      p.status.toLowerCase() == 'rejected' ||
-                      p.endDate.isBefore(todayStart),
-                )
-                .toList();
-
-            List<PhotoPermission> filteredList;
-            switch (_selectedFilter) {
-              case 'active':
-                filteredList = activeList;
-                break;
-              case 'pending':
-                filteredList = pendingList;
-                break;
-              case 'expired':
-                filteredList = expiredList;
-                break;
-              case 'all':
-              default:
-                filteredList = permissions;
-                break;
-            }
-            // TAS-584: the request a push opened the screen on comes first.
-            filteredList = focusPermissionFirst(
-              filteredList,
-              widget.focusPermissionId,
-            );
-
-            return Column(
-              children: [
-                // Quick Action: Supervisor Photo Actions Banner (Camera Capture + Monthly Archive)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                  padding: const EdgeInsets.all(14),
-                  // TAS-604: one flat container role, no gradient or alpha border.
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(TashilRadius.medium),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              Icons.camera_enhance_rounded,
-                              color: colorScheme.onPrimary,
-                              size: 20,
-                            ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _l10n.sppHeaderTitle,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onPrimaryContainer,
-                                      ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _l10n.sppHeaderSubtitle,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: colorScheme.onPrimaryContainer
-                                            .withValues(alpha: 0.8),
-                                      ),
-                                ),
-                              ],
-                            ),
+                          child: Icon(
+                            Icons.camera_enhance_rounded,
+                            color: colorScheme.onPrimary,
+                            size: 20,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          if (widget.supervisorDelegate.role !=
-                              UserRole.organizationAdmin) ...[
-                            Expanded(
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => BlocProvider(
-                                        create: (_) =>
-                                            di.sl<PhotoPermissionBloc>(),
-                                        child: DelegateCameraCaptureScreen(
-                                          delegate: widget.supervisorDelegate,
-                                        ),
-                                      ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _l10n.sppHeaderTitle,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onPrimaryContainer,
                                     ),
-                                  );
-                                },
-                                icon: const Icon(
-                                  Icons.camera_alt_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  _l10n.sppTakePhoto,
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
+                              const SizedBox(height: 2),
+                              Text(
+                                _l10n.sppHeaderSubtitle,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: colorScheme.onPrimaryContainer
+                                          .withValues(alpha: 0.8),
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (widget.supervisorDelegate.role !=
+                            UserRole.organizationAdmin) ...[
                           Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 10,
                                 ),
@@ -366,158 +411,181 @@ class _SupervisorPermissionsScreenState
                                     builder: (_) => BlocProvider(
                                       create: (_) =>
                                           di.sl<PhotoPermissionBloc>(),
-                                      child: MonthlyPhotoReportScreen(
+                                      child: DelegateCameraCaptureScreen(
                                         delegate: widget.supervisorDelegate,
-                                        showAppBar: true,
                                       ),
                                     ),
                                   ),
                                 );
                               },
                               icon: const Icon(
-                                Icons.photo_library_rounded,
+                                Icons.camera_alt_rounded,
                                 size: 18,
                               ),
                               label: Text(
-                                _l10n.sppMonthlyArchive,
+                                _l10n.sppTakePhoto,
                                 style: Theme.of(context).textTheme.labelLarge
                                     ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                         ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Filter Bar
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  color: colorScheme.surface,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip(
-                          'all',
-                          _l10n.sppFilterAll(permissions.length),
-                          theme,
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChip(
-                          'active',
-                          _l10n.sppFilterActive(activeList.length),
-                          theme,
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChip(
-                          'pending',
-                          _l10n.sppFilterPending(pendingList.length),
-                          theme,
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChip(
-                          'expired',
-                          _l10n.sppFilterExpired(expiredList.length),
-                          theme,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: () async => _loadData(),
-                    child: filteredList.isEmpty
-                        ? ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            children: [
-                              SizedBox(
-                                height:
-                                    MediaQuery.of(context).size.height * 0.5,
-                                child: _buildEmptyFilteredState(theme),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                            ],
-                          )
-                        : ListView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(16),
-                            itemCount: filteredList.length,
-                            itemBuilder: (context, index) {
-                              return _buildPermissionCard(
+                            ),
+                            onPressed: () {
+                              Navigator.push(
                                 context,
-                                filteredList[index],
-                                theme,
+                                MaterialPageRoute(
+                                  builder: (_) => BlocProvider(
+                                    create: (_) => di.sl<PhotoPermissionBloc>(),
+                                    child: MonthlyPhotoReportScreen(
+                                      delegate: widget.supervisorDelegate,
+                                      showAppBar: true,
+                                    ),
+                                  ),
+                                ),
                               );
                             },
+                            icon: const Icon(
+                              Icons.photo_library_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _l10n.sppMonthlyArchive,
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
                           ),
-                  ),
-                ),
-              ],
-            );
-          }
-
-          if (state is PhotoPermissionError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 48,
-                      color: colorScheme.error,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      // TAS-856: never the raw «exists» code.
-                      photoPermissionErrorText(
-                        state,
-                        existsText: _l10n.sppAlreadyActive,
-                      ),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: colorScheme.error),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.tonal(
-                      onPressed: _loadData,
-                      child: Text(_l10n.retry),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            );
-          }
 
-          return RefreshIndicator(
-            onRefresh: () async => _loadData(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.7,
-                  child: Center(child: Text(_l10n.sppPullToLoad)),
+              // Filter Bar
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
                 ),
-              ],
+                color: colorScheme.surface,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildFilterChip(
+                        'all',
+                        _l10n.sppFilterAll(permissions.length),
+                        theme,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildFilterChip(
+                        'active',
+                        _l10n.sppFilterActive(activeList.length),
+                        theme,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildFilterChip(
+                        'pending',
+                        _l10n.sppFilterPending(pendingList.length),
+                        theme,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildFilterChip(
+                        'expired',
+                        _l10n.sppFilterExpired(expiredList.length),
+                        theme,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async => _loadData(),
+                  child: filteredList.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            SizedBox(
+                              height: MediaQuery.of(context).size.height * 0.5,
+                              child: _buildEmptyFilteredState(theme),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
+                          itemCount: filteredList.length,
+                          itemBuilder: (context, index) {
+                            return _buildPermissionCard(
+                              context,
+                              filteredList[index],
+                              theme,
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        if (state is PhotoPermissionError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: colorScheme.error,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    // TAS-856: never the raw «exists» code.
+                    photoPermissionErrorText(
+                      state,
+                      existsText: _l10n.sppAlreadyActive,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colorScheme.error),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.tonal(
+                    onPressed: _loadData,
+                    child: Text(_l10n.retry),
+                  ),
+                ],
+              ),
             ),
           );
-        },
-      ),
-      floatingActionButton:
-          widget.supervisorDelegate.role == UserRole.organizationAdmin
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'supervisor_permissions_fab',
-              onPressed: () => _showCreateRequestSheet(context),
-              label: Text(_l10n.sppRequestPermission),
-              icon: const Icon(Icons.add_a_photo_rounded),
-            ),
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async => _loadData(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(
+                height: MediaQuery.of(context).size.height * 0.7,
+                child: Center(child: Text(_l10n.sppPullToLoad)),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -950,20 +1018,7 @@ class _SupervisorPermissionsScreenState
     // refused meanwhile still shows as pending), so requestPhotoPermission
     // decides: it checks the company across chains in a transaction, and an
     // `already-exists` answer shows the message and reloads the list.
-    // TAS-961: colour, shape and drag handle from the sheet theme.
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (modalContext) {
-        return BlocProvider.value(
-          value: context.read<PhotoPermissionBloc>(),
-          child: SupervisorPhotoRequestSheet(
-            supervisorDelegate: widget.supervisorDelegate,
-            parentContext: context,
-          ),
-        );
-      },
-    );
+    showSupervisorPhotoRequestSheet(context, widget.supervisorDelegate);
   }
 }
 

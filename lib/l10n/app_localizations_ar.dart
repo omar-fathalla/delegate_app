@@ -13004,4 +13004,117 @@ class AppLocalizationsAr extends AppLocalizations {
   String filterUnboundCount(String count) {
     return 'متاح للربط $count';
   }
+
+  @override
+  String get supervisorPhotosTitle => 'نظام الصور';
+
+  @override
+  String get supervisorTabPhotoPermissions => 'أذونات الصور';
+
+  @override
+  String get supervisorAttendanceLog => 'سجل الحضور';
+
+  @override
+  String get supervisorSearchDelegate => 'بحث باسم المندوب';
+
+  @override
+  String get supervisorFilterTooltip => 'تصفية';
+
+  @override
+  String get supervisorExportTooltip => 'تصدير Excel';
+
+  @override
+  String get supervisorPreviousDay => 'اليوم السابق';
+
+  @override
+  String get supervisorNextDay => 'اليوم التالي';
+
+  @override
+  String get supervisorPickDay => 'اختيار اليوم';
+
+  @override
+  String get supervisorThisMonth => 'الشهر ده';
+
+  @override
+  String get supervisorPermissionWaiting => 'في انتظار الموافقة';
+
+  @override
+  String get supervisorCheckIn => 'حضور';
+
+  @override
+  String get supervisorCheckOut => 'انصراف';
+
+  @override
+  String supervisorAdjustedBy(String name) {
+    return 'بواسطة $name';
+  }
+
+  @override
+  String get supervisorApprovedBy => 'اعتمده: ';
+
+  @override
+  String get supervisorSecurityCheck => 'الفحص الأمني للتسجيل';
+
+  @override
+  String get supervisorGeofenceCheck => 'فحص مكان التسجيل';
+
+  @override
+  String supervisorBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فرع',
+      few: '$count فروع',
+      two: 'فرعين',
+      one: 'فرع واحد',
+      zero: 'بدون فروع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filterPresentCount(String count) {
+    return 'حاضر $count';
+  }
+
+  @override
+  String filterDepartedCount(String count) {
+    return 'انصرف $count';
+  }
+
+  @override
+  String filterAbsentCount(String count) {
+    return 'لم يحضر $count';
+  }
+
+  @override
+  String filterLeaveCount(String count) {
+    return 'إجازات $count';
+  }
+
+  @override
+  String filterViolationCount(String count) {
+    return 'مخالفات $count';
+  }
+
+  @override
+  String filterActiveCount(String count) {
+    return 'النشطة $count';
+  }
+
+  @override
+  String filterWaitingCount(String count) {
+    return 'المعلقة $count';
+  }
+
+  @override
+  String filterExpiredCount(String count) {
+    return 'المنتهية $count';
+  }
+
+  @override
+  String get supervisorAllDelegates => 'جميع المناديب';
+
+  @override
+  String get sppPermissionTitle => 'إذن تصوير';
 }

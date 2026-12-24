@@ -56,6 +56,50 @@ class HrPhotosViewController extends ChangeNotifier {
   }
 }
 
+/// Text and icons over a photo: dark-mode roles in both themes.
+ColorScheme hrOverPhotoScheme(BuildContext context) {
+  final base = Theme.of(context);
+  return base.brightness == Brightness.dark
+      ? base.colorScheme
+      : HRPhotosTabState._darkScheme;
+}
+
+/// The photos, their filters and actions, for a view that draws them its own
+/// way (the company supervisor's «نظام الصور», TAS-1130).
+class HrPhotosViewData {
+  const HrPhotosViewData({
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRefresh,
+    required this.photos,
+    required this.branches,
+    required this.branch,
+    required this.onBranchChanged,
+    required this.delegates,
+    required this.delegate,
+    required this.onDelegateChanged,
+    required this.onOpen,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+  final Future<void> Function() onRefresh;
+
+  /// After the branch and delegate filters.
+  final List<CapturedPhoto> photos;
+  final List<String> branches;
+
+  /// Null = all.
+  final String? branch;
+  final ValueChanged<String?> onBranchChanged;
+  final List<String> delegates;
+  final String? delegate;
+  final ValueChanged<String?> onDelegateChanged;
+  final ValueChanged<CapturedPhoto> onOpen;
+
+  bool get isFiltered => branch != null || delegate != null;
+}
+
 class HRPhotosTab extends StatefulWidget {
   final Delegate hrDelegate;
 
@@ -65,11 +109,15 @@ class HRPhotosTab extends StatefulWidget {
   /// Web shell only: switches the view while the page stays mounted.
   final HrPhotosViewController? viewController;
 
+  /// Draws the photos only, without this tab's header and second view.
+  final Widget Function(BuildContext, HrPhotosViewData)? viewBuilder;
+
   const HRPhotosTab({
     super.key,
     required this.hrDelegate,
     this.initialView = HrPhotosView.photos,
     this.viewController,
+    this.viewBuilder,
   });
 
   @override
@@ -293,10 +341,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   /// Built once: the grid asks for it on every thumbnail.
   static final ColorScheme _darkScheme = AppTheme.darkTheme().colorScheme;
 
-  ColorScheme _overPhotoScheme(BuildContext context) {
-    final base = Theme.of(context);
-    return base.brightness == Brightness.dark ? base.colorScheme : _darkScheme;
-  }
+  ColorScheme _overPhotoScheme(BuildContext context) =>
+      hrOverPhotoScheme(context);
 
   void _openPhotoDetail(CapturedPhoto photo) {
     showDialog(
@@ -665,6 +711,35 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           final sortedBranches = uniqueBranches.toList()..sort();
           final sortedDelegates = uniqueDelegates.toList()..sort();
 
+          final viewBuilder = widget.viewBuilder;
+          if (viewBuilder != null) {
+            return viewBuilder(
+              context,
+              HrPhotosViewData(
+                isLoading:
+                    state is! CapturedPhotosLoaded &&
+                    state is! PhotoPermissionError,
+                errorMessage: state is PhotoPermissionError
+                    ? photoPermissionErrorText(
+                        state,
+                        existsText: _l10n.hrTabsPhotoPermissionExists,
+                      )
+                    : null,
+                onRefresh: () async => _refreshData(),
+                photos: _filterPhotos(currentPhotos),
+                branches: sortedBranches,
+                branch: _selectedBranch == 'all' ? null : _selectedBranch,
+                onBranchChanged: (v) =>
+                    setState(() => _selectedBranch = v ?? 'all'),
+                delegates: sortedDelegates,
+                delegate: _selectedDelegate == 'all' ? null : _selectedDelegate,
+                onDelegateChanged: (v) =>
+                    setState(() => _selectedDelegate = v ?? 'all'),
+                onOpen: _openPhotoDetail,
+              ),
+            );
+          }
+
           return Column(
             children: [
               // ── Top Header with M3 2-Row Control Bar ──
@@ -914,20 +989,25 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   // ─────────────────────────────────────────────────────────
   // TAB 0: الصور الميدانية مع فلترة الفروع والمناديب والمكتبة
   // ─────────────────────────────────────────────────────────
+  List<CapturedPhoto> _filterPhotos(List<CapturedPhoto> photos) => photos.where(
+    (p) {
+      if (_selectedBranch != 'all' && p.branchName.trim() != _selectedBranch) {
+        return false;
+      }
+      if (_selectedDelegate != 'all' &&
+          p.delegateName.trim() != _selectedDelegate) {
+        return false;
+      }
+      return true;
+    },
+  ).toList();
+
   Widget _buildCapturedPhotosGrid(
     List<CapturedPhoto> photos,
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
-    final filtered = photos.where((p) {
-      if (_selectedBranch != 'all' && p.branchName != _selectedBranch) {
-        return false;
-      }
-      if (_selectedDelegate != 'all' && p.delegateName != _selectedDelegate) {
-        return false;
-      }
-      return true;
-    }).toList();
+    final filtered = _filterPhotos(photos);
 
     if (filtered.isEmpty && WebRuntimePolicy.isWeb) {
       final isFiltered = _selectedBranch != 'all' || _selectedDelegate != 'all';

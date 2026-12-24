@@ -72,7 +72,9 @@ import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuse
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
 import 'package:delegate_app/features/private_label/presentation/pages/private_label_hub_screen.dart';
 
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_attendance_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_devices_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_photos_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_requests_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 
@@ -115,6 +117,11 @@ class _AdminMainScreenState extends State<AdminMainScreen>
   /// The open tab of the supervisor's «الطلبات».
   final ValueNotifier<int> _requestsSection = ValueNotifier(
     SupervisorRequestsScreen.leavesSection,
+  );
+
+  /// The open tab of the supervisor's «سجل الحضور».
+  final ValueNotifier<int> _attendanceSection = ValueNotifier(
+    SupervisorAttendanceScreen.attendanceSection,
   );
   final List<StreamSubscription<int>> _badgeSubs = [];
 
@@ -239,7 +246,14 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         AdminHomeScreen(adminDelegate: delegate),
         AdminDelegatesScreen(adminDelegate: delegate),
         // تبويب سجل الحضور والانصراف (المهام انتقلت للقائمة الجانبية)
-        HRAttendanceScreen(hrDelegate: delegate, showAppBar: false),
+        // TAS-1130: مشرف الشركة بس، ومعاها طلبات التعديل وسجل التعديلات
+        if (usesSupervisorDrawer(delegate))
+          SupervisorAttendanceScreen(
+            delegate: delegate,
+            section: _attendanceSection,
+          )
+        else
+          HRAttendanceScreen(hrDelegate: delegate, showAppBar: false),
         // تبويب الطلبات: طلبات الإجازات والأعذار الواردة من المناديب
         // (أذونات التصوير انتقلت للقائمة الجانبية)
         // TAS-1129: مشرف الشركة بس، ومعاها اشتراكات المناديب في تاب جنبها
@@ -281,6 +295,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     _pendingSubscriptions.dispose();
     _pendingUnbinds.dispose();
     _requestsSection.dispose();
+    _attendanceSection.dispose();
     super.dispose();
   }
 
@@ -430,6 +445,19 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     setState(() => _currentIndex = 3);
   }
 
+  /// TAS-1130: «سجل الحضور» on one of its tabs.
+  void _openSupervisorAttendance(int section) {
+    _attendanceSection.value = section;
+    setState(() => _currentIndex = 2);
+  }
+
+  void _openSupervisorPhotos(int tab) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) =>
+          SupervisorPhotosScreen(delegate: widget.delegate, initialTab: tab),
+    ),
+  );
+
   void _openSupervisorDevices(int tab) => Navigator.of(context).push(
     MaterialPageRoute(
       builder: (_) => SupervisorDevicesScreen(
@@ -551,6 +579,12 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         );
         break;
       case 'hr_attendance':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorAttendance(
+            SupervisorAttendanceScreen.attendanceSection,
+          );
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRAttendanceScreen(
@@ -630,6 +664,10 @@ class _AdminMainScreenState extends State<AdminMainScreen>
           );
           break;
         }
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorPhotos(SupervisorPhotosScreen.photosTab);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRFieldPhotosScreen(
@@ -640,6 +678,10 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         );
         break;
       case 'attendance_adjustments':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorAttendance(SupervisorAttendanceScreen.logSection);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRAttendanceAdjustmentsScreen(
@@ -789,6 +831,10 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         );
         break;
       case 'supervisor_photo_permissions':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorPhotos(SupervisorPhotosScreen.permissionsTab);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => MultiBlocProvider(

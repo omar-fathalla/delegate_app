@@ -16,6 +16,7 @@ class MenuFilterChip<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.allLabel = 'الكل',
+    this.icon,
   });
 
   /// Category name shown while nothing is selected (e.g. "التصنيف").
@@ -24,6 +25,9 @@ class MenuFilterChip<T> extends StatelessWidget {
   final T? value;
   final ValueChanged<T?> onChanged;
   final String allLabel;
+
+  /// Leading icon while nothing is selected; a check mark takes its place.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +47,16 @@ class MenuFilterChip<T> extends StatelessWidget {
       ],
       builder: (context, controller, _) => FilterChip(
         selected: value != null,
+        avatar: icon == null || value != null ? null : Icon(icon),
         label: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(value == null ? label : options[value]!),
+            Flexible(
+              child: Text(
+                value == null ? label : options[value] ?? '$value',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             const SizedBox(width: TashilSpacing.xs),
             const Icon(Icons.arrow_drop_down, size: 18),
           ],

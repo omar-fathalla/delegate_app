@@ -43,12 +43,12 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "الصور والزيارات الميدانية(\\n.*)?"
+- tapOn: "نظام الصور(\\n.*)?"
 - extendedWaitUntil:
-    visible: "الصور الميدانية"
+    visible: "أذونات الصور[\\s\\S]*"
     timeout: 60000
-- tapOn: "أذونات التصوير"
-- tapOn: "الصور الميدانية"
+- tapOn: "أذونات الصور[\\s\\S]*"
+- tapOn: "الصور(\\n.*)?"
 - tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

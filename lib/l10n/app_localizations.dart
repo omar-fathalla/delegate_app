@@ -21916,6 +21916,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Available {count}'**
   String filterUnboundCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo system'**
+  String get supervisorPhotosTitle;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions'**
+  String get supervisorTabPhotoPermissions;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance log'**
+  String get supervisorAttendanceLog;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name'**
+  String get supervisorSearchDelegate;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get supervisorFilterTooltip;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to Excel'**
+  String get supervisorExportTooltip;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous day'**
+  String get supervisorPreviousDay;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get supervisorNextDay;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day'**
+  String get supervisorPickDay;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get supervisorThisMonth;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get supervisorPermissionWaiting;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get supervisorCheckIn;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out'**
+  String get supervisorCheckOut;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'By {name}'**
+  String supervisorAdjustedBy(String name);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by: '**
+  String get supervisorApprovedBy;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Security check of the record'**
+  String get supervisorSecurityCheck;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in location check'**
+  String get supervisorGeofenceCheck;
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No branches} =1{1 branch} other{{count} branches}}'**
+  String supervisorBranchesCount(int count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Present {count}'**
+  String filterPresentCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out {count}'**
+  String filterDepartedCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent {count}'**
+  String filterAbsentCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'On leave {count}'**
+  String filterLeaveCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Violations {count}'**
+  String filterViolationCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Active {count}'**
+  String filterActiveCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending {count}'**
+  String filterWaitingCount(String count);
+
+  /// TAS-1130: the supervisor's photo system and attendance log screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired {count}'**
+  String filterExpiredCount(String count);
+
+  /// TAS-1130: the supervisor's photo system screen.
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates'**
+  String get supervisorAllDelegates;
+
+  /// TAS-1130: the supervisor's photo system screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission'**
+  String get sppPermissionTitle;
 }
 
 class _AppLocalizationsDelegate
