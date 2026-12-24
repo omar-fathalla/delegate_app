@@ -25,7 +25,7 @@ The `dart-flutter` plugin is used for Flutter work (analyzer diagnostics, the te
 
 ## Header & App Bar Popup Menu Ordering (Across all 9 User Roles)
 - In all App Bars / Header Menus / `PopupMenuButton`s across all user roles (Delegate, Promoter, Supervisor, Admin, Super Admin, Organization Admin, Technical Support, Marketing, Branches Marketing Manager):
-  - The **Profile (`profile`)** and role-specific feature options (e.g. Search, Tasks, Private Label, Admin tools, Org Switch, Wallet) must always appear at the top.
+  - The **Profile (`profile`)** and role-specific feature options (e.g. Search, Tasks, Admin tools, Org Switch, Wallet) must always appear at the top.
   - Whenever **المخالفات والغرامات (`penalties` / `penalties_management`)** is present:
     - If **تسجيل الخروج (`logout`)** is present: **المخالفات والغرامات** MUST be placed directly and immediately above **تسجيل الخروج** (so the two red-accented operational items sit seamlessly together without any other options between them).
     - If **تسجيل الخروج (`logout`)** is NOT present: **المخالفات والغرامات** MUST be placed as the last option right above the divider and Settings (`settings`).

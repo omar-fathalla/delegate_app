@@ -13,7 +13,6 @@
   "adminMenuWallets": "إدارة المحافظ والمستحقات",
   "adminMenuTasksManagement": "إدارة المهام",
   "adminMenuSearch": "الاستعلامات والبحث",
-  "adminMenuPrivateLabelHub": "مركز العلامة الخاصة (Private Label)",
   "appTitle": "تسهيل",
   "@appTitle": {
     "description": "App title"
@@ -6077,7 +6076,6 @@
   "sadFinesSettings": "إعدادات الغرامات",
   "sadWalletsAndDues": "إدارة المحافظ والمستحقات",
   "sadManagersAndSupport": "إدارة المديرين والدعم الفني",
-  "sadPrivateLabelPermissions": "صلاحيات Private Label",
   "sadFeedbackIntro": "لوحة متابعة المقترحات والشكاوى وبلاغات مشاكل الفروع والمستخدمين.",
   "sadFeedbackStatsTitle": "إحصائيات إدارة المقترحات والشكاوى",
   "sadTotalSuggestions": "إجمالي المقترحات",
@@ -6107,9 +6105,6 @@
   "logoutConfirmSemantics": "تأكيد تسجيل الخروج",
   "hrShellNavAttendance": "الحضور",
   "mpHomePulseTitle": "المؤشرات والنبض اللحظي",
-  "mpHomePrivateLabelHub": "مركز العلامة الخاصة",
-  "mpHomePrivateLabelHubSubtitle": "كافة أدوات التوثيق الميداني والتدقيق والتقارير في مكان واحد",
-  "mpHomeOpen": "فتح",
   "mpHomeWelcome": "مرحباً بك، {name}",
   "mpHomeRoleTitle": "مسؤول تسويق العروض الترويجية",
   "mpHomeResponsibilities": "المهام والمسؤوليات التشغيلية:",

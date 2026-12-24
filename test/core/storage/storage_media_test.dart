@@ -45,7 +45,7 @@ void main() {
         '/var/mobile/Containers/x.jpg',
         'file:///tmp/x.jpg',
         'content://media/1',
-        'assets/images/private_label/wixmax.jpg',
+        'assets/images/logo.jpg',
         r'C:\Users\x.jpg',
         'x.jpg',
       ]) {

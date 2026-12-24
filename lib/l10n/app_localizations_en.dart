@@ -51,9 +51,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminMenuSearch => 'Search';
 
   @override
-  String get adminMenuPrivateLabelHub => 'Private Label Hub';
-
-  @override
   String get appTitle => 'Tashil';
 
   @override
@@ -12509,9 +12506,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sadManagersAndSupport => 'Managers and technical support';
 
   @override
-  String get sadPrivateLabelPermissions => 'Private Label permissions';
-
-  @override
   String get sadFeedbackIntro =>
       'Follow suggestions, complaints, and branch and user problem reports.';
 
@@ -12610,16 +12604,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mpHomePulseTitle => 'Live Operations Pulse';
-
-  @override
-  String get mpHomePrivateLabelHub => 'Private Label Hub';
-
-  @override
-  String get mpHomePrivateLabelHubSubtitle =>
-      'All capture, audit, and report tools unified in one tab';
-
-  @override
-  String get mpHomeOpen => 'Open';
 
   @override
   String mpHomeWelcome(String name) {

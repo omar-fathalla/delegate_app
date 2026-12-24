@@ -464,7 +464,6 @@ void main() {
         'event:login_success:{method: manual}',
         'prop:role=delegate',
         'prop:company_id_hash=$hash',
-        'prop:private_label=false',
       ]);
       final all = backend.calls.join(' ');
       for (final secret in [
@@ -486,22 +485,6 @@ void main() {
         'event:offline_sync_done:{result: success}',
         'event:offline_sync_done:{result: rejected}',
       ]);
-    });
-
-    test('a later sign-in keeps the private_label the screen sent', () async {
-      AnalyticsService.setPrivateLabel(true);
-      trackBlocTransition(
-        _bloc,
-        _t(
-          OrganizationSelected(delegate: _delegate, rememberMe: false),
-          AuthLoading(),
-          AuthAuthenticated(delegate: _delegate),
-        ),
-      );
-      for (var i = 0; i < 5; i++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      expect(backend.calls.last, 'prop:private_label=true');
     });
 
     test('closing a named route reports the page under it again', () async {

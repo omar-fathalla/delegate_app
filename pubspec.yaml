@@ -160,7 +160,6 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/images/private_label/
     - assets/fonts/Cairo/
 
   # An image asset can refer to one or more resolution-specific "variants", see

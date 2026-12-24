@@ -1,8 +1,7 @@
 appId: com.tashil.delegate.dev
 ---
 # TAS-393 marketing journey 3/5: photo permissions (search, filter, pin,
-# branches dialog, field photos, no supervisor contact (TAS-656), edit dates)
-# and the Private Label tab (locked tools, read-only catalog).
+# branches dialog, field photos, no supervisor contact (TAS-656), edit dates).
 # Data: seed-fake-tas392-pp1 (approved, Fake Branch Alpha) + 2 field photos.
 - runFlow:
     file: ../subflows/login-marketing.yaml
@@ -105,29 +104,6 @@ appId: com.tashil.delegate.dev
     visible: "تعديل مدة إذن التصوير"
     timeout: 15000
 - tapOn: "إلغاء"
-
-# Private Label: a locked tool explains why; the catalog opens read-only.
 - extendedWaitUntil:
     notVisible: "تعديل مدة إذن التصوير"
     timeout: 15000
-# TAS-403: the search field no longer takes focus back after a dialog, so
-# the bottom bar is reachable without hideKeyboard.
-- tapOn: "Private Label\\n.*"
-- extendedWaitUntil:
-    visible: "الأدوات"
-    timeout: 30000
-- tapOn: "Private Label Audit(\\n.*)*"
-- runFlow:
-    file: ../subflows/dismiss-snackbar.yaml
-    env:
-      MESSAGE: ".*تتطلب صلاحية خاصة.*"
-- scrollUntilVisible:
-    element: "Private Label Catalog(\\n.*)*"
-    direction: DOWN
-    timeout: 15000
-- tapOn: "Private Label Catalog(\\n.*)*"
-- extendedWaitUntil:
-    visible: ".*وضع العرض فقط.*"
-    timeout: 30000
-- assertNotVisible: ".*إضافة منتج.*"
-- tapOn: "رجوع|Back"

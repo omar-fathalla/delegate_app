@@ -177,12 +177,6 @@ abstract class AppLocalizations {
   /// **'Search'**
   String get adminMenuSearch;
 
-  /// TAS-953 admin header menu item
-  ///
-  /// In en, this message translates to:
-  /// **'Private Label Hub'**
-  String get adminMenuPrivateLabelHub;
-
   /// App title
   ///
   /// In en, this message translates to:
@@ -20876,12 +20870,6 @@ abstract class AppLocalizations {
   /// TAS-1077 super admin dashboard (English text)
   ///
   /// In en, this message translates to:
-  /// **'Private Label permissions'**
-  String get sadPrivateLabelPermissions;
-
-  /// TAS-1077 super admin dashboard (English text)
-  ///
-  /// In en, this message translates to:
   /// **'Follow suggestions, complaints, and branch and user problem reports.'**
   String get sadFeedbackIntro;
 
@@ -21052,24 +21040,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Live Operations Pulse'**
   String get mpHomePulseTitle;
-
-  /// TAS-1059: promotion home (mpHomePrivateLabelHub).
-  ///
-  /// In en, this message translates to:
-  /// **'Private Label Hub'**
-  String get mpHomePrivateLabelHub;
-
-  /// TAS-1059: promotion home (mpHomePrivateLabelHubSubtitle).
-  ///
-  /// In en, this message translates to:
-  /// **'All capture, audit, and report tools unified in one tab'**
-  String get mpHomePrivateLabelHubSubtitle;
-
-  /// TAS-1059: promotion home (mpHomeOpen).
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get mpHomeOpen;
 
   /// TAS-1059: promotion home (mpHomeWelcome).
   ///

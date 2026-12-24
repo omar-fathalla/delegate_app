@@ -2,8 +2,6 @@
 // «Admin» in its home header and wrote «Admin» as the floor-check verifier.
 // With no name the header shows the role name from l10n, in the active
 // language only, and «Check» writes «مشرف الصالة».
-import 'dart:async';
-
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
@@ -14,8 +12,6 @@ import 'package:delegate_app/features/marketing/presentation/pages/branch_home_s
 import 'package:delegate_app/features/marketing/presentation/pages/branches_marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
-import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
-import 'package:delegate_app/features/private_label/domain/entities/private_label_permissions.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -36,9 +32,6 @@ class _MockBranchPreferenceService extends Mock
 
 class _MockMarketingRemoteDataSource extends Mock
     implements MarketingRemoteDataSource {}
-
-class _MockPermissionsDataSource extends Mock
-    implements PrivateLabelPermissionsRemoteDataSource {}
 
 final _arabic = RegExp(r'[؀-ۿ]');
 
@@ -106,10 +99,6 @@ void main() {
     when(() => floor.removeListener(any())).thenReturn(null);
     when(() => branchPrefs.getFavoriteBranches(any())).thenReturn([]);
     when(() => branchPrefs.getActiveBranch(any())).thenReturn(null);
-    final permissions = _MockPermissionsDataSource();
-    when(
-      () => permissions.streamUserPermissions(any()),
-    ).thenAnswer((_) => const Stream<PrivateLabelPermissions?>.empty());
 
     await di.sl.reset();
     di.sl.registerSingleton<FloorVerificationService>(floor);
@@ -118,9 +107,6 @@ void main() {
       _MockMarketingRemoteDataSource(),
     );
     di.sl.registerSingleton<SharedPreferences>(prefs);
-    di.sl.registerSingleton<PrivateLabelPermissionsRemoteDataSource>(
-      permissions,
-    );
   });
 
   tearDown(() => di.sl.reset());

@@ -85,12 +85,11 @@ Dart بيفتح الجمع (`setAnalyticsCollectionEnabled(true)`) بس لما �
 |---|---|
 | `role` | `UserRole.name` |
 | `company_id_hash` | أول 16 حرف hex من SHA-256(`tashil-ga4-company-v1` + companyUID)، و`null` لو مفيش شركة |
-| `private_label` | `true` / `false` بس: عنده صلاحية private label ولا لأ. بيتحط `false` مع الدخول (إلا super admin)، والقيمة الحقيقية من شاشة التسويق لما الصلاحيات تتحمّل |
 
 - الـ salt جوه التطبيق، فأي حد يقدر يحسب الـ hash لـ company id معروف. ده مقبول لأن الهدف تجميع مش سرية.
   **الـ salt مايتغيرش بين النسخ** وإلا الأرقام تتقسم.
 - مفيش `setUserId` بأي قيمة.
-- مع الخروج (أو فقد الجلسة): `setUserId(null)`، والـ 3 properties بـ `null`، و`resetAnalyticsData()` (الأجهزة المشتركة، TAS-76).
+- مع الخروج (أو فقد الجلسة): `setUserId(null)`، والـ 2 properties بـ `null`، و`resetAnalyticsData()` (الأجهزة المشتركة، TAS-76).
 
 ## الإعلانات
 
