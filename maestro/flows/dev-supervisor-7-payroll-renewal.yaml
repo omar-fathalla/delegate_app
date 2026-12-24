@@ -48,7 +48,7 @@ appId: com.tashil.delegate.dev
     visible: "أذونات الصور[\\s\\S]*"
     timeout: 60000
 - tapOn: "أذونات الصور[\\s\\S]*"
-- tapOn: "الصور"
+- tapOn: "الصور(\\n.*)?"
 - tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
