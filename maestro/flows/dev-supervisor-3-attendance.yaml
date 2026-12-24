@@ -1,24 +1,29 @@
 appId: com.tashil.delegate.dev
 ---
 # TAS-414 company supervisor journey 3/8: attendance (read only).
-# The day's record (counts, table / cards, chain filter), Live Tracking,
-# the manual-edit log and the anti-fraud audit. Nothing is edited.
+# The day's record (counts, filter sheet), the correction requests, the
+# manual-edit log, Live Tracking and the anti-fraud audit. Nothing is edited.
 
 - runFlow:
     file: ../subflows/resume-staff-journey.yaml
 
-# TAS-657: the attendance log is the «الحضور» tab (no menu item).
-- tapOn: "الحضور(\\n.*)?|الحضور \\| علامة التبويب[\\s\\S]*"
+# TAS-657: the attendance log is a bottom tab (no menu item); TAS-1130: it
+# holds the correction requests and the edit log as tabs.
+- tapOn: "سجل الحضور(\\n.*)?|سجل الحضور \\| علامة التبويب[\\s\\S]*"
 - extendedWaitUntil:
-    visible: "إجمالي[\\s\\S]*"
+    visible: "لم يحضر[\\s\\S]*"
     timeout: 60000
-- assertVisible: "إجمالي[\\s\\S]*"
-- assertVisible: "حاضر الآن[\\s\\S]*"
-- assertVisible: "لم يحضر[\\s\\S]*"
-- tapOn: "بطاقات"
-- tapOn: "جدول"
-- tapOn: "جميع السلاسل"
-- pressKey: back
+- assertVisible: "حاضر[\\s\\S]*"
+- tapOn: "طلبات التعديل[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "المعتمدة[\\s\\S]*"
+    timeout: 30000
+- tapOn: "سجل التعديلات[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "الشهر"
+    timeout: 30000
+- tapOn: "الشهر"
+- tapOn: "الكل"
 - tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
@@ -30,16 +35,6 @@ appId: com.tashil.delegate.dev
     visible: "[\\s\\S]*الإجمالي[\\s\\S]*"
     timeout: 30000
 - assertVisible: "[\\s\\S]*خارج النطاق[\\s\\S]*"
-- tapOn: "رجوع|Back"
-
-- runFlow:
-    file: ../subflows/open-main-menu.yaml
-- tapOn: "سجل تعديلات الحضور والانصراف(\\n.*)?"
-- extendedWaitUntil:
-    visible: "[\\s\\S]*سجل تعديلات الحضور والانصراف[\\s\\S]*"
-    timeout: 30000
-- tapOn: "الشهر"
-- tapOn: "الكل"
 - tapOn: "رجوع|Back"
 
 - runFlow:

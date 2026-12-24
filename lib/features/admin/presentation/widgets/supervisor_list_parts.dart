@@ -1,6 +1,9 @@
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
@@ -60,7 +63,7 @@ class SupervisorListView extends StatelessWidget {
     final refresh = onRefresh;
     return refresh == null
         ? view
-        : RefreshIndicator(onRefresh: refresh, child: view);
+        : PullToRefresh(onRefresh: refresh, child: view);
   }
 }
 
@@ -90,7 +93,9 @@ class SupervisorRecordsSliver extends StatelessWidget {
 
 /// Loading, empty or failed: centred in what is left of the screen.
 class SupervisorStateSliver extends StatelessWidget {
-  const SupervisorStateSliver.loading({super.key})
+  /// Card-shaped placeholders; [cards] false (a photo grid) shows the
+  /// loading indicator.
+  const SupervisorStateSliver.loading({super.key, this.cards = true})
     : icon = null,
       title = '',
       message = null,
@@ -104,8 +109,9 @@ class SupervisorStateSliver extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onRetry,
-  });
+  }) : cards = false;
 
+  final bool cards;
   final IconData? icon;
   final String title;
   final String? message;
@@ -117,13 +123,22 @@ class SupervisorStateSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
+    if (icon == null && cards) {
+      return SupervisorRecordsSliver(
+        count: 4,
+        builder: (_, _) => const SummaryCardSkeleton(
+          facts: 3,
+          margin: EdgeInsetsDirectional.zero,
+        ),
+      );
+    }
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Center(
         child: icon == null
             ? const Padding(
                 padding: EdgeInsets.all(TashilSpacing.xl),
-                child: CircularProgressIndicator(),
+                child: TashilLoadingIndicator(),
               )
             : EmptyState(
                 icon: icon,

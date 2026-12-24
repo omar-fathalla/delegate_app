@@ -99,9 +99,13 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/tap-main-menu-item.yaml
     env:
-      MENU_ITEM: "أذونات التصوير(\\n.*)?"
+      MENU_ITEM: "نظام الصور(\\n.*)?"
 - extendedWaitUntil:
-    visible: "منظومة تصوير العروض والتقارير"
+    visible: "أذونات الصور[\\s\\S]*"
+    timeout: 60000
+- tapOn: "أذونات الصور[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "النشطة.*"
     timeout: 60000
 - tapOn: "النشطة.*"
 - tapOn: "الكل.*"

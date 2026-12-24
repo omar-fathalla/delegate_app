@@ -60,7 +60,7 @@ class SupervisorPhotosView extends StatelessWidget {
       ],
       slivers: [
         if (data.isLoading)
-          const SupervisorStateSliver.loading()
+          const SupervisorStateSliver.loading(cards: false)
         else if (data.errorMessage != null)
           SupervisorStateSliver(
             icon: Icons.error_outline_rounded,
