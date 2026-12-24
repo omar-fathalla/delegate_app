@@ -21860,7 +21860,7 @@ abstract class AppLocalizations {
   /// TAS-1129: the supervisor's merged requests and devices screens.
   ///
   /// In en, this message translates to:
-  /// **'Unlink requests'**
+  /// **'Unlink'**
   String get supervisorTabUnbinds;
 
   /// TAS-1129: short label of the total attempts number.

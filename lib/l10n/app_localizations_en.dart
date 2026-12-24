@@ -13069,7 +13069,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supervisorTabSubscriptions => 'Delegate subscriptions';
 
   @override
-  String get supervisorTabUnbinds => 'Unlink requests';
+  String get supervisorTabUnbinds => 'Unlink';
 
   @override
   String get supervisorStatAttempts => 'Attempts';

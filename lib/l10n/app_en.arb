@@ -11842,7 +11842,7 @@
   "@supervisorTabLeaves": {"description": "TAS-1129: the supervisor's merged requests and devices screens."},
   "supervisorTabSubscriptions": "Delegate subscriptions",
   "@supervisorTabSubscriptions": {"description": "TAS-1129: the supervisor's merged requests and devices screens."},
-  "supervisorTabUnbinds": "Unlink requests",
+  "supervisorTabUnbinds": "Unlink",
   "@supervisorTabUnbinds": {"description": "TAS-1129: the supervisor's merged requests and devices screens."},
   "supervisorStatAttempts": "Attempts",
   "@supervisorStatAttempts": {"description": "TAS-1129: short label of the total attempts number."},
