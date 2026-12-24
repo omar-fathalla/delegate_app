@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_list_parts.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_photo_permissions_view.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_photos_view.dart';
@@ -58,19 +59,23 @@ class _SupervisorPhotosScreenState extends State<SupervisorPhotosScreen>
       child: HRPhotosTab(
         key: _photosKey,
         hrDelegate: widget.delegate,
-        viewBuilder: (context, data) => SupervisorPhotosView(data: data),
+        viewBuilder: (context, data) => SupervisorBranchNames(
+          builder: (_) => SupervisorPhotosView(data: data),
+        ),
       ),
     ),
     KeepAliveTab(
       child: SupervisorPermissionsScreen(
         supervisorDelegate: widget.delegate,
-        viewBuilder: (context, data) => SupervisorPhotoPermissionsView(
-          supervisor: widget.delegate,
-          data: data,
-          focusPermissionId: widget.focusPermissionId,
-          onTakePhoto: _takePhoto,
-          onViewPhotos: (p) =>
-              _pushWithBloc(CapturedPhotosViewScreen(photoPermission: p)),
+        viewBuilder: (context, data) => SupervisorBranchNames(
+          builder: (_) => SupervisorPhotoPermissionsView(
+            supervisor: widget.delegate,
+            data: data,
+            focusPermissionId: widget.focusPermissionId,
+            onTakePhoto: _takePhoto,
+            onViewPhotos: (p) =>
+                _pushWithBloc(CapturedPhotosViewScreen(photoPermission: p)),
+          ),
         ),
       ),
     ),

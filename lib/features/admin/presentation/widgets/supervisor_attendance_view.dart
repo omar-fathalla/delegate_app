@@ -249,6 +249,10 @@ class _RecordCard extends StatelessWidget {
     return SummaryCard(
       margin: EdgeInsets.zero,
       divided: false,
+      // «من الأمس 08:00 م» and «انصراف غير مسجل» do not fit a third of a row.
+      factsStacked:
+          r.isMissingCheckOut ||
+          (r.checkInTime != null && !DateUtils.isSameDay(r.checkInTime, day)),
       onTap: onTap,
       icon: Icons.person_rounded,
       leading: SupervisorAvatar(

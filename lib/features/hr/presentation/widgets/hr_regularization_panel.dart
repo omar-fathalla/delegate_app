@@ -234,7 +234,11 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
     return StreamBuilder<List<AttendanceRegularizationRequest>>(
       stream: _stream,
       builder: (context, snap) {
-        if (widget.supervisorLayout) return _supervisorList(context, snap);
+        if (widget.supervisorLayout) {
+          return SupervisorBranchNames(
+            builder: (context) => _supervisorList(context, snap),
+          );
+        }
         final all = snap.data ?? const <AttendanceRegularizationRequest>[];
         final pending = all.where((r) => r.isPending).length;
         final shown = all.where((r) => r.status == _filter).toList();

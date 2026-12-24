@@ -296,7 +296,21 @@ class SupervisorAvatar extends StatelessWidget {
   }
 }
 
+/// Builds again once the branches finish loading, so every
+/// [supervisorBranchText] inside turns into its Arabic name.
+class SupervisorBranchNames extends StatelessWidget {
+  const SupervisorBranchNames({super.key, required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: BranchDisplayCache.instance.version,
+    builder: (context, _, _) => builder(context),
+  );
+}
+
 /// A branch as the person knows it (its Arabic name), in the app language
-/// when it is not recorded.
+/// when it is not recorded. Use under a [SupervisorBranchNames].
 String supervisorBranchText(AppLocalizations l10n, String? branch) =>
     BranchDisplayCache.instance.displayName(branchDisplayText(l10n, branch));

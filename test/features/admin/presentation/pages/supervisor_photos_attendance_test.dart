@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_photos_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_adjustments_view.dart';
@@ -314,6 +315,21 @@ void main() {
       expect(label.size.width, label.getMaxIntrinsicWidth(double.infinity));
     });
 
+    testWidgets('branch names turn Arabic when the branches load late', (
+      t,
+    ) async {
+      addTearDown(BranchDisplayCache.instance.debugReset);
+      await pump(t, tab: 1);
+      expect(find.text('اسم محدث'), findsNothing);
+      BranchDisplayCache.instance.registerFromMap({
+        'branchName': 'فرع المعادي',
+        'displayNameAr': 'اسم محدث',
+      });
+      BranchDisplayCache.instance.version.value++;
+      await _settle(t);
+      expect(find.text('اسم محدث'), findsWidgets);
+    });
+
     testWidgets('a push on one request shows it first (TAS-584)', (t) async {
       await pump(
         t,
@@ -378,6 +394,7 @@ void main() {
 
     HRAttendanceViewData data({
       bool isToday = true,
+      List<HRAttendanceRecord>? only,
       ValueChanged<String>? onStatus,
       ValueChanged<DateTime>? onDate,
       ValueChanged<HRAttendanceRecord>? onCall,
@@ -392,8 +409,8 @@ void main() {
       selectedBranch: 'all',
       chains: const {'Fake Org'},
       branches: const {'فرع المعادي', 'فرع مدينة نصر'},
-      records: records,
-      scopedRecords: records,
+      records: only ?? records,
+      scopedRecords: only ?? records,
       searchController: TextEditingController(),
       onSearchChanged: () {},
       onDateChanged: onDate ?? (_) {},
@@ -433,6 +450,37 @@ void main() {
       expect(button(t, 'supervisor_attendance_next_day').onPressed, isNull);
       await t.tap(find.byKey(const Key('supervisor_attendance_previous_day')));
       expect(date, DateTime(today.year, today.month, today.day - 1));
+    });
+
+    testWidgets('long times and durations are never cut at 360dp', (t) async {
+      final l10n = lookupAppLocalizations(const Locale('ar'));
+      final yesterday = today.subtract(const Duration(days: 1));
+      await _pump(
+        t,
+        attendance(
+          data(
+            only: [
+              HRAttendanceRecord(
+                delegate: _person('n', 'وردية ليل'),
+                checkInTime: yesterday,
+              ),
+              HRAttendanceRecord(
+                delegate: _person('m', 'انصراف ناقص'),
+                checkInTime: at(0, 1),
+                isMissingCheckOut: true,
+              ),
+            ],
+          ),
+        ),
+        width: 360,
+      );
+      for (final f in [
+        find.textContaining('من الأمس'),
+        find.text(l10n.hrAttCheckOutNotRecorded),
+      ]) {
+        expect(f, findsOneWidget);
+        expect(t.renderObject<RenderParagraph>(f).didExceedMaxLines, isFalse);
+      }
     });
 
     testWidgets('a past day has «اليوم» and the next day', (t) async {

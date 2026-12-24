@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_adjustments_view.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_attendance_view.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_list_parts.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 import 'package:delegate_app/features/hr/data/attendance_regularization.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
@@ -58,8 +59,10 @@ class _SupervisorAttendanceScreenState extends State<SupervisorAttendanceScreen>
     KeepAliveTab(
       child: HRAttendanceTab(
         hrDelegate: widget.delegate,
-        viewBuilder: (context, data) =>
-            SupervisorAttendanceView(supervisor: widget.delegate, data: data),
+        viewBuilder: (context, data) => SupervisorBranchNames(
+          builder: (_) =>
+              SupervisorAttendanceView(supervisor: widget.delegate, data: data),
+        ),
       ),
     ),
     KeepAliveTab(
@@ -73,7 +76,9 @@ class _SupervisorAttendanceScreenState extends State<SupervisorAttendanceScreen>
       child: HRAttendanceAdjustmentsScreen(
         hrDelegate: widget.delegate,
         showAppBar: false,
-        viewBuilder: (context, data) => SupervisorAdjustmentsView(data: data),
+        viewBuilder: (context, data) => SupervisorBranchNames(
+          builder: (_) => SupervisorAdjustmentsView(data: data),
+        ),
       ),
     ),
   ];

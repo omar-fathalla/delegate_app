@@ -153,7 +153,9 @@ class _PermissionCard extends StatelessWidget {
             for (final b in permission.branchNames)
               ListTile(
                 leading: const Icon(Icons.storefront_outlined),
-                title: Text(supervisorBranchText(l10n, b)),
+                title: SupervisorBranchNames(
+                  builder: (_) => Text(supervisorBranchText(l10n, b)),
+                ),
               ),
           ],
         ),
