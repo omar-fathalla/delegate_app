@@ -1555,7 +1555,11 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
             limit: pendingRequestsBadgeCap,
           ),
       builder: (context, snapshot) {
-        final count = snapshot.data?.length ?? 0;
+        // TAS-534 / TAS-1129: doc_reupload requests are not shown to scoped
+        // staff, so the badge matches the list it opens.
+        final count = (snapshot.data ?? const [])
+            .where((r) => !r.isDocReuploadRequest)
+            .length;
         return Badge(
           key: const Key('admin_home_requests_badge'),
           isLabelVisible: count > 0,

@@ -6,6 +6,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
+import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_main_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_devices_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_requests_screen.dart';
@@ -23,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeRepo extends Fake implements DelegateSubscriptionRepository {
   int listens = 0;
+  List<DelegateSubscriptionRequest> requests = const [];
 
   @override
   Stream<List<DelegateSubscriptionRequest>> getSubscriptionRequestsStream({
@@ -32,9 +34,37 @@ class _FakeRepo extends Fake implements DelegateSubscriptionRepository {
     int? limit,
   }) {
     listens++;
-    return Stream.value(const []);
+    return Stream.value(requests);
   }
 }
+
+DelegateSubscriptionRequest _request(String id, String type) =>
+    DelegateSubscriptionRequest(
+      id: id,
+      requestType: type,
+      supervisorUid: 'seed-fake-tas1129-sup',
+      supervisorName: 'مشرف تجريبي',
+      supervisorPhone: '01000001129',
+      companyUID: 'co-1129',
+      companyName: 'Fake Co 1129',
+      organizationUID: 'org-1129',
+      organizationName: 'Fake Org',
+      firstName: 'مندوب',
+      secondName: '',
+      thirdName: '',
+      fullName: 'مندوب تجريبي',
+      phoneNumber: '01000001130',
+      nationalId: '00000000001130',
+      profileImageUrl: '',
+      nationalIdFrontUrl: '',
+      nationalIdBackUrl: '',
+      paymentMethod: SubscriptionPaymentMethod.paymob,
+      subscriptionCycle: '2026',
+      cycleStartDate: DateTime(2026),
+      cycleEndDate: DateTime(2026, 12, 31),
+      status: SubscriptionRequestStatus.pending,
+      createdAt: DateTime(2026, 11),
+    );
 
 class _FakeNotificationBloc
     extends MockBloc<NotificationEvent, NotificationState>
@@ -280,6 +310,27 @@ void main() {
       await _settle(t);
       expect(t.widget<IconButton>(export).onPressed, isNull);
     });
+  });
+
+  testWidgets('home card: the badge leaves out doc_reupload requests, like the '
+      'tab it opens', (t) async {
+    repo.requests = [
+      _request('r1', 'new_delegate'),
+      _request('r2', 'new_delegate'),
+      _request('r3', kRequestTypeDocReupload),
+    ];
+    await _pump(
+      t,
+      Scaffold(
+        body: SingleChildScrollView(
+          child: AdminHomeQuickActions(adminDelegate: _supervisor),
+        ),
+      ),
+    );
+    final badge = t.widget<Badge>(
+      find.byKey(const Key('admin_home_requests_badge')),
+    );
+    expect((badge.label! as Text).data, contains('2'));
   });
 
   testWidgets('shell: badge is the sum, the scope opens the subscriptions tab, '
