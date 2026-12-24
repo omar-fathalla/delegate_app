@@ -412,7 +412,7 @@ class _SupervisorRequestCard extends StatelessWidget {
                   child: FilledButton(
                     key: Key('reg_approve_${r.id}'),
                     onPressed: busy ? null : onApprove,
-                    child: Text(l10n.regApprove),
+                    child: Text(l10n.chainReqApprove),
                   ),
                 ),
               ],

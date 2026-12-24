@@ -199,6 +199,8 @@ class _PermissionCard extends StatelessWidget {
     final branches = p.branchNames;
     final approver = p.approvedBy?.trim() ?? '';
     final approved = raw == 'approved';
+    // Two buttons with icons share the card on a 360dp phone.
+    const tight = EdgeInsetsDirectional.symmetric(horizontal: TashilSpacing.md);
     return SummaryCard(
       margin: EdgeInsets.zero,
       divided: false,
@@ -250,19 +252,23 @@ class _PermissionCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
+                        child: OutlinedButton.icon(
                           key: Key('supervisor_permission_photos_${p.uid}'),
+                          style: OutlinedButton.styleFrom(padding: tight),
                           onPressed: onViewPhotos,
-                          child: Text(l10n.sppViewPhotos),
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: Text(l10n.sppViewPhotos),
                         ),
                       ),
                       if (filter == 'active') ...[
                         const SizedBox(width: TashilSpacing.sm),
                         Expanded(
-                          child: FilledButton.tonal(
+                          child: FilledButton.tonalIcon(
                             key: Key('supervisor_permission_take_${p.uid}'),
+                            style: FilledButton.styleFrom(padding: tight),
                             onPressed: onTakePhoto,
-                            child: Text(l10n.sppTakePhoto),
+                            icon: const Icon(Icons.photo_camera_outlined),
+                            label: Text(l10n.sppTakePhoto),
                           ),
                         ),
                       ],

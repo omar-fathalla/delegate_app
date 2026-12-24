@@ -22,6 +22,7 @@ import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart' hide any;
@@ -299,6 +300,18 @@ void main() {
       await t.tap(find.text('3 فروع'));
       await _settle(t);
       expect(find.text('فرع الزمالك'), findsOneWidget);
+    });
+
+    testWidgets('a tab label with its count is never cut at 360dp', (t) async {
+      await pump(t, width: 360);
+      final label = t.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(const Key('supervisor_photos_tabs')),
+          matching: find.text('أذونات الصور'),
+        ),
+      );
+      expect(label.didExceedMaxLines, isFalse);
+      expect(label.size.width, label.getMaxIntrinsicWidth(double.infinity));
     });
 
     testWidgets('a push on one request shows it first (TAS-584)', (t) async {
