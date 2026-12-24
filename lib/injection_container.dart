@@ -489,7 +489,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   // ! Features - Feedback
   initFeedbackDependencies();
 
-  // ! Role shells deferred on web (admin tools, private label, marketing
+  // ! Role shells deferred on web (admin tools, marketing
   // search): registered here on mobile, after loadLibrary() on web (TAS-528).
   registerRoleDependenciesEagerly();
 

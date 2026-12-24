@@ -41,17 +41,6 @@ appId: com.tashil.delegate.dev
     visible: "أذونات التصوير النشطة"
     timeout: 30000
 
-# Quick access: Private Label switches tab (back to home first).
-- tapOn: "الرئيسية(\\n.*)?"
-- scrollUntilVisible:
-    element: "Private Label(\\n.*)*"
-    direction: DOWN
-    timeout: 15000
-- tapOn: "Private Label\\n.*"
-- extendedWaitUntil:
-    visible: "الأدوات"
-    timeout: 30000
-
 # Home floor-check card leads to the branches tab.
 - tapOn: "الرئيسية(\\n.*)?"
 - scrollUntilVisible:

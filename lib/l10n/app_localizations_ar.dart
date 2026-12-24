@@ -51,9 +51,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminMenuSearch => 'الاستعلامات والبحث';
 
   @override
-  String get adminMenuPrivateLabelHub => 'مركز العلامة الخاصة (Private Label)';
-
-  @override
   String get appTitle => 'تسهيل';
 
   @override
@@ -12405,9 +12402,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sadManagersAndSupport => 'إدارة المديرين والدعم الفني';
 
   @override
-  String get sadPrivateLabelPermissions => 'صلاحيات Private Label';
-
-  @override
   String get sadFeedbackIntro =>
       'لوحة متابعة المقترحات والشكاوى وبلاغات مشاكل الفروع والمستخدمين.';
 
@@ -12505,16 +12499,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mpHomePulseTitle => 'المؤشرات والنبض اللحظي';
-
-  @override
-  String get mpHomePrivateLabelHub => 'مركز العلامة الخاصة';
-
-  @override
-  String get mpHomePrivateLabelHubSubtitle =>
-      'كافة أدوات التوثيق الميداني والتدقيق والتقارير في مكان واحد';
-
-  @override
-  String get mpHomeOpen => 'فتح';
 
   @override
   String mpHomeWelcome(String name) {

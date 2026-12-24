@@ -70,7 +70,6 @@ import 'package:delegate_app/features/branch_reports/presentation/branch_locatio
 import 'package:delegate_app/features/hr/presentation/pages/hr_field_photos_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
-import 'package:delegate_app/features/private_label/presentation/pages/private_label_hub_screen.dart';
 
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_attendance_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_devices_screen.dart';
@@ -866,16 +865,6 @@ class _AdminMainScreenState extends State<AdminMainScreen>
           ),
         );
         break;
-      case 'private_label_hub':
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PrivateLabelHubScreen(
-              delegate: widget.delegate,
-              showAppBar: true,
-            ),
-          ),
-        );
-        break;
       case 'logout':
         _showLogoutDialog(context);
         break;
@@ -1383,14 +1372,6 @@ class _AdminMainScreenState extends State<AdminMainScreen>
               value: 'permissions_report',
               icon: Icons.analytics_rounded,
               title: l10n.adminMenuPermissionsReport,
-            ),
-          ],
-
-          if (isSuperAdmin || isBranchesMarketingManager) ...[
-            buildPopupItem(
-              value: 'private_label_hub',
-              icon: Icons.sell_rounded,
-              title: l10n.adminMenuPrivateLabelHub,
             ),
           ],
 

@@ -66,8 +66,6 @@ const _tonalAllowlist = <String, (int, String)>{
         'grid / refresh in the filter toolbar, and delete / share in the '
             'full-screen photo viewer (no red override)',
       ),
-  'lib/features/private_label/presentation/widgets/private_label_capture_sheet.dart':
-      (1, 'barcode scan next to a dropdown in a sheet'),
   'lib/features/tasks/presentation/pages/task_details_screen.dart': (
     1,
     'AppBar action',

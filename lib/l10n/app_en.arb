@@ -52,10 +52,6 @@
   "@adminMenuSearch": {
     "description": "TAS-953 admin header menu item"
   },
-  "adminMenuPrivateLabelHub": "Private Label Hub",
-  "@adminMenuPrivateLabelHub": {
-    "description": "TAS-953 admin header menu item"
-  },
   "appTitle": "Tashil",
   "@appTitle": {
     "description": "App title"
@@ -11514,8 +11510,6 @@
   "@sadWalletsAndDues": {"description": "TAS-1077 super admin dashboard (English text)"},
   "sadManagersAndSupport": "Managers and technical support",
   "@sadManagersAndSupport": {"description": "TAS-1077 super admin dashboard (English text)"},
-  "sadPrivateLabelPermissions": "Private Label permissions",
-  "@sadPrivateLabelPermissions": {"description": "TAS-1077 super admin dashboard (English text)"},
   "sadFeedbackIntro": "Follow suggestions, complaints, and branch and user problem reports.",
   "@sadFeedbackIntro": {"description": "TAS-1077 super admin dashboard (English text)"},
   "sadFeedbackStatsTitle": "Suggestions and complaints statistics",
@@ -11574,12 +11568,6 @@
   "@hrShellNavAttendance": {"description": "TAS-1075 HR phone NavigationBar attendance tab: short enough for 72dp at the bar's 1.3 text scale cap"},
   "mpHomePulseTitle": "Live Operations Pulse",
   "@mpHomePulseTitle": {"description": "TAS-1059: promotion home (mpHomePulseTitle)."},
-  "mpHomePrivateLabelHub": "Private Label Hub",
-  "@mpHomePrivateLabelHub": {"description": "TAS-1059: promotion home (mpHomePrivateLabelHub)."},
-  "mpHomePrivateLabelHubSubtitle": "All capture, audit, and report tools unified in one tab",
-  "@mpHomePrivateLabelHubSubtitle": {"description": "TAS-1059: promotion home (mpHomePrivateLabelHubSubtitle)."},
-  "mpHomeOpen": "Open",
-  "@mpHomeOpen": {"description": "TAS-1059: promotion home (mpHomeOpen)."},
   "mpHomeWelcome": "Welcome, {name}",
   "@mpHomeWelcome": {"description": "TAS-1059: promotion home (mpHomeWelcome).", "placeholders": {"name": {"type": "String"}}},
   "mpHomeRoleTitle": "Marketing Promotion Manager",
