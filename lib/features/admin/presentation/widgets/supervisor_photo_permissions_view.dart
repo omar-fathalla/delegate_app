@@ -47,7 +47,12 @@ class _SupervisorPhotoPermissionsViewState
     final l10n = AppLocalizations.of(context)!;
     final data = widget.data;
     final now = DateTime.now();
-    final all = data.permissions;
+    // What the supervisor can use now comes first, then what waits.
+    const order = ['active', 'pending', 'expired'];
+    final all = [
+      for (final s in order)
+        ...data.permissions.where((p) => permissionStatusFilter(p, now) == s),
+    ];
     String count(String status) => Bidi.ltr(
       '${all.where((p) => permissionStatusFilter(p, now) == status).length}',
     );

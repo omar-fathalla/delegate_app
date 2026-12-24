@@ -181,6 +181,7 @@ class SupervisorFilterGroup extends StatelessWidget {
     ),
     child: ButtonGroup<String>(
       variant: ButtonGroupVariant.connected,
+      dense: true,
       selected: {selected},
       onSelectionChanged: (v) => onSelected(v.first),
       items: [

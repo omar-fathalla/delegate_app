@@ -90,6 +90,7 @@ class ButtonGroup<T> extends StatefulWidget {
     this.multiSelect = false,
     this.selectionRequired = true,
     this.expand = false,
+    this.dense = false,
   });
 
   final List<ButtonGroupItem<T>> items;
@@ -107,6 +108,10 @@ class ButtonGroup<T> extends StatefulWidget {
 
   /// Stretch to the available width, buttons sharing it equally.
   final bool expand;
+
+  /// Tighter padding and no check on the selected button (colour and the full
+  /// round shape still show it), so 4 counted filters fit a phone (TAS-1130).
+  final bool dense;
 
   @override
   State<ButtonGroup<T>> createState() => _ButtonGroupState<T>();
@@ -178,7 +183,11 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
       final basePad = item.label == null
           ? (size.height - size.iconSize) / 2
           // Expanded buttons share the width: keep labels from truncating.
-          : (widget.expand ? size.padding / 2 : size.padding);
+          : widget.expand
+          ? size.padding / 2
+          : widget.dense
+          ? size.padding * 0.75
+          : size.padding;
       final pad =
           basePad + (isPressed ? grow : 0) - (neighbourPressed ? grow / 2 : 0);
 
@@ -186,7 +195,8 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
           ? (scheme.primary, scheme.onPrimary)
           : (scheme.secondaryContainer, scheme.onSecondaryContainer);
 
-      final showCheck = isSelected && _connected && item.icon == null;
+      final showCheck =
+          isSelected && _connected && item.icon == null && !widget.dense;
       final content = Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,

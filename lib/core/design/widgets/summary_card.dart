@@ -42,6 +42,7 @@ class SummaryCard extends StatelessWidget {
     this.subtitle,
     this.labels = const [],
     this.titleMaxLines = 1,
+    this.subtitleMaxLines = 1,
     this.trailingValue,
     this.trailingCaption,
     this.trailingIcon,
@@ -68,6 +69,7 @@ class SummaryCard extends StatelessWidget {
   /// The one number that matters most ("01:35", "5,000 ج.م").
   /// Lines the title may wrap to before it is cut (a long company name).
   final int titleMaxLines;
+  final int subtitleMaxLines;
   final String? trailingValue;
   final String? trailingCaption;
   final IconData? trailingIcon;
@@ -143,7 +145,7 @@ class SummaryCard extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  maxLines: 1,
+                  maxLines: subtitleMaxLines,
                   overflow: TextOverflow.ellipsis,
                 ),
               if (labels.isNotEmpty) ...[

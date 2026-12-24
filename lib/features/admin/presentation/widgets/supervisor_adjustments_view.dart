@@ -219,6 +219,7 @@ class _AdjustmentCard extends StatelessWidget {
       title: r.delegateNameText(l10n),
       titleMaxLines: 2,
       subtitle: '${supervisorBranchText(l10n, r.branchName)} · $day',
+      subtitleMaxLines: 2,
       status: SummaryLabel(
         r.formattedDurationDiff(l10n),
         container: container,

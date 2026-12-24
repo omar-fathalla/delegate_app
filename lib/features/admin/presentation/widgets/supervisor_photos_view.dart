@@ -195,12 +195,25 @@ class _PhotoTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    '${supervisorBranchText(l10n, photo.branchName)} · '
-                    '${DateFormat('hh:mm a', l10n.localeName).format(photo.capturedAt)}',
-                    style: text.bodySmall?.copyWith(color: over.onSurface),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  // The time never wraps; a long branch name is cut instead.
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          supervisorBranchText(l10n, photo.branchName),
+                          style: text.bodySmall?.copyWith(
+                            color: over.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        ' · ${DateFormat('hh:mm a', l10n.localeName).format(photo.capturedAt)}',
+                        style: text.bodySmall?.copyWith(color: over.onSurface),
+                        maxLines: 1,
+                      ),
+                    ],
                   ),
                 ],
               ),

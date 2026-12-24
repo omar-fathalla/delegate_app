@@ -263,6 +263,14 @@ void main() {
 
     testWidgets('permissions: counts, filter and actions per state', (t) async {
       await pump(t, tab: SupervisorPhotosScreen.permissionsTab);
+      double top(String id) =>
+          t.getTopLeft(find.byKey(ValueKey('supervisor_permission_$id'))).dy;
+      expect(top('active'), lessThan(top('waiting')));
+      // All four filters are inside a 412dp phone, nothing cut at the edge.
+      expect(
+        t.getRect(find.byKey(const Key('supervisor_filter_expired'))).left,
+        greaterThanOrEqualTo(0),
+      );
       expect(
         find.byKey(const ValueKey('supervisor_photos_request')),
         findsOneWidget,
