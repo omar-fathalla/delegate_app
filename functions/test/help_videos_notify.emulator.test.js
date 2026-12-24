@@ -18,13 +18,21 @@ test("announced once; a failed push keeps the notification", {skip: !live}, asyn
   const sent = [];
   const send = async (m) => sent.push(m);
 
-  assert.deepEqual(await announceHelpVideos(db, send, undefined, after), ["help_video_tas1106-a"]);
+  assert.deepEqual(await announceHelpVideos(db, send, undefined, after), ["help_video_tas1106-a", "help_video_tas1106-a:supervisor"]);
   assert.deepEqual(await announceHelpVideos(db, send, undefined, after), [], "retry");
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].topic, "help_videos_delegate");
+  assert.deepEqual(sent.map((m) => m.topic), ["help_videos_delegate", "help_videos_supervisor"]);
   const doc = (await db.doc("notifications/help_video_tas1106-a").get()).data();
   assert.equal(doc.delegateUid, "delegates");
   assert.ok(doc.createdAt);
+  const copy = (await db.doc("notifications/help_video_tas1106-a:supervisor").get()).data();
+  assert.equal(copy.delegateUid, "supervisor");
+  assert.equal(copy.type, "help_video");
+
+  // Announced to the delegates before supervisors were told: published again
+  // is still silent for both.
+  await db.doc("notifications/help_video_tas1106-old").create({delegateUid: "delegates"});
+  const old = {videos: [{id: "tas1106-old", title: "فيديو", audience: "delegate", status: "published"}]};
+  assert.deepEqual(await announceHelpVideos(db, send, undefined, old), []);
 
   const b = {videos: [{id: "tas1106-b", title: "فيديو", audience: "supervisor", status: "published"}]};
   const fail = async () => { throw new Error("offline"); };

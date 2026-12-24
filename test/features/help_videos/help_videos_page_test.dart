@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/features/help_videos/data/help_videos_repository.dart';
 import 'package:delegate_app/features/help_videos/domain/help_target.dart';
 import 'package:delegate_app/features/help_videos/domain/help_video.dart';
@@ -238,6 +239,44 @@ void main() {
     expect(find.text(l10n.helpVideosOpenScreen), findsNothing);
   });
 
+  testWidgets('a supervisor\'s mark counts both lists; each button shows its '
+      'own, and watching a delegate video lowers it', (t) async {
+    await publish([
+      _entry('s', fresh: true, audience: 'supervisor'),
+      _entry('d1', fresh: true),
+      _entry('d2', fresh: true),
+      _entry('old'),
+    ]);
+    di.sl.registerLazySingleton(() => HelpVideosCubit(repo));
+    await pump(t, _Shell(_user(UserRole.admin)));
+    expect(find.text('new=3'), findsOneWidget);
+
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    Finder button(String label, int n) =>
+        find.bySemanticsLabel(n == 0 ? label : '$label\n$n');
+    expect(button(l10n.helpVideosForSupervisor, 1), findsOneWidget);
+    expect(button(l10n.helpVideosForDelegate, 2), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ButtonGroup<HelpAudience>),
+        matching: find.byType(Badge),
+      ),
+      findsNWidgets(2),
+    );
+
+    await t.tap(find.text(l10n.helpVideosForDelegate));
+    await t.pumpAndSettle();
+    await t.tap(find.text('عنوان d1'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(button(l10n.helpVideosForDelegate, 1), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.text('new=2'), findsOneWidget);
+  });
+
   testWidgets('a notification opens its video over the list', (t) async {
     await publish([_entry('a'), _entry('b')]);
     await pump(
@@ -268,7 +307,7 @@ void main() {
       await publish([
         _entry('a', fresh: true, target: 'tasks'),
         _entry('b', topic: 'الحضور والانصراف'),
-        _entry('s', audience: 'supervisor', target: 'tasks'),
+        _entry('s', fresh: true, audience: 'supervisor', target: 'tasks'),
       ]);
       for (final role in [UserRole.delegate, UserRole.admin]) {
         await pump(

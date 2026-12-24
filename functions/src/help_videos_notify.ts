@@ -24,6 +24,7 @@ export async function announceHelpVideos(
 ): Promise<string[]> {
   const written: string[] = [];
   for (const n of helpVideoNotifications(before, after)) {
+    if (n.onlyWith && !written.includes(n.onlyWith)) continue;
     try {
       await db.collection("notifications").doc(n.id).create({
         ...n.doc,
