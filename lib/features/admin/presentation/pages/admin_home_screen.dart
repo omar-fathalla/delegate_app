@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
@@ -1554,7 +1555,11 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
             limit: pendingRequestsBadgeCap,
           ),
       builder: (context, snapshot) {
-        final count = snapshot.data?.length ?? 0;
+        // TAS-534 / TAS-1129: doc_reupload requests are not shown to scoped
+        // staff, so the badge matches the list it opens.
+        final count = (snapshot.data ?? const [])
+            .where((r) => !r.isDocReuploadRequest)
+            .length;
         return Badge(
           key: const Key('admin_home_requests_badge'),
           isLabelVisible: count > 0,
@@ -1572,8 +1577,11 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         adminDelegate.role == UserRole.admin
             ? (isArabic ? 'متابعة الاعتماد' : 'Approval status')
             : (isArabic ? 'مراجعة واعتماد' : 'Review & approve'),
-        () =>
-            push(DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate)),
+        // TAS-1129: the supervisor's own tab of «الطلبات».
+        SupervisorRequestsScope.maybeOf(context)?.openSubscriptions ??
+            () => push(
+              DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate),
+            ),
       ),
       if (!isOrgAdmin)
         (

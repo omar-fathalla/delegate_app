@@ -101,11 +101,9 @@ void main() {
 
     test('keeps the old popup values for the supervisor', () {
       for (final v in [
-        'delegate_subscriptions',
         'delegate_tracking',
         'monthly_payroll',
         'device_unbind_requests',
-        'anti_fraud',
         'field_photos',
         'attendance_adjustments',
         'tasks',
@@ -114,6 +112,20 @@ void main() {
         expect(values, contains(v), reason: v);
       }
       expect(values.toSet().length, values.length, reason: 'no duplicates');
+    });
+
+    test('TAS-1129: merged screens have one entry each', () {
+      expect(values, isNot(contains('delegate_subscriptions')));
+      expect(values, isNot(contains('anti_fraud')));
+      expect(values, contains('device_unbind_requests'));
+      expect(
+        companySupervisorTabs(
+          l10n,
+          pendingLeaves: 1,
+          pendingSubscriptions: 2,
+        ).last.badge,
+        3,
+      );
     });
 
     test('no fines catalog for the company supervisor (TAS-1117)', () {

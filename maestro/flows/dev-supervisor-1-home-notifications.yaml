@@ -36,7 +36,9 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/open-main-menu.yaml
 - assertVisible: "الملف الشخصي(\\n.*)?"
-- assertVisible: "طلبات اشتراك واعتماد المناديب(\\n.*)?"
+# TAS-1129: the subscription requests are a tab of «الطلبات», and the
+# security audit a tab of the devices screen.
+- assertNotVisible: "طلبات اشتراك واعتماد المناديب(\\n.*)?"
 - assertVisible: "تجديد المناديب(\\n.*)?"
 - assertVisible: "الحضور(\\n.*)?"
 # The «الطلبات» item starts with its pending count when there is one.
@@ -45,7 +47,7 @@ appId: com.tashil.delegate.dev
 - assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
 # TAS-549 / TAS-397: branch location reports, for the company supervisor too.
 - assertVisible: "بلاغات أماكن الفروع(\\n.*)?"
-- assertVisible: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
+- assertNotVisible: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
 - assertVisible: "الصور والزيارات الميدانية(\\n.*)?"
 - assertVisible: "سجل تعديلات الحضور والانصراف(\\n.*)?"
 # TAS-669: from «المهام» down the drawer can be below the fold (M31), so

@@ -34,9 +34,14 @@ class DelegateSubscriptionRequestsPage extends StatefulWidget {
   /// Web only: the tab to open first. Mobile ignores it.
   final SubscriptionRequestsWebTab initialTab;
 
+  /// TAS-1129: a tab of the supervisor's «الطلبات» (mobile only): no app bar
+  /// and no separate total, which the «الكل» filter already shows.
+  final bool embedded;
+
   const DelegateSubscriptionRequestsPage({
     super.key,
     required this.currentAdmin,
+    this.embedded = false,
     this.initialTab = SubscriptionRequestsWebTab.delegates,
   });
 
@@ -52,6 +57,26 @@ class _DelegateSubscriptionRequestsPageState
   final FocusNode _searchFocusNode = FocusNode();
   String _searchQuery = '';
   bool _isSearchFocused = false;
+
+  /// One listener for the page's life (TAS-1129). Asked for in build, every
+  /// focus change or filter tap re-read the list and showed the spinner.
+  late final Stream<List<DelegateSubscriptionRequest>> _requests =
+      sl<DelegateSubscriptionRepository>().getSubscriptionRequestsStream(
+        statusFilter: null,
+        companyUID:
+            (widget.currentAdmin.role == UserRole.superAdmin ||
+                widget.currentAdmin.role == UserRole.technicalSupport ||
+                widget.currentAdmin.role == UserRole.organizationAdmin)
+            ? null
+            : (widget.currentAdmin.companyUID.isNotEmpty
+                  ? widget.currentAdmin.companyUID
+                  : null),
+        organizationUID: widget.currentAdmin.role == UserRole.organizationAdmin
+            ? (widget.currentAdmin.organizationUID.isNotEmpty
+                  ? widget.currentAdmin.organizationUID
+                  : null)
+            : null,
+      );
 
   @override
   void initState() {
@@ -83,69 +108,59 @@ class _DelegateSubscriptionRequestsPageState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final repo = sl<DelegateSubscriptionRepository>();
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLowest,
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Text(
-          widget.currentAdmin.role == UserRole.admin
-              ? l10n.dsrTitleAdmin
-              : l10n.dsrTitleStaff,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: colorScheme.surfaceContainer,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          if (widget.currentAdmin.role == UserRole.superAdmin)
-            IconButton(
-              icon: const Icon(Icons.analytics_rounded),
-              tooltip: l10n.dsrFinancialReportTooltip,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SuperAdminSubscriptionFinancialReportScreen(
-                      adminDelegate: widget.currentAdmin,
+      backgroundColor: widget.embedded
+          ? colorScheme.surface
+          : colorScheme.surfaceContainerLowest,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              titleSpacing: 0,
+              title: Text(
+                widget.currentAdmin.role == UserRole.admin
+                    ? l10n.dsrTitleAdmin
+                    : l10n.dsrTitleStaff,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              centerTitle: true,
+              elevation: 0,
+              backgroundColor: colorScheme.surfaceContainer,
+              surfaceTintColor: Colors.transparent,
+              actions: [
+                if (widget.currentAdmin.role == UserRole.superAdmin)
+                  IconButton(
+                    icon: const Icon(Icons.analytics_rounded),
+                    tooltip: l10n.dsrFinancialReportTooltip,
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              SuperAdminSubscriptionFinancialReportScreen(
+                                adminDelegate: widget.currentAdmin,
+                              ),
+                        ),
+                      );
+                    },
+                  ),
+                // TAS-711: the companies' «يخصم من الشركة» balances.
+                if (widget.currentAdmin.role == UserRole.superAdmin)
+                  IconButton(
+                    key: const Key('open_company_billing'),
+                    icon: const Icon(Icons.account_balance_wallet_rounded),
+                    tooltip: l10n.dsrCompanyBillingTooltip,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CompanyBillingPage(),
+                      ),
                     ),
                   ),
-                );
-              },
+              ],
             ),
-          // TAS-711: the companies' «يخصم من الشركة» balances.
-          if (widget.currentAdmin.role == UserRole.superAdmin)
-            IconButton(
-              key: const Key('open_company_billing'),
-              icon: const Icon(Icons.account_balance_wallet_rounded),
-              tooltip: l10n.dsrCompanyBillingTooltip,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CompanyBillingPage()),
-              ),
-            ),
-        ],
-      ),
       body: StreamBuilder<List<DelegateSubscriptionRequest>>(
-        stream: repo.getSubscriptionRequestsStream(
-          statusFilter: null,
-          companyUID:
-              (widget.currentAdmin.role == UserRole.superAdmin ||
-                  widget.currentAdmin.role == UserRole.technicalSupport ||
-                  widget.currentAdmin.role == UserRole.organizationAdmin)
-              ? null
-              : (widget.currentAdmin.companyUID.isNotEmpty
-                    ? widget.currentAdmin.companyUID
-                    : null),
-          organizationUID:
-              widget.currentAdmin.role == UserRole.organizationAdmin
-              ? (widget.currentAdmin.organizationUID.isNotEmpty
-                    ? widget.currentAdmin.organizationUID
-                    : null)
-              : null,
-        ),
+        stream: _requests,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -350,8 +365,7 @@ class _DelegateSubscriptionRequestsPageState
           Row(
             children: [
               Expanded(child: searchWidget),
-              const SizedBox(width: 8),
-              countBadge,
+              if (!widget.embedded) ...[const SizedBox(width: 8), countBadge],
             ],
           ),
           const SizedBox(height: 10),
