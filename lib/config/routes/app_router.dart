@@ -43,6 +43,8 @@ import 'package:delegate_app/core/services/analytics_trackers.dart';
 
 // Photo Permission Feature Imports
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_photos_screen.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/company_supervisor_navigation.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/marketing_permissions_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
@@ -403,6 +405,17 @@ final appRouter = GoRouter(
       path: '/photo-permissions/supervisor',
       pageBuilder: (context, state) {
         final delegate = state.extra as Delegate;
+        // TAS-1130: the company supervisor's permissions are a tab.
+        if (usesSupervisorDrawer(delegate)) {
+          return AppMotionPage.sharedAxis(
+            state: state,
+            child: SupervisorPhotosScreen(
+              delegate: delegate,
+              initialTab: SupervisorPhotosScreen.permissionsTab,
+              focusPermissionId: state.uri.queryParameters['permissionId'],
+            ),
+          );
+        }
         return AppMotionPage.sharedAxis(
           state: state,
           child: MultiBlocProvider(

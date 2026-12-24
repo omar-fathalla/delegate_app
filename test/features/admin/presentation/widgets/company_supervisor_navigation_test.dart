@@ -105,9 +105,7 @@ void main() {
         'monthly_payroll',
         'device_unbind_requests',
         'field_photos',
-        'attendance_adjustments',
         'tasks',
-        'supervisor_photo_permissions',
       ]) {
         expect(values, contains(v), reason: v);
       }
@@ -125,6 +123,22 @@ void main() {
           pendingSubscriptions: 2,
         ).last.badge,
         3,
+      );
+    });
+
+    test('TAS-1130: «نظام الصور» and «سجل الحضور» have one entry each', () {
+      expect(values, isNot(contains('supervisor_photo_permissions')));
+      expect(values, isNot(contains('attendance_adjustments')));
+      expect(
+        companySupervisorMenuEntries(
+          delegate: supervisor,
+          l10n: l10n,
+        ).firstWhere((e) => e.value == 'field_photos').label,
+        l10n.supervisorPhotosTitle,
+      );
+      expect(
+        companySupervisorTabs(l10n)[2].label,
+        l10n.supervisorAttendanceLog,
       );
     });
 

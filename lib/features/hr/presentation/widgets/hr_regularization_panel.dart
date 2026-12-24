@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
+
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_list_parts.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/time/company_clock.dart';
@@ -21,7 +26,12 @@ class HrRegularizationPanel extends StatefulWidget {
     this.api,
     this.canReviewOverride,
     this.showHeader = true,
+    this.supervisorLayout = false,
   });
+
+  /// The company supervisor's «طلبات التعديل» tab (TAS-1130): a scrolling
+  /// list with search, a connected status filter and one card per request.
+  final bool supervisorLayout;
 
   /// The title and count row; off inside the «طلبات التعديل» tab, whose
   /// label already says it.
@@ -49,6 +59,13 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
       _api.watchCompany(widget.hrDelegate.companyUID);
   RegularizationStatus _filter = RegularizationStatus.pending;
   final Set<String> _busy = {};
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   String _err(AppLocalizations l10n, Object e) =>
       e is RegularizationException && e.message != null
@@ -133,6 +150,82 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
     );
   }
 
+  Widget _supervisorList(
+    BuildContext context,
+    AsyncSnapshot<List<AttendanceRegularizationRequest>> snap,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final all = snap.data ?? const <AttendanceRegularizationRequest>[];
+    String count(RegularizationStatus s) =>
+        Bidi.ltr('${all.where((r) => r.status == s).length}');
+    final query = _search.text.trim().toLowerCase();
+    final shown = all
+        .where(
+          (r) =>
+              r.status == _filter &&
+              (query.isEmpty || r.delegateName.toLowerCase().contains(query)),
+        )
+        .toList();
+    return SupervisorListView(
+      key: const Key('hr_regularization_panel'),
+      header: [
+        SupervisorSearchRow(
+          controller: _search,
+          onChanged: () => setState(() {}),
+        ),
+        SupervisorFilterGroup(
+          options: {
+            RegularizationStatus.pending.name: l10n.filterPendingCount(
+              count(RegularizationStatus.pending),
+            ),
+            RegularizationStatus.approved.name: l10n.filterApprovedCount(
+              count(RegularizationStatus.approved),
+            ),
+            RegularizationStatus.rejected.name: l10n.filterRejectedCount(
+              count(RegularizationStatus.rejected),
+            ),
+          },
+          selected: _filter.name,
+          onSelected: (v) =>
+              setState(() => _filter = RegularizationStatus.values.byName(v)),
+        ),
+      ],
+      slivers: [
+        if (snap.hasError)
+          SupervisorStateSliver(
+            icon: Icons.error_outline_rounded,
+            title: l10n.regLoadFailed,
+            onRetry: () => setState(() => _stream = _open()),
+          )
+        else if (!snap.hasData)
+          const SupervisorStateSliver.loading()
+        else if (shown.isEmpty)
+          SupervisorStateSliver(
+            icon: Icons.edit_calendar_outlined,
+            title: l10n.regHrEmpty,
+          )
+        else
+          SupervisorRecordsSliver(
+            count: shown.length,
+            builder: (context, i) {
+              final r = shown[i];
+              return _SupervisorRequestCard(
+                key: Key('hr_reg_card_${r.id}'),
+                request: r,
+                busy: _busy.contains(r.id),
+                canReview: widget.canReview,
+                onApprove: () => _approve(r),
+                onReject: () => _reject(r),
+                onAttachment: r.attachmentPath == null
+                    ? null
+                    : () => _showAttachment(r.attachmentPath!),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -141,6 +234,7 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
     return StreamBuilder<List<AttendanceRegularizationRequest>>(
       stream: _stream,
       builder: (context, snap) {
+        if (widget.supervisorLayout) return _supervisorList(context, snap);
         final all = snap.data ?? const <AttendanceRegularizationRequest>[];
         final pending = all.where((r) => r.isPending).length;
         final shown = all.where((r) => r.status == _filter).toList();
@@ -211,6 +305,121 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
           ],
         );
       },
+    );
+  }
+}
+
+/// TAS-1130: one request in [HrRegularizationPanel.supervisorLayout].
+class _SupervisorRequestCard extends StatelessWidget {
+  const _SupervisorRequestCard({
+    super.key,
+    required this.request,
+    required this.busy,
+    required this.canReview,
+    required this.onApprove,
+    required this.onReject,
+    this.onAttachment,
+  });
+
+  final AttendanceRegularizationRequest request;
+  final bool busy;
+  final bool canReview;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
+  final VoidCallback? onAttachment;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final r = request;
+    final zone = r.zone.isEmpty ? CompanyClock.cairoZone : r.zone;
+    final day = DateTime.tryParse(r.day);
+    return SummaryCard(
+      margin: EdgeInsets.zero,
+      divided: false,
+      factsStacked: true,
+      icon: Icons.person_rounded,
+      leading: SupervisorAvatar(name: r.delegateName),
+      title: r.delegateName,
+      titleMaxLines: 2,
+      subtitle: [
+        day == null
+            ? r.day
+            : DateFormat('EEEE d MMMM', l10n.localeName).format(day),
+        if (r.branchName.isNotEmpty) supervisorBranchText(l10n, r.branchName),
+      ].join(' · '),
+      status: RegularizationStatusLabel(r.status),
+      facts: [
+        SummaryFact(
+          label: l10n.regRecorded,
+          value: regularizationSpan(
+            context,
+            r.originalCheckIn,
+            r.originalCheckOut,
+            zone,
+          ),
+        ),
+        SummaryFact(
+          label: l10n.regRequested,
+          value: regularizationSpan(
+            context,
+            r.requestedCheckIn,
+            r.requestedCheckOut,
+            zone,
+          ),
+        ),
+      ],
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.hrLeaveReasonLine(r.reason),
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (r.status == RegularizationStatus.rejected &&
+              r.reviewNote.isNotEmpty)
+            Text(l10n.regRejectNote(r.reviewNote), style: muted),
+          if (!r.isPending && r.reviewedByName.isNotEmpty)
+            Text(l10n.regReviewedBy(r.reviewedByName), style: muted),
+          if (onAttachment != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: Key('reg_attachment_${r.id}'),
+                onPressed: onAttachment,
+                icon: const Icon(Icons.image_outlined),
+                label: Text(l10n.regViewAttachment),
+              ),
+            ),
+          if (r.isPending && canReview) ...[
+            const SizedBox(height: TashilSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: Key('reg_reject_${r.id}'),
+                    onPressed: busy ? null : onReject,
+                    child: Text(l10n.regReject),
+                  ),
+                ),
+                const SizedBox(width: TashilSpacing.sm),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    key: Key('reg_approve_${r.id}'),
+                    onPressed: busy ? null : onApprove,
+                    child: Text(l10n.regApprove),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

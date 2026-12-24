@@ -65,7 +65,7 @@ List<TashilDestination> companySupervisorTabs(
     TashilDestination(
       icon: Icons.event_available_outlined,
       selectedIcon: Icons.event_available_rounded,
-      label: l10n.attendance,
+      label: l10n.supervisorAttendanceLog,
     ),
     TashilDestination(
       icon: Icons.inbox_outlined,
@@ -80,7 +80,9 @@ List<TashilDestination> companySupervisorTabs(
 /// conditions as the old popup for [UserRole.admin], minus the two screens
 /// that are already bottom tabs (attendance log, leave requests). TAS-1129:
 /// the subscription requests are a tab of «الطلبات», and the security audit a
-/// tab of «طلبات فك وربط الأجهزة», so neither has its own entry.
+/// tab of «طلبات فك وربط الأجهزة», so neither has its own entry. TAS-1130:
+/// nor do the photo permissions (a tab of «نظام الصور») and the attendance
+/// adjustments (a tab of «سجل الحضور»).
 ///
 /// Order (AGENTS.md menu rule): profile and the role's features first,
 /// «نظام الغرامات والمخالفات» right above «تسجيل الخروج», settings last.
@@ -152,25 +154,13 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       value: 'field_photos',
       icon: Icons.photo_library_outlined,
       selectedIcon: Icons.photo_library_rounded,
-      label: l10n.hrShellPhotosTitle,
-    ),
-    SupervisorMenuEntry(
-      value: 'attendance_adjustments',
-      icon: Icons.history_edu_outlined,
-      selectedIcon: Icons.history_edu_rounded,
-      label: l10n.hrShellAdjustmentsTitle,
+      label: l10n.supervisorPhotosTitle,
     ),
     SupervisorMenuEntry(
       value: 'tasks',
       icon: Icons.task_alt_outlined,
       selectedIcon: Icons.task_alt_rounded,
       label: l10n.tasks,
-    ),
-    SupervisorMenuEntry(
-      value: 'supervisor_photo_permissions',
-      icon: Icons.collections_outlined,
-      selectedIcon: Icons.collections_rounded,
-      label: l10n.photoPermissions2,
     ),
     if (canViewPenaltyCatalog(delegate.role))
       SupervisorMenuEntry(

@@ -51,6 +51,10 @@ class SummaryCard extends StatelessWidget {
     this.action,
     this.leading,
     this.selected = false,
+    this.status,
+    this.footer,
+    this.divided = true,
+    this.factsStacked = false,
     this.margin = const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
   });
 
@@ -85,12 +89,30 @@ class SummaryCard extends StatelessWidget {
   /// Fills the card with `secondaryContainer` (a colour role, no alpha) and
   /// tells screen readers it is selected.
   final bool selected;
+
+  /// The record's one status ([SummaryLabel]) at the end of the header
+  /// (TAS-1130). With large text it moves under the subtitle, so it never
+  /// squeezes the title.
+  final Widget? status;
+
+  /// Content under the facts: a reason line, the record's buttons.
+  final Widget? footer;
+
+  /// False: no line above the facts, and with large text the facts wrap two
+  /// to a row instead of being cut (TAS-1130).
+  final bool divided;
+
+  /// One fact per line: values too long to share a row, such as
+  /// "09:40 ص - 05:00 م" (TAS-1130).
+  final bool factsStacked;
   final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.15;
+    final labels = [if (largeText) ?status, ...this.labels];
 
     final header = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,39 +203,42 @@ class SummaryCard extends StatelessWidget {
             ),
           ),
         ],
+        if (status != null && !largeText) ...[
+          const SizedBox(width: TashilSpacing.sm),
+          status!,
+        ],
         ?action,
       ],
     );
 
-    Widget fact(SummaryFact f) => Expanded(
-      child: Row(
-        children: [
-          if (f.icon != null) ...[
-            Icon(f.icon, size: 20, color: cs.primary),
-            const SizedBox(width: TashilSpacing.sm),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  f.label,
-                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  f.value,
-                  style: tt.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
+    Widget factBody(SummaryFact f) => Row(
+      children: [
+        if (f.icon != null) ...[
+          Icon(f.icon, size: 20, color: cs.primary),
+          const SizedBox(width: TashilSpacing.sm),
         ],
-      ),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                f.label,
+                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                f.value,
+                style: tt.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
+    Widget fact(SummaryFact f) => Expanded(child: factBody(f));
 
     final card = Card.filled(
       margin: margin,
@@ -228,8 +253,31 @@ class SummaryCard extends StatelessWidget {
             children: [
               header,
               if (facts.isNotEmpty) ...[
-                const Divider(height: TashilSpacing.xl),
-                Row(children: [for (final f in facts) fact(f)]),
+                if (divided)
+                  const Divider(height: TashilSpacing.xl)
+                else
+                  const SizedBox(height: TashilSpacing.md),
+                if (factsStacked)
+                  for (final (i, f) in facts.indexed) ...[
+                    if (i > 0) const SizedBox(height: TashilSpacing.sm),
+                    factBody(f),
+                  ]
+                else if (!divided && largeText)
+                  LayoutBuilder(
+                    builder: (context, box) => Wrap(
+                      runSpacing: TashilSpacing.sm,
+                      children: [
+                        for (final f in facts)
+                          SizedBox(width: box.maxWidth / 2, child: factBody(f)),
+                      ],
+                    ),
+                  )
+                else
+                  Row(children: [for (final f in facts) fact(f)]),
+              ],
+              if (footer != null) ...[
+                const SizedBox(height: TashilSpacing.md),
+                footer!,
               ],
             ],
           ),
