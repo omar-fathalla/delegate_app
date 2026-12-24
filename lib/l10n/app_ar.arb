@@ -6241,5 +6241,17 @@
   "helpVideosCheckConnection": "اتأكد من النت وجرّب تاني.",
   "helpVideosNotOnWeb": "الفيديو بيشتغل من تطبيق الموبايل.",
   "helpVideosWatch": "شوف الفيديو",
-  "notifKindGuide": "شرح"
+  "notifKindGuide": "شرح",
+  "supervisorTabLeaves": "الإجازات والأعذار",
+  "supervisorTabSubscriptions": "اشتراكات المناديب",
+  "supervisorTabUnbinds": "طلبات الفك",
+  "supervisorStatAttempts": "المحاولات",
+  "supervisorTabBinding": "ربط الأجهزة",
+  "filterPendingCount": "قيد المراجعة {count}",
+  "filterApprovedCount": "المعتمدة {count}",
+  "filterRejectedCount": "المرفوضة {count}",
+  "filterAllCount": "الكل {count}",
+  "filterTodayCount": "اليوم {count}",
+  "filterBoundCount": "مربوط {count}",
+  "filterUnboundCount": "متاح للربط {count}"
 }

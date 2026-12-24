@@ -21844,6 +21844,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Guide'**
   String get notifKindGuide;
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves and excuses'**
+  String get supervisorTabLeaves;
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate subscriptions'**
+  String get supervisorTabSubscriptions;
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink requests'**
+  String get supervisorTabUnbinds;
+
+  /// TAS-1129: short label of the total attempts number.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempts'**
+  String get supervisorStatAttempts;
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked devices'**
+  String get supervisorTabBinding;
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Under review {count}'**
+  String filterPendingCount(String count);
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved {count}'**
+  String filterApprovedCount(String count);
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected {count}'**
+  String filterRejectedCount(String count);
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String filterAllCount(String count);
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {count}'**
+  String filterTodayCount(String count);
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked {count}'**
+  String filterBoundCount(String count);
+
+  /// TAS-1129: the supervisor's merged requests and devices screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Available {count}'**
+  String filterUnboundCount(String count);
 }
 
 class _AppLocalizationsDelegate

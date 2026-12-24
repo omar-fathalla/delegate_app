@@ -72,13 +72,18 @@ import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuse
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
 import 'package:delegate_app/features/private_label/presentation/pages/private_label_hub_screen.dart';
 
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_devices_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_requests_screen.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
+
 class AdminMainScreen extends StatefulWidget {
   final Delegate delegate;
 
   const AdminMainScreen({super.key, required this.delegate});
 
   /// Tests: replaces the company supervisor's pending-count streams
-  /// (`leave_requests`, `device_unbind_requests`), TAS-657.
+  /// (`leave_requests`, `delegate_requests`, `device_unbind_requests`),
+  /// TAS-657, TAS-1129.
   @visibleForTesting
   static Stream<int> Function(String collection)? debugPendingCounts;
 
@@ -101,8 +106,16 @@ class _AdminMainScreenState extends State<AdminMainScreen>
   // TAS-657: the company supervisor's pending counts, one listener per
   // collection for the shell's life (TAS-231), shown on the rail and on the
   // «الطلبات» tab.
-  int _pendingLeaves = 0;
-  int _pendingUnbinds = 0;
+  // TAS-1129: notifiers, because the merged screens show them on their own
+  // tabs (one is a kept widget, the other a pushed route).
+  final ValueNotifier<int> _pendingLeaves = ValueNotifier(0);
+  final ValueNotifier<int> _pendingSubscriptions = ValueNotifier(0);
+  final ValueNotifier<int> _pendingUnbinds = ValueNotifier(0);
+
+  /// The open tab of the supervisor's «الطلبات».
+  final ValueNotifier<int> _requestsSection = ValueNotifier(
+    SupervisorRequestsScreen.leavesSection,
+  );
   final List<StreamSubscription<int>> _badgeSubs = [];
 
   /// TAS-627: one FAB slot per tab index (not per widget: the branches
@@ -229,7 +242,16 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         HRAttendanceScreen(hrDelegate: delegate, showAppBar: false),
         // تبويب الطلبات: طلبات الإجازات والأعذار الواردة من المناديب
         // (أذونات التصوير انتقلت للقائمة الجانبية)
-        HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
+        // TAS-1129: مشرف الشركة بس، ومعاها اشتراكات المناديب في تاب جنبها
+        if (usesSupervisorDrawer(delegate))
+          SupervisorRequestsScreen(
+            delegate: delegate,
+            section: _requestsSection,
+            pendingLeaves: _pendingLeaves,
+            pendingSubscriptions: _pendingSubscriptions,
+          )
+        else
+          HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
       ];
     }
     _fabSlots = List.generate(_screens.length, (_) => ShellFabSlot());
@@ -255,6 +277,10 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     for (final slot in _fabSlots) {
       slot.dispose();
     }
+    _pendingLeaves.dispose();
+    _pendingSubscriptions.dispose();
+    _pendingUnbinds.dispose();
+    _requestsSection.dispose();
     super.dispose();
   }
 
@@ -288,12 +314,17 @@ class _AdminMainScreenState extends State<AdminMainScreen>
       _badgeSubs
         ..add(
           _pendingCount('leave_requests').listen((n) {
-            if (mounted) setState(() => _pendingLeaves = n);
+            if (mounted) setState(() => _pendingLeaves.value = n);
+          }, onError: (Object _) {}),
+        )
+        ..add(
+          _pendingCount('delegate_requests').listen((n) {
+            if (mounted) setState(() => _pendingSubscriptions.value = n);
           }, onError: (Object _) {}),
         )
         ..add(
           _pendingCount('device_unbind_requests').listen((n) {
-            if (mounted) setState(() => _pendingUnbinds = n);
+            if (mounted) setState(() => _pendingUnbinds.value = n);
           }, onError: (Object _) {}),
         );
     } catch (_) {
@@ -309,11 +340,15 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     AppLocalizations l10n,
   ) {
     final delegate = widget.delegate;
-    final tabs = companySupervisorTabs(l10n, pendingLeaves: _pendingLeaves);
+    final tabs = companySupervisorTabs(
+      l10n,
+      pendingLeaves: _pendingLeaves.value,
+      pendingSubscriptions: _pendingSubscriptions.value,
+    );
     final entries = companySupervisorMenuEntries(
       delegate: delegate,
       l10n: l10n,
-      pendingUnbinds: _pendingUnbinds,
+      pendingUnbinds: _pendingUnbinds.value,
       newHelpVideos: newHelpVideos,
     );
     void selectTab(int index) => setState(() => _currentIndex = index);
@@ -343,7 +378,13 @@ class _AdminMainScreenState extends State<AdminMainScreen>
       body: M3FadeThroughIndexedStack(
         index: _currentIndex,
         lazy: true,
-        children: _indexedScreens,
+        children: [
+          for (final screen in _indexedScreens)
+            SupervisorRequestsScope(
+              openSubscriptions: _openSubscriptions,
+              child: screen,
+            ),
+        ],
       ),
       floatingActionButton: _shellFab(),
       bottomNavigationBar: NavigationBar(
@@ -383,11 +424,29 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     ];
   }
 
+  /// TAS-1129: «الطلبات» on its «اشتراكات المناديب» tab.
+  void _openSubscriptions() {
+    _requestsSection.value = SupervisorRequestsScreen.subscriptionsSection;
+    setState(() => _currentIndex = 3);
+  }
+
+  void _openSupervisorDevices(int tab) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => SupervisorDevicesScreen(
+        delegate: widget.delegate,
+        pendingUnbinds: _pendingUnbinds,
+        initialTab: tab,
+      ),
+    ),
+  );
+
   void _onMenuSelected(String value) {
     switch (value) {
       case 'anti_fraud':
         if (isSuperAdmin || isTechnicalSupport) {
           setState(() => _currentIndex = 1);
+        } else if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorDevices(SupervisorDevicesScreen.auditTab);
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -453,6 +512,11 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         );
         break;
       case 'delegate_subscriptions':
+        // No menu entry any more, but a guide video still opens it.
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSubscriptions();
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) =>
@@ -533,6 +597,10 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         );
         break;
       case 'device_unbind_requests':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorDevices(SupervisorDevicesScreen.unbindTab);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRDeviceUnbindRequestsScreen(

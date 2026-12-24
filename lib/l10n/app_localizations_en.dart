@@ -13061,4 +13061,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifKindGuide => 'Guide';
+
+  @override
+  String get supervisorTabLeaves => 'Leaves and excuses';
+
+  @override
+  String get supervisorTabSubscriptions => 'Delegate subscriptions';
+
+  @override
+  String get supervisorTabUnbinds => 'Unlink requests';
+
+  @override
+  String get supervisorStatAttempts => 'Attempts';
+
+  @override
+  String get supervisorTabBinding => 'Linked devices';
+
+  @override
+  String filterPendingCount(String count) {
+    return 'Under review $count';
+  }
+
+  @override
+  String filterApprovedCount(String count) {
+    return 'Approved $count';
+  }
+
+  @override
+  String filterRejectedCount(String count) {
+    return 'Rejected $count';
+  }
+
+  @override
+  String filterAllCount(String count) {
+    return 'All $count';
+  }
+
+  @override
+  String filterTodayCount(String count) {
+    return 'Today $count';
+  }
+
+  @override
+  String filterBoundCount(String count) {
+    return 'Linked $count';
+  }
+
+  @override
+  String filterUnboundCount(String count) {
+    return 'Available $count';
+  }
 }

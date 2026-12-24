@@ -69,10 +69,11 @@ appId: com.tashil.delegate.dev
 - tapOn: "رجوع|Back"
 
 - tapOn: "متابعة طلبات الاعتمادات والمناديب الجدد[\\s\\S]*"
+# TAS-1129: opens «الطلبات» on its «اشتراكات المناديب» tab (no new page).
 - extendedWaitUntil:
-    visible: "متابعة اعتمادات وطلبات المناديب"
+    visible: "قيد الانتظار[\\s\\S]*"
     timeout: 30000
-- assertVisible: "قيد الانتظار[\\s\\S]*"
-- tapOn: "رجوع|Back"
+- assertVisible: "اشتراكات المناديب[\\s\\S]*"
+- tapOn: "الرئيسية(\\n.*)?|الرئيسية \\| علامة التبويب[\\s\\S]*"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

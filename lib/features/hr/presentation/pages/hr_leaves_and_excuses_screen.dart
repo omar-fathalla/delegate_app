@@ -15,6 +15,7 @@ import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/tashil_button_group.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/status_count_filter.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -44,10 +45,15 @@ class HRLeavesAndExcusesScreen extends StatefulWidget {
   /// [FirebaseFirestore.instance]; tests pass a fake.
   final FirebaseFirestore? firestore;
 
+  /// TAS-1129: false in the supervisor's merged «الطلبات»: no count cards on
+  /// top, the counts sit on the kit's connected filter group.
+  final bool showSummaryCards;
+
   const HRLeavesAndExcusesScreen({
     super.key,
     required this.hrDelegate,
     this.showAppBar = true,
+    this.showSummaryCards = true,
     this.onSelectLeave,
     this.selectedLeaveKey,
     this.firestore,
@@ -464,7 +470,9 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
           );
     final shellHosted = ShellFabHost.maybeOf(context) != null;
     final scaffold = Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLowest,
+      backgroundColor: !widget.showSummaryCards
+          ? colorScheme.surface
+          : colorScheme.surfaceContainerLowest,
       appBar: widget.showAppBar
           ? AppBar(
               titleSpacing: 0,
@@ -568,102 +576,110 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
           return Column(
             children: [
               // ── 1. Top KPI Summary Cards ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth >= 768;
-                    final kpis = [
-                      _buildKpiCard(
-                        title: _l10n.hrLeaveKpiTotal,
-                        value: '${allLeaves.length}',
-                        subtitle: _l10n.hrLeaveKpiTotalSub,
-                        icon: Icons.event_note_rounded,
-                        color: colorScheme.primary,
-                        colorScheme: colorScheme,
-                      ),
-                      _buildKpiCard(
-                        title: _l10n.statusPending,
-                        value: '$pendingCount',
-                        subtitle: _l10n.hrLeaveKpiPendingSub,
-                        icon: Icons.hourglass_top_rounded,
-                        color: pendingCount > 0
-                            ? HrStatusColors.of(context).warning
-                            : colorScheme.outline,
-                        colorScheme: colorScheme,
-                      ),
-                      _buildKpiCard(
-                        title: _l10n.hrLeaveKpiApproved,
-                        value: '$approvedCount',
-                        subtitle: _l10n.hrLeaveKpiApprovedSub,
-                        icon: Icons.check_circle_rounded,
-                        color: HrStatusColors.of(context).success,
-                        colorScheme: colorScheme,
-                      ),
-                      _buildKpiCard(
-                        title: _l10n.hrLeaveKpiRejected,
-                        value: '$rejectedCount',
-                        subtitle: _l10n.hrLeaveKpiRejectedSub,
-                        icon: Icons.cancel_outlined,
-                        color: rejectedCount > 0
-                            ? HrStatusColors.of(context).danger
-                            : colorScheme.outline,
-                        colorScheme: colorScheme,
-                      ),
-                    ];
+              if (widget.showSummaryCards)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth >= 768;
+                      final kpis = [
+                        _buildKpiCard(
+                          title: _l10n.hrLeaveKpiTotal,
+                          value: '${allLeaves.length}',
+                          subtitle: _l10n.hrLeaveKpiTotalSub,
+                          icon: Icons.event_note_rounded,
+                          color: colorScheme.primary,
+                          colorScheme: colorScheme,
+                        ),
+                        _buildKpiCard(
+                          title: _l10n.statusPending,
+                          value: '$pendingCount',
+                          subtitle: _l10n.hrLeaveKpiPendingSub,
+                          icon: Icons.hourglass_top_rounded,
+                          color: pendingCount > 0
+                              ? HrStatusColors.of(context).warning
+                              : colorScheme.outline,
+                          colorScheme: colorScheme,
+                        ),
+                        _buildKpiCard(
+                          title: _l10n.hrLeaveKpiApproved,
+                          value: '$approvedCount',
+                          subtitle: _l10n.hrLeaveKpiApprovedSub,
+                          icon: Icons.check_circle_rounded,
+                          color: HrStatusColors.of(context).success,
+                          colorScheme: colorScheme,
+                        ),
+                        _buildKpiCard(
+                          title: _l10n.hrLeaveKpiRejected,
+                          value: '$rejectedCount',
+                          subtitle: _l10n.hrLeaveKpiRejectedSub,
+                          icon: Icons.cancel_outlined,
+                          color: rejectedCount > 0
+                              ? HrStatusColors.of(context).danger
+                              : colorScheme.outline,
+                          colorScheme: colorScheme,
+                        ),
+                      ];
 
-                    if (isWide) {
-                      return IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: kpis
-                              .map(
-                                (k) => Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
+                      if (isWide) {
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: kpis
+                                .map(
+                                  (k) => Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      child: k,
                                     ),
-                                    child: k,
                                   ),
-                                ),
-                              )
-                              .toList(),
+                                )
+                                .toList(),
+                          ),
+                        );
+                      }
+
+                      // Web list-detail pane only (onSelectLeave set): 2-column grid.
+                      if (widget.onSelectLeave != null) {
+                        return GridView.count(
+                          crossAxisCount: 2,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio:
+                              (constraints.maxWidth - 8) / 2 / 116,
+                          children: kpis,
+                        );
+                      }
+
+                      return SizedBox(
+                        height: 116,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: kpis.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) =>
+                              SizedBox(width: 190, child: kpis[i]),
                         ),
                       );
-                    }
-
-                    // Web list-detail pane only (onSelectLeave set): 2-column grid.
-                    if (widget.onSelectLeave != null) {
-                      return GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: (constraints.maxWidth - 8) / 2 / 116,
-                        children: kpis,
-                      );
-                    }
-
-                    return SizedBox(
-                      height: 116,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: kpis.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (_, i) =>
-                            SizedBox(width: 190, child: kpis[i]),
-                      ),
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
 
-              if (!widget.showAppBar) _leaveManagerActionRow(),
+              if (!widget.showAppBar && widget.showSummaryCards)
+                _leaveManagerActionRow(),
 
               // ── 2. Unified Single-Row Toolbar ──
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  widget.showSummaryCards ? 4 : 12,
+                  16,
+                  widget.showSummaryCards ? 12 : 4,
+                ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final isDesktop =
@@ -752,37 +768,46 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                       ),
                     );
 
-                    final statusButtonGroup =
-                        TashilConnectedButtonGroup<String>(
-                          height: 44.0,
-                          isScrollable: true,
-                          selectedValue: _selectedStatusFilter,
-                          onSelected: (val) {
-                            setState(() => _selectedStatusFilter = val);
-                          },
-                          items: [
-                            TashilConnectedButtonItem<String>(
-                              value: 'pending',
-                              label: _l10n.hrLeaveTabPending(pendingCount),
-                              icon: Icons.hourglass_top_rounded,
-                            ),
-                            TashilConnectedButtonItem<String>(
-                              value: 'approved',
-                              label: _l10n.hrLeaveTabApproved(approvedCount),
-                              icon: Icons.check_circle_rounded,
-                            ),
-                            TashilConnectedButtonItem<String>(
-                              value: 'rejected',
-                              label: _l10n.hrLeaveTabRejected(rejectedCount),
-                              icon: Icons.cancel_outlined,
-                            ),
-                            TashilConnectedButtonItem<String>(
-                              value: 'all',
-                              label: _l10n.hrLeaveTabAll(allLeaves.length),
-                              icon: Icons.list_alt_rounded,
-                            ),
-                          ],
-                        );
+                    final Widget statusButtonGroup = !widget.showSummaryCards
+                        ? StatusCountFilter(
+                            selected: _selectedStatusFilter,
+                            onSelected: (val) =>
+                                setState(() => _selectedStatusFilter = val),
+                            pending: pendingCount,
+                            approved: approvedCount,
+                            rejected: rejectedCount,
+                            all: allLeaves.length,
+                          )
+                        : TashilConnectedButtonGroup<String>(
+                            height: 44.0,
+                            isScrollable: true,
+                            selectedValue: _selectedStatusFilter,
+                            onSelected: (val) {
+                              setState(() => _selectedStatusFilter = val);
+                            },
+                            items: [
+                              TashilConnectedButtonItem<String>(
+                                value: 'pending',
+                                label: _l10n.hrLeaveTabPending(pendingCount),
+                                icon: Icons.hourglass_top_rounded,
+                              ),
+                              TashilConnectedButtonItem<String>(
+                                value: 'approved',
+                                label: _l10n.hrLeaveTabApproved(approvedCount),
+                                icon: Icons.check_circle_rounded,
+                              ),
+                              TashilConnectedButtonItem<String>(
+                                value: 'rejected',
+                                label: _l10n.hrLeaveTabRejected(rejectedCount),
+                                icon: Icons.cancel_outlined,
+                              ),
+                              TashilConnectedButtonItem<String>(
+                                value: 'all',
+                                label: _l10n.hrLeaveTabAll(allLeaves.length),
+                                icon: Icons.list_alt_rounded,
+                              ),
+                            ],
+                          );
 
                     // Web: primary action lives in the toolbar (TAS-151).
                     final createButton = FilledButton.icon(
@@ -888,7 +913,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
                   },
                 ),
               ),
-              const Divider(height: 1),
+              if (widget.showSummaryCards)
+                const Divider(height: 1)
+              else
+                _leaveManagerActionRow(),
               Expanded(
                 child: filteredLeaves.isEmpty
                     ? Center(

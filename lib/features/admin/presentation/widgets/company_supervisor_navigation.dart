@@ -44,10 +44,12 @@ int? _badge(int count) => count > 0 ? count : null;
 
 /// The bottom tabs of the company supervisor, also the rail's primary
 /// destinations. The leave requests count sits on «الطلبات» (TAS-657: the
-/// rail no longer repeats the requests screen as a menu entry).
+/// rail no longer repeats the requests screen as a menu entry), and since
+/// TAS-1129 the pending subscription requests, the other tab of that screen.
 List<TashilDestination> companySupervisorTabs(
   AppLocalizations l10n, {
   int pendingLeaves = 0,
+  int pendingSubscriptions = 0,
 }) {
   return [
     TashilDestination(
@@ -69,14 +71,16 @@ List<TashilDestination> companySupervisorTabs(
       icon: Icons.inbox_outlined,
       selectedIcon: Icons.inbox_rounded,
       label: l10n.hrShellNavRequests,
-      badge: _badge(pendingLeaves),
+      badge: _badge(pendingLeaves + pendingSubscriptions),
     ),
   ];
 }
 
 /// The company supervisor's menu as rail destinations, same values and
 /// conditions as the old popup for [UserRole.admin], minus the two screens
-/// that are already bottom tabs (attendance log, leave requests).
+/// that are already bottom tabs (attendance log, leave requests). TAS-1129:
+/// the subscription requests are a tab of «الطلبات», and the security audit a
+/// tab of «طلبات فك وربط الأجهزة», so neither has its own entry.
 ///
 /// Order (AGENTS.md menu rule): profile and the role's features first,
 /// «نظام الغرامات والمخالفات» right above «تسجيل الخروج», settings last.
@@ -103,12 +107,6 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       selectedIcon: Icons.smart_display_rounded,
       label: l10n.helpVideosTitle,
       badge: _badge(newHelpVideos),
-    ),
-    SupervisorMenuEntry(
-      value: 'delegate_subscriptions',
-      icon: Icons.how_to_reg_outlined,
-      selectedIcon: Icons.how_to_reg_rounded,
-      label: l10n.hrShellSubscriptionsTitle,
     ),
     if (canRenew) ...[
       SupervisorMenuEntry(
@@ -150,12 +148,6 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
         selectedIcon: Icons.wrong_location_rounded,
         label: l10n.hrShellBranchReportsTitle,
       ),
-    SupervisorMenuEntry(
-      value: 'anti_fraud',
-      icon: Icons.security_outlined,
-      selectedIcon: Icons.security_rounded,
-      label: l10n.hrShellFraudTitle,
-    ),
     SupervisorMenuEntry(
       value: 'field_photos',
       icon: Icons.photo_library_outlined,

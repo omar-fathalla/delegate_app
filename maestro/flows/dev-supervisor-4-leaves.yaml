@@ -36,7 +36,7 @@ appId: com.tashil.delegate.dev
     env:
       MESSAGE: "تم اعتماد طلب الإجازة[\\s\\S]*"
 - extendedWaitUntil:
-    visible: "المعتمدة \\([1-9]\\d*\\)"
+    visible: "المعتمدة [^0-9]*[1-9]\\d*[^0-9]*"
     timeout: 30000
 
 - tapOn: "[\\s\\S]*Fake Delegate TAS-414[\\s\\S]*\\s2 يوم[\\s\\S]*"
@@ -57,7 +57,7 @@ appId: com.tashil.delegate.dev
     env:
       MESSAGE: "تم رفض طلب إجازة[\\s\\S]*"
 - extendedWaitUntil:
-    visible: "المرفوضة \\([1-9]\\d*\\)"
+    visible: "المرفوضة [^0-9]*[1-9]\\d*[^0-9]*"
     timeout: 30000
 
 # The search still says «Maestro TAS-414», so the approved tab shows the

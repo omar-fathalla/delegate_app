@@ -44,13 +44,19 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-- tapOn: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
+# TAS-1129: the audit is a tab of the devices screen.
+- tapOn: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
 - extendedWaitUntil:
-    visible: "[\\s\\S]*سجل الأمان وكشف التزييف[\\s\\S]*"
+    visible: "تدقيق الأمان[\\s\\S]*"
     timeout: 30000
-- assertVisible: "إجمالي المحاولات"
-- tapOn: "ربط أجهزة المناديب"
-- tapOn: "سجلات كشف التزييف"
+- tapOn: "تدقيق الأمان[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*المحاولات\\n[\\s\\S]*"
+    timeout: 30000
+- tapOn: "ربط الأجهزة[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "متاح للربط[\\s\\S]*"
+    timeout: 30000
 - tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

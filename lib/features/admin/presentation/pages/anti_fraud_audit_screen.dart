@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path_provider/path_provider.dart';
@@ -51,6 +54,9 @@ class _CompanyContact {
   });
 }
 
+/// One part of [AntiFraudAuditScreen] shown on its own (TAS-1129).
+enum AntiFraudSection { violations, devices }
+
 /// شاشة رصد وتدقيق الأمان ومكافحة برامج الـ Fake Location وتزييف الموقع (Anti-Fraud & Mock Location Audit)
 class AntiFraudAuditScreen extends StatefulWidget {
   final Delegate delegate;
@@ -68,12 +74,23 @@ class AntiFraudAuditScreen extends StatefulWidget {
   /// tests pass a fake one.
   final FirebaseFirestore? firestore;
 
+  /// TAS-1129: only this part, as a tab of the supervisor's devices screen:
+  /// no title, no section switcher, counts on the filters, search as you
+  /// type. Null keeps the whole screen (every other role).
+  final AntiFraudSection? section;
+
+  /// With [section]: gets the export of the shown logs, or null when there is
+  /// nothing to export, so the host screen can draw the button.
+  final ValueNotifier<VoidCallback?>? exportAction;
+
   const AntiFraudAuditScreen({
     super.key,
     required this.delegate,
     this.showAppBar = false,
     this.initialTab = 'violations',
     this.hrWebLayout = false,
+    this.section,
+    this.exportAction,
     this.firestore,
   });
 
@@ -125,6 +142,25 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     return _memoStreams[key] ??= query.snapshots();
   }
 
+  bool get _sectioned => widget.section != null;
+
+  /// Filters while typing, with no separate search button.
+  bool get _liveSearch => widget.hrWebLayout || _sectioned;
+
+  void _exportCurrent() => _exportToCSV(_currentFilteredLogs);
+
+  /// After the frame: the host listens, and this runs inside build.
+  void _publishExport() {
+    final target = widget.exportAction;
+    if (target == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      target.value = (_isExporting || _currentFilteredLogs.isEmpty)
+          ? null
+          : _exportCurrent;
+    });
+  }
+
   bool get _isCompanyScoped =>
       widget.delegate.companyUID.isNotEmpty &&
       widget.delegate.role != UserRole.superAdmin &&
@@ -149,12 +185,16 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   @override
   void initState() {
     super.initState();
-    _currentTab = widget.hrWebLayout ? 'violations' : widget.initialTab;
+    _currentTab =
+        widget.hrWebLayout || widget.section == AntiFraudSection.violations
+        ? 'violations'
+        : widget.initialTab;
+    if (_sectioned) _deviceStatusFilter = 'all';
     _loadBranches();
     _loadCompanies();
     // The device binding section is hidden in the HR web layout, so its
     // delegate list is not needed there.
-    if (!widget.hrWebLayout) {
+    if (!widget.hrWebLayout && widget.section != AntiFraudSection.violations) {
       _loadCachedDeviceCounts();
       _fetchDelegatesIfNeeded();
     }
@@ -184,11 +224,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     if (mounted) setState(() => _isLoadingDelegates = true);
 
     try {
+      final db = widget.firestore ?? FirebaseFirestore.instance;
       final List<Map<String, dynamic>> rawList = [];
 
       if (_isCompanyScoped && widget.delegate.organizationUID.isNotEmpty) {
         // Query direct path for the company's delegates (instant & strictly scoped)
-        final snap = await FirebaseFirestore.instance
+        final snap = await db
             .collection('organizations')
             .doc(widget.delegate.organizationUID)
             .collection('companies')
@@ -204,7 +245,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           });
         }
       } else {
-        Query query = FirebaseFirestore.instance.collectionGroup('delegates');
+        Query query = db.collectionGroup('delegates');
         if (_isCompanyScoped) {
           query = query.where(
             'companyUID',
@@ -1485,6 +1526,16 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final colorScheme = theme.colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
+    if (widget.section == AntiFraudSection.devices) {
+      return RefreshIndicator(
+        onRefresh: () => _fetchDelegatesIfNeeded(forceRefresh: true),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: _buildDeviceBindingSection(colorScheme, isArabic),
+        ),
+      );
+    }
+
     Query auditQuery = (widget.firestore ?? FirebaseFirestore.instance)
         .collection('security_audit_logs');
     if (_isCompanyScoped) {
@@ -1679,6 +1730,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         }).toList();
 
         _currentFilteredLogs = filteredLogs;
+        _publishExport();
 
         return RefreshIndicator(
           onRefresh: () async {
@@ -1687,7 +1739,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (!widget.showAppBar)
+              if (!widget.showAppBar && !_sectioned)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -1751,6 +1803,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final isDesktop = constraints.maxWidth >= 768;
+                        if (_sectioned) {
+                          return _buildCompactStats([
+                            (_t.supervisorStatAttempts, allLogs.length),
+                            (_t.afStatToday, todayAttempts),
+                            (_t.afStatDelegates, uniqueDelegates.length),
+                            (_t.afStatDevices, uniqueDevices.length),
+                          ]);
+                        }
                         final metricsWidget = _buildHeaderMetrics(
                           colorScheme: colorScheme,
                           totalAttempts: allLogs.length,
@@ -1894,36 +1954,37 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         const SizedBox(height: 10),
 
                         // Section Title with Detected Violations Count
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary.withValues(
-                                  alpha: 0.12,
+                        if (!_sectioned)
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primary.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                borderRadius: BorderRadius.circular(8),
+                                child: Icon(
+                                  Icons.shield_outlined,
+                                  size: 15,
+                                  color: colorScheme.primary,
+                                ),
                               ),
-                              child: Icon(
-                                Icons.shield_outlined,
-                                size: 15,
-                                color: colorScheme.primary,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _t.afDetectedViolations(filteredLogs.length),
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _t.afDetectedViolations(filteredLogs.length),
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -2065,6 +2126,39 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     }
 
     return body;
+  }
+
+  /// TAS-1129: the four numbers on one card (they are values, not actions).
+  Widget _buildCompactStats(List<(String, int)> stats) {
+    final theme = Theme.of(context);
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(TashilSpacing.md),
+        child: Row(
+          children: [
+            for (final (label, value) in stats)
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(Bidi.ltr('$value'), style: theme.textTheme.titleLarge),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildHeaderMetrics({
@@ -3616,6 +3710,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     required List<String> detectedBranches,
     required int todayAttempts,
   }) {
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.15;
     // 1. Search text field
     final searchField = SizedBox(
       height: 44,
@@ -3626,7 +3721,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface),
         textInputAction: TextInputAction.search,
         // HR web filters as the user types (TAS-154).
-        onChanged: widget.hrWebLayout
+        onChanged: _liveSearch
             ? (val) => setState(() => _searchQuery = val.trim())
             : null,
         onSubmitted: (val) {
@@ -3944,20 +4039,53 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               Row(
                 children: [
                   Expanded(child: searchField),
-                  if (!widget.hrWebLayout) ...[
-                    const SizedBox(width: 8),
-                    searchButton,
-                  ],
+                  if (!_liveSearch) ...[const SizedBox(width: 8), searchButton],
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(flex: 11, child: branchDropdown),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 10, child: timeFilterSegment),
-                ],
-              ),
+              if (_sectioned)
+                Flex(
+                  direction: largeText ? Axis.vertical : Axis.horizontal,
+                  spacing: TashilSpacing.sm,
+                  crossAxisAlignment: largeText
+                      ? CrossAxisAlignment.stretch
+                      : CrossAxisAlignment.center,
+                  children: [
+                    ButtonGroup<String>(
+                      variant: ButtonGroupVariant.connected,
+                      selected: {_timeFilter},
+                      onSelectionChanged: (v) =>
+                          setState(() => _timeFilter = v.first),
+                      items: [
+                        ButtonGroupItem(
+                          value: 'all',
+                          label: _t.filterAllCount(
+                            Bidi.ltr('${allLogs.length}'),
+                          ),
+                        ),
+                        ButtonGroupItem(
+                          value: 'today',
+                          label: _t.filterTodayCount(
+                            Bidi.ltr('$todayAttempts'),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    if (largeText)
+                      branchDropdown
+                    else
+                      Expanded(child: branchDropdown),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(flex: 11, child: branchDropdown),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 10, child: timeFilterSegment),
+                  ],
+                ),
             ],
           );
         }
@@ -4158,186 +4286,189 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. Device Binding Header Banner (3/4) & Tab Switcher Card (1/4)
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isDesktop = constraints.maxWidth >= 768;
-                  final deviceBanner = Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(
-                          alpha: 0.6,
+              if (!_sectioned)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isDesktop = constraints.maxWidth >= 768;
+                    final deviceBanner = Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.6,
+                          ),
                         ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.phonelink_lock_rounded,
-                                color: colorScheme.onPrimaryContainer,
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _t.afBindingTitle,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(
-                                          color: colorScheme.onSurface,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _t.afBindingSubtitle,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              _buildStatBox(
-                                colorScheme: colorScheme,
-                                title: _t.afStatDelegates,
-                                value: totalDelegatesStr,
-                                icon: Icons.people_outline_rounded,
-                                isHighlight: _deviceStatusFilter == 'all',
-                                onTap: () {
-                                  setState(() {
-                                    _deviceStatusFilter = 'all';
-                                    _deviceSearchQuery = '';
-                                    _deviceSearchController.clear();
-                                  });
-                                  if (_cachedDelegatesList == null) {
-                                    _fetchDelegatesIfNeeded();
-                                  }
-                                },
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primaryContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.phonelink_lock_rounded,
+                                  color: colorScheme.onPrimaryContainer,
+                                  size: 22,
+                                ),
                               ),
-                              const SizedBox(width: 6),
-                              _buildStatBox(
-                                colorScheme: colorScheme,
-                                title: _t.afStatBound,
-                                value: lockedStr,
-                                icon: Icons.lock_rounded,
-                                isHighlight: _deviceStatusFilter == 'locked',
-                                onTap: () {
-                                  setState(() {
-                                    _deviceStatusFilter = 'locked';
-                                    _deviceSearchQuery = '';
-                                    _deviceSearchController.clear();
-                                  });
-                                  if (_cachedDelegatesList == null) {
-                                    _fetchDelegatesIfNeeded();
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 6),
-                              _buildStatBox(
-                                colorScheme: colorScheme,
-                                title: _t.afStatAvailable,
-                                value: unboundStr,
-                                icon: Icons.lock_open_rounded,
-                                isHighlight: _deviceStatusFilter == 'unbound',
-                                onTap: () {
-                                  setState(() {
-                                    _deviceStatusFilter = 'unbound';
-                                    _deviceSearchQuery = '';
-                                    _deviceSearchController.clear();
-                                  });
-                                  if (_cachedDelegatesList == null) {
-                                    _fetchDelegatesIfNeeded();
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 6),
-                              _buildStatBox(
-                                colorScheme: colorScheme,
-                                title: _t.afStatUnbindRequests,
-                                value: '${pendingRequests.length}',
-                                icon: Icons.phonelink_erase_rounded,
-                                isHighlight: isRequestsView,
-                                highlightColor: pendingRequests.isNotEmpty
-                                    ? colorScheme.errorContainer
-                                    : colorScheme.primaryContainer,
-                                onHighlightColor: pendingRequests.isNotEmpty
-                                    ? colorScheme.onErrorContainer
-                                    : colorScheme.onPrimaryContainer,
-                                onTap: () => setState(() {
-                                  _deviceStatusFilter = 'requests';
-                                  _deviceSearchQuery = '';
-                                  _deviceSearchController.clear();
-                                }),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _t.afBindingTitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            color: colorScheme.onSurface,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _t.afBindingSubtitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-
-                  if (isDesktop) {
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(flex: 3, child: deviceBanner),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 1,
-                            child: _buildTabSwitcherCard(
-                              colorScheme,
-                              isArabic,
-                              pendingRequestsCount: pendingRequests.length,
+                          const SizedBox(height: 14),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildStatBox(
+                                  colorScheme: colorScheme,
+                                  title: _t.afStatDelegates,
+                                  value: totalDelegatesStr,
+                                  icon: Icons.people_outline_rounded,
+                                  isHighlight: _deviceStatusFilter == 'all',
+                                  onTap: () {
+                                    setState(() {
+                                      _deviceStatusFilter = 'all';
+                                      _deviceSearchQuery = '';
+                                      _deviceSearchController.clear();
+                                    });
+                                    if (_cachedDelegatesList == null) {
+                                      _fetchDelegatesIfNeeded();
+                                    }
+                                  },
+                                ),
+                                const SizedBox(width: 6),
+                                _buildStatBox(
+                                  colorScheme: colorScheme,
+                                  title: _t.afStatBound,
+                                  value: lockedStr,
+                                  icon: Icons.lock_rounded,
+                                  isHighlight: _deviceStatusFilter == 'locked',
+                                  onTap: () {
+                                    setState(() {
+                                      _deviceStatusFilter = 'locked';
+                                      _deviceSearchQuery = '';
+                                      _deviceSearchController.clear();
+                                    });
+                                    if (_cachedDelegatesList == null) {
+                                      _fetchDelegatesIfNeeded();
+                                    }
+                                  },
+                                ),
+                                const SizedBox(width: 6),
+                                _buildStatBox(
+                                  colorScheme: colorScheme,
+                                  title: _t.afStatAvailable,
+                                  value: unboundStr,
+                                  icon: Icons.lock_open_rounded,
+                                  isHighlight: _deviceStatusFilter == 'unbound',
+                                  onTap: () {
+                                    setState(() {
+                                      _deviceStatusFilter = 'unbound';
+                                      _deviceSearchQuery = '';
+                                      _deviceSearchController.clear();
+                                    });
+                                    if (_cachedDelegatesList == null) {
+                                      _fetchDelegatesIfNeeded();
+                                    }
+                                  },
+                                ),
+                                const SizedBox(width: 6),
+                                _buildStatBox(
+                                  colorScheme: colorScheme,
+                                  title: _t.afStatUnbindRequests,
+                                  value: '${pendingRequests.length}',
+                                  icon: Icons.phonelink_erase_rounded,
+                                  isHighlight: isRequestsView,
+                                  highlightColor: pendingRequests.isNotEmpty
+                                      ? colorScheme.errorContainer
+                                      : colorScheme.primaryContainer,
+                                  onHighlightColor: pendingRequests.isNotEmpty
+                                      ? colorScheme.onErrorContainer
+                                      : colorScheme.onPrimaryContainer,
+                                  onTap: () => setState(() {
+                                    _deviceStatusFilter = 'requests';
+                                    _deviceSearchQuery = '';
+                                    _deviceSearchController.clear();
+                                  }),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     );
-                  } else {
-                    return Column(
-                      children: [
-                        _buildTabSwitcherCard(
-                          colorScheme,
-                          isArabic,
-                          pendingRequestsCount: pendingRequests.length,
-                          isHorizontal: true,
-                        ),
-                        const SizedBox(height: 10),
-                        deviceBanner,
-                      ],
-                    );
-                  }
-                },
-              ),
 
-              const SizedBox(height: 12),
+                    if (isDesktop) {
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 3, child: deviceBanner),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 1,
+                              child: _buildTabSwitcherCard(
+                                colorScheme,
+                                isArabic,
+                                pendingRequestsCount: pendingRequests.length,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    } else {
+                      return Column(
+                        children: [
+                          _buildTabSwitcherCard(
+                            colorScheme,
+                            isArabic,
+                            pendingRequestsCount: pendingRequests.length,
+                            isHorizontal: true,
+                          ),
+                          const SizedBox(height: 10),
+                          deviceBanner,
+                        ],
+                      );
+                    }
+                  },
+                ),
+
+              if (!_sectioned) const SizedBox(height: 12),
 
               // 2. Search Bar with Light/Smaller Hint Style
               Row(
@@ -4351,6 +4482,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           color: colorScheme.onSurface,
                         ),
                         textInputAction: TextInputAction.search,
+                        onChanged: _liveSearch
+                            ? (val) => setState(
+                                () => _deviceSearchQuery = val.trim(),
+                              )
+                            : null,
                         onSubmitted: (val) {
                           setState(() => _deviceSearchQuery = val.trim());
                         },
@@ -4410,31 +4546,32 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: IconButton.filled(
-                      onPressed: () {
-                        setState(
-                          () => _deviceSearchQuery = _deviceSearchController
-                              .text
-                              .trim(),
-                        );
-                        FocusScope.of(context).unfocus();
-                      },
-                      icon: const Icon(Icons.search_rounded, size: 19),
-                      tooltip: _t.afSearch,
-                      style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
+                  if (!_liveSearch) const SizedBox(width: 8),
+                  if (!_liveSearch)
+                    SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: IconButton.filled(
+                        onPressed: () {
+                          setState(
+                            () => _deviceSearchQuery = _deviceSearchController
+                                .text
+                                .trim(),
+                          );
+                          FocusScope.of(context).unfocus();
+                        },
+                        icon: const Icon(Icons.search_rounded, size: 19),
+                        tooltip: _t.afSearch,
+                        style: IconButton.styleFrom(
+                          backgroundColor: colorScheme.primary,
+                          foregroundColor: colorScheme.onPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          padding: EdgeInsets.zero,
                         ),
-                        padding: EdgeInsets.zero,
                       ),
                     ),
-                  ),
                 ],
               ),
               if (_deviceSearchQuery.isNotEmpty) ...[
@@ -4510,203 +4647,230 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               const SizedBox(height: 10),
 
               // 3. Dropdown Menu Filter
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.35,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isRequestsView && pendingRequests.isNotEmpty
-                        ? colorScheme.error.withValues(alpha: 0.5)
-                        : colorScheme.outlineVariant.withValues(alpha: 0.4),
-                    width: isRequestsView && pendingRequests.isNotEmpty
-                        ? 1.5
-                        : 1.0,
-                  ),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _deviceStatusFilter,
-                    isExpanded: true,
-                    borderRadius: BorderRadius.circular(14),
-                    icon: Icon(
-                      Icons.arrow_drop_down_rounded,
-                      color: isRequestsView && pendingRequests.isNotEmpty
-                          ? colorScheme.error
-                          : colorScheme.primary,
-                      size: 28,
-                    ),
+              if (_sectioned)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ButtonGroup<String>(
+                    variant: ButtonGroupVariant.connected,
+                    selected: {_deviceStatusFilter},
+                    onSelectionChanged: (v) =>
+                        setState(() => _deviceStatusFilter = v.first),
                     items: [
-                      DropdownMenuItem<String>(
-                        value: 'requests',
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: pendingRequests.isNotEmpty
-                                    ? colorScheme.errorContainer
-                                    : colorScheme.primaryContainer.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.phonelink_erase_rounded,
-                                size: 16,
-                                color: pendingRequests.isNotEmpty
-                                    ? colorScheme.onErrorContainer
-                                    : colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _t.afUnbindRequestsCount(
-                                  pendingRequests.length,
-                                ),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontWeight: isRequestsView
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
-                                      color:
-                                          isRequestsView &&
-                                              pendingRequests.isNotEmpty
-                                          ? colorScheme.error
-                                          : colorScheme.onSurface,
-                                    ),
-                              ),
-                            ),
-                            if (pendingRequests.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.error,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  _t.afPendingCount(pendingRequests.length),
-                                  style: HrFont.labelSmallOf(context)?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onError,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      DropdownMenuItem<String>(
-                        value: 'locked',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.lock_rounded,
-                              size: 18,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _cachedLockedCount != null
-                                    ? _t.afBoundDevicesCount(
-                                        _cachedLockedCount!,
-                                      )
-                                    : _t.afBoundDevices,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontWeight:
-                                          _deviceStatusFilter == 'locked'
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      DropdownMenuItem<String>(
-                        value: 'unbound',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.lock_open_rounded,
-                              size: 18,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _cachedUnboundCount != null
-                                    ? _t.afAvailableDevicesCount(
-                                        _cachedUnboundCount!,
-                                      )
-                                    : _t.afAvailableDevices,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontWeight:
-                                          _deviceStatusFilter == 'unbound'
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      DropdownMenuItem<String>(
+                      ButtonGroupItem(
                         value: 'all',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.people_outline_rounded,
-                              size: 18,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _cachedTotalDelegatesCount != null
-                                    ? _t.afAllDelegatesDevicesCount(
-                                        _cachedTotalDelegatesCount!,
-                                      )
-                                    : _t.afAllDelegatesDevices,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontWeight: _deviceStatusFilter == 'all'
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        label: _t.filterAllCount(Bidi.ltr(totalDelegatesStr)),
+                      ),
+                      ButtonGroupItem(
+                        value: 'locked',
+                        label: _t.filterBoundCount(Bidi.ltr(lockedStr)),
+                      ),
+                      ButtonGroupItem(
+                        value: 'unbound',
+                        label: _t.filterUnboundCount(Bidi.ltr(unboundStr)),
                       ),
                     ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _deviceStatusFilter = val;
-                          _deviceSearchQuery = '';
-                          _deviceSearchController.clear();
-                        });
-                        if (val != 'requests' && _cachedDelegatesList == null) {
-                          _fetchDelegatesIfNeeded();
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.35,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isRequestsView && pendingRequests.isNotEmpty
+                          ? colorScheme.error.withValues(alpha: 0.5)
+                          : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      width: isRequestsView && pendingRequests.isNotEmpty
+                          ? 1.5
+                          : 1.0,
+                    ),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _deviceStatusFilter,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(14),
+                      icon: Icon(
+                        Icons.arrow_drop_down_rounded,
+                        color: isRequestsView && pendingRequests.isNotEmpty
+                            ? colorScheme.error
+                            : colorScheme.primary,
+                        size: 28,
+                      ),
+                      items: [
+                        DropdownMenuItem<String>(
+                          value: 'requests',
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: pendingRequests.isNotEmpty
+                                      ? colorScheme.errorContainer
+                                      : colorScheme.primaryContainer.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.phonelink_erase_rounded,
+                                  size: 16,
+                                  color: pendingRequests.isNotEmpty
+                                      ? colorScheme.onErrorContainer
+                                      : colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _t.afUnbindRequestsCount(
+                                    pendingRequests.length,
+                                  ),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontWeight: isRequestsView
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                        color:
+                                            isRequestsView &&
+                                                pendingRequests.isNotEmpty
+                                            ? colorScheme.error
+                                            : colorScheme.onSurface,
+                                      ),
+                                ),
+                              ),
+                              if (pendingRequests.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.error,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    _t.afPendingCount(pendingRequests.length),
+                                    style: HrFont.labelSmallOf(context)
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.onError,
+                                        ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'locked',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 18,
+                                color: colorScheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _cachedLockedCount != null
+                                      ? _t.afBoundDevicesCount(
+                                          _cachedLockedCount!,
+                                        )
+                                      : _t.afBoundDevices,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontWeight:
+                                            _deviceStatusFilter == 'locked'
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'unbound',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.lock_open_rounded,
+                                size: 18,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _cachedUnboundCount != null
+                                      ? _t.afAvailableDevicesCount(
+                                          _cachedUnboundCount!,
+                                        )
+                                      : _t.afAvailableDevices,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontWeight:
+                                            _deviceStatusFilter == 'unbound'
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'all',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.people_outline_rounded,
+                                size: 18,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _cachedTotalDelegatesCount != null
+                                      ? _t.afAllDelegatesDevicesCount(
+                                          _cachedTotalDelegatesCount!,
+                                        )
+                                      : _t.afAllDelegatesDevices,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontWeight: _deviceStatusFilter == 'all'
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            _deviceStatusFilter = val;
+                            _deviceSearchQuery = '';
+                            _deviceSearchController.clear();
+                          });
+                          if (val != 'requests' &&
+                              _cachedDelegatesList == null) {
+                            _fetchDelegatesIfNeeded();
+                          }
                         }
-                      }
-                    },
+                      },
+                    ),
                   ),
                 ),
-              ),
 
               const SizedBox(height: 12),
 
@@ -4865,19 +5029,23 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _t.afDelegatesListCount(filteredDelegates.length),
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurfaceVariant,
+                      Expanded(
+                        child: Text(
+                          _t.afDelegatesListCount(filteredDelegates.length),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ),
-                      IconButton(
-                        onPressed: () =>
-                            _fetchDelegatesIfNeeded(forceRefresh: true),
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
-                        tooltip: _t.afRefreshDelegates,
-                      ),
+                      if (!_sectioned)
+                        IconButton(
+                          onPressed: () =>
+                              _fetchDelegatesIfNeeded(forceRefresh: true),
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                          tooltip: _t.afRefreshDelegates,
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),

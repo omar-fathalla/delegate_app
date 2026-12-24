@@ -12954,4 +12954,54 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get notifKindGuide => 'شرح';
+
+  @override
+  String get supervisorTabLeaves => 'الإجازات والأعذار';
+
+  @override
+  String get supervisorTabSubscriptions => 'اشتراكات المناديب';
+
+  @override
+  String get supervisorTabUnbinds => 'طلبات الفك';
+
+  @override
+  String get supervisorStatAttempts => 'المحاولات';
+
+  @override
+  String get supervisorTabBinding => 'ربط الأجهزة';
+
+  @override
+  String filterPendingCount(String count) {
+    return 'قيد المراجعة $count';
+  }
+
+  @override
+  String filterApprovedCount(String count) {
+    return 'المعتمدة $count';
+  }
+
+  @override
+  String filterRejectedCount(String count) {
+    return 'المرفوضة $count';
+  }
+
+  @override
+  String filterAllCount(String count) {
+    return 'الكل $count';
+  }
+
+  @override
+  String filterTodayCount(String count) {
+    return 'اليوم $count';
+  }
+
+  @override
+  String filterBoundCount(String count) {
+    return 'مربوط $count';
+  }
+
+  @override
+  String filterUnboundCount(String count) {
+    return 'متاح للربط $count';
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -390,6 +391,14 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                       const SizedBox(height: 8),
                       InkWell(
                         onTap: () {
+                          // TAS-1129: the supervisor's tab of «الطلبات».
+                          final requests = SupervisorRequestsScope.maybeOf(
+                            context,
+                          );
+                          if (requests != null) {
+                            requests.openSubscriptions();
+                            return;
+                          }
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => DelegateSubscriptionRequestsPage(

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
@@ -1572,8 +1573,11 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         adminDelegate.role == UserRole.admin
             ? (isArabic ? 'متابعة الاعتماد' : 'Approval status')
             : (isArabic ? 'مراجعة واعتماد' : 'Review & approve'),
-        () =>
-            push(DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate)),
+        // TAS-1129: the supervisor's own tab of «الطلبات».
+        SupervisorRequestsScope.maybeOf(context)?.openSubscriptions ??
+            () => push(
+              DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate),
+            ),
       ),
       if (!isOrgAdmin)
         (
