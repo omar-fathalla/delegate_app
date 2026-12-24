@@ -16,11 +16,22 @@ test("announced once; a failed push keeps the notification", {skip: !live}, asyn
   const db = getFirestore();
   const after = {videos: [{id: "tas1106-a", title: "فيديو", audience: "delegate", status: "published"}]};
   const sent = [];
-  const send = async (m) => sent.push(m);
+  // Both documents are there before the first push: a run stopped while
+  // pushing never leaves the supervisors' copy behind.
+  const send = async (m) => {
+    const id = `help_video_${m.data.videoId}`;
+    if (m.topic === "help_videos_delegate") {
+      assert.ok((await db.doc(`notifications/${id}:supervisor`).get()).exists);
+      pushedAfterBoth = true;
+    }
+    sent.push(m);
+  };
+  let pushedAfterBoth = false;
 
   assert.deepEqual(await announceHelpVideos(db, send, undefined, after), ["help_video_tas1106-a", "help_video_tas1106-a:supervisor"]);
   assert.deepEqual(await announceHelpVideos(db, send, undefined, after), [], "retry");
   assert.deepEqual(sent.map((m) => m.topic), ["help_videos_delegate", "help_videos_supervisor"]);
+  assert.ok(pushedAfterBoth);
   const doc = (await db.doc("notifications/help_video_tas1106-a").get()).data();
   assert.equal(doc.delegateUid, "delegates");
   assert.ok(doc.createdAt);
