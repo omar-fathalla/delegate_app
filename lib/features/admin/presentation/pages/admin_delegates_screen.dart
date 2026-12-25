@@ -337,7 +337,14 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                   child: Column(
                     children: [
                       SearchBar(
+                        key: const ValueKey('admin_delegates_search'),
                         controller: _searchController,
+                        // TAS-1139 (as TAS-403, TAS-670): a tap anywhere else
+                        // (⋮, a card, a chip) ends the search focus first, or
+                        // Flutter gives it back when that route closes and
+                        // the keyboard reopens over the bottom tabs.
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         hintText: l10n.searchDelegates,
                         elevation: WidgetStateProperty.all(0),
                         backgroundColor: WidgetStateProperty.all(
@@ -354,6 +361,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                   ).clearButtonTooltip,
                                   icon: const Icon(Icons.clear_rounded),
                                   onPressed: () {
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
                                     _searchController.clear();
                                     setState(() {});
                                   },
