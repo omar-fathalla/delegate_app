@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../bidi.dart';
 import '../motion.dart';
 
 /// M3 Expressive **button groups**
@@ -63,6 +64,7 @@ class ButtonGroupItem<T> {
     this.label,
     this.icon,
     this.tooltip,
+    this.badge = 0,
     this.key,
   }) : assert(label != null || icon != null);
 
@@ -76,6 +78,9 @@ class ButtonGroupItem<T> {
 
   /// Required for icon-only items (accessibility).
   final String? tooltip;
+
+  /// Count after the label (official [Badge]); nothing at 0.
+  final int badge;
 }
 
 class ButtonGroup<T> extends StatefulWidget {
@@ -218,6 +223,10 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
                 style: size.textStyle(text)?.copyWith(color: fg),
               ),
             ),
+          if (item.badge > 0) ...[
+            SizedBox(width: size.padding / 3),
+            Badge(label: Text(Bidi.ltr('${item.badge}'))),
+          ],
         ],
       );
 
@@ -247,7 +256,10 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
       button = Semantics(
         button: true,
         selected: widget.selected == null ? null : isSelected,
-        label: item.label ?? item.tooltip,
+        label: [
+          item.label ?? item.tooltip,
+          if (item.badge > 0) '${item.badge}',
+        ].nonNulls.join('\n'),
         excludeSemantics: true,
         child: button,
       );

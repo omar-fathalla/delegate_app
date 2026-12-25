@@ -1,7 +1,8 @@
 /**
  * «New guide video» notifications (TAS-1106). `system_config/help_videos`
  * holds the whole list; a video is announced in the write that turns it
- * published, once per audience.
+ * published, once per audience. Company supervisors see the delegates' videos
+ * too, so those are announced to them as well.
  */
 export type HelpAudience = "delegate" | "supervisor";
 
@@ -12,6 +13,11 @@ export interface HelpNotification {
   topic: string;
   doc: Record<string, unknown>;
   data: Record<string, string>;
+  /**
+   * Written only when this one is new too: a delegate video announced before
+   * is not news for the supervisors when it is hidden and published again.
+   */
+  onlyWith?: string;
 }
 
 interface Video {
@@ -51,7 +57,7 @@ export function helpVideoNotifications(
     if (videos.length === 0) continue;
     const one = videos.length === 1;
     const videoId = one ? videos[0].id : "";
-    out.push({
+    const n: HelpNotification = {
       // Several at once: one notification that opens the page.
       id: one ? `help_video_${videoId}` : `help_videos_${audience}_${videos.map((v) => v.id).sort().join("_")}`.slice(0, 500),
       topic: `help_videos_${audience}`,
@@ -66,7 +72,22 @@ export function helpVideoNotifications(
         isRead: false,
       },
       data: {type: "help_video", ...(one ? {videoId} : {})},
-    });
+    };
+    out.push(n);
+    if (audience === "delegate") {
+      out.push({
+        ...n,
+        // ":" is not allowed in a video id, so this never meets another one.
+        id: `${n.id}:supervisor`,
+        topic: "help_videos_supervisor",
+        doc: {
+          ...n.doc,
+          delegateUid: TARGET.supervisor,
+          title: one ? "فيديو جديد للمندوب في شرح التطبيق" : "فيديوهات جديدة للمندوب في شرح التطبيق",
+        },
+        onlyWith: n.id,
+      });
+    }
   }
   return out;
 }

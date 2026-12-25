@@ -29,10 +29,15 @@ class HelpVideosState extends Equatable {
       if (v.audience == a) v,
   ];
 
-  /// The red mark: the user's own new videos not watched yet (a supervisor's
-  /// count leaves the delegate videos out).
-  int newCount(DateTime now) =>
-      forAudience(audience).where((v) => v.isNew(now, seen)).length;
+  /// The red mark: new videos not watched yet. A supervisor also sees the
+  /// delegates' videos, so theirs count too.
+  int newCount(DateTime now) => audience == HelpAudience.supervisor
+      ? HelpAudience.values.fold(0, (n, a) => n + newCountFor(a, now))
+      : newCountFor(audience, now);
+
+  /// The part of [newCount] that belongs to one audience.
+  int newCountFor(HelpAudience? a, DateTime now) =>
+      forAudience(a).where((v) => v.isNew(now, seen)).length;
 
   HelpVideosState copyWith({
     HelpVideosStatus? status,

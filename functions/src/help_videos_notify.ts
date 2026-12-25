@@ -23,32 +23,42 @@ export async function announceHelpVideos(
   after: Record<string, unknown> | undefined,
 ): Promise<string[]> {
   const written: string[] = [];
-  for (const n of helpVideoNotifications(before, after)) {
-    try {
-      await db.collection("notifications").doc(n.id).create({
+  const all = helpVideoNotifications(before, after);
+  for (const first of all) {
+    if (first.onlyWith) continue;
+    // One batch: a run that stops half way never leaves one without the other.
+    const group = [first, ...all.filter((n) => n.onlyWith === first.id)];
+    const batch = db.batch();
+    for (const n of group) {
+      batch.create(db.collection("notifications").doc(n.id), {
         ...n.doc,
         createdAt: FieldValue.serverTimestamp(),
       });
+    }
+    try {
+      await batch.commit();
     } catch (e) {
       // ALREADY_EXISTS: announced before (retried event, published again).
       if ((e as {code?: number}).code !== 6) throw e;
       continue;
     }
-    written.push(n.id);
-    try {
-      await send({
-        topic: n.topic,
-        notification: {title: n.doc.title as string, body: n.doc.body as string},
-        android: {
-          priority: "high",
-          notification: {channelId: "task_notifications", sound: "default"},
-        },
-        apns: {payload: {aps: {sound: "default"}}},
-        data: n.data,
-      });
-    } catch (e) {
-      // The notification is in the list and the menu shows its mark.
-      console.error("help video push failed", (e as {code?: string}).code ?? "unknown");
+    for (const n of group) {
+      written.push(n.id);
+      try {
+        await send({
+          topic: n.topic,
+          notification: {title: n.doc.title as string, body: n.doc.body as string},
+          android: {
+            priority: "high",
+            notification: {channelId: "task_notifications", sound: "default"},
+          },
+          apns: {payload: {aps: {sound: "default"}}},
+          data: n.data,
+        });
+      } catch (e) {
+        // The notification is in the list and the menu shows its mark.
+        console.error("help video push failed", (e as {code?: string}).code ?? "unknown");
+      }
     }
   }
   return written;
