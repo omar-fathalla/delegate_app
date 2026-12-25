@@ -109,10 +109,18 @@ class _HelpVideosPageState extends State<HelpVideosPage> {
                   ButtonGroupItem(
                     value: HelpAudience.supervisor,
                     label: l10n.helpVideosForSupervisor,
+                    badge: state.newCountFor(
+                      HelpAudience.supervisor,
+                      DateTime.now(),
+                    ),
                   ),
                   ButtonGroupItem(
                     value: HelpAudience.delegate,
                     label: l10n.helpVideosForDelegate,
+                    badge: state.newCountFor(
+                      HelpAudience.delegate,
+                      DateTime.now(),
+                    ),
                   ),
                 ],
               ),
