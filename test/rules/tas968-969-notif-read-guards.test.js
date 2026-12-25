@@ -19,7 +19,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {collection, doc, getDoc, getDocs, query, setDoc, where} = require("firebase/firestore");
+const {collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where} = require("firebase/firestore");
 
 const O1 = "seed-fake-tas968-o1";
 const O2 = "seed-fake-tas968-o2";
@@ -194,4 +194,36 @@ describe("TAS-969: same-chain admin / marketing is refused by a rule", () => {
     await assertSucceeds(getDocs(query(collection(staff("mk1"), "notifications"), where("delegateUid", "==", "mk1"))));
     await assertSucceeds(getDocs(query(collection(staff("mk1"), "notifications"), where("delegateUid", "==", "marketing"))));
   });
+});
+
+// TAS-1138: onPenaltyCreated writes penalty_<id>_co_<uid> per company staff
+// user, with no phoneNumber on it.
+describe("TAS-1138: company staff and their own penalty notification", () => {
+  const roles = {hr: "hr", ca: "company-admin", sup: "supervisor", acc: "accountant"};
+  const claims = (role) => ({role, orgId: O1, organizationId: O1, companyId: CO});
+  const path = (k) => `notifications/penalty_p1138_co_t1138-${k}`;
+  before(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users/t1138-x"),
+        {role: "hr", organizationUID: O2, companyUID: CO2, fake: true});
+      for (const [k, role] of Object.entries(roles)) {
+        await setDoc(doc(ctx.firestore(), `users/t1138-${k}`),
+          {role, organizationUID: O1, companyUID: CO, fake: true});
+        await setDoc(doc(ctx.firestore(), path(k)), {delegateUid: `t1138-${k}`, type: "penalty", title: "Fake",
+          companyId: CO, organizationId: O1, isRead: false, read: false, deletedBy: [], fake: true});
+      }
+    });
+  });
+  for (const [k, role] of Object.entries(roles)) {
+    test(`ALLOW ${role} lists, reads and marks its own`, async () => {
+      const db = as(`t1138-${k}`, claims(role));
+      await assertSucceeds(getDocs(query(collection(db, "notifications"), where("delegateUid", "==", `t1138-${k}`))));
+      await assertSucceeds(updateDoc(doc(db, path(k)), {isRead: true, read: true}));
+      await assertSucceeds(updateDoc(doc(db, path(k)), {deletedBy: [`t1138-${k}`]}));
+    });
+  }
+  test("DENY a delegate of the company", () =>
+    assertDeniedByRule(getDoc(doc(as("dlgP", {role: "delegate"}), path("hr")))));
+  test("DENY HR of another company", () =>
+    assertDeniedByRule(getDoc(doc(as("t1138-x", {role: "hr", orgId: O2, organizationId: O2, companyId: CO2}), path("hr")))));
 });

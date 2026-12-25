@@ -228,11 +228,12 @@ void main() {
       expect(src.contains("currency: 'EGP'"), isFalse, reason: f);
       expect(src.contains('Money.formatEgp(item.'), isFalse, reason: f);
     }
-    // The 1000 approval limit is unchanged (user decision).
+    // The 1000 approval limit is unchanged (user decision). TAS-1138: the
+    // notification that names it is written by the server only.
     expect(
       File(
-        files.first,
-      ).readAsStringSync().contains('finalPenalty.fineAmount <= 1000.0'),
+        'functions/src/penalty_notify_logic.ts',
+      ).readAsStringSync().contains('fine <= 1000 ?'),
       isTrue,
     );
   });
