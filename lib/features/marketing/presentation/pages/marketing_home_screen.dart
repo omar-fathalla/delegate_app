@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
@@ -26,10 +27,15 @@ class MarketingHomeScreen extends StatefulWidget {
   final Delegate delegate;
   final Function(int tabIndex) onNavigateTab;
 
+  /// Whether the home tab is the selected one. The tabs stay mounted, so
+  /// coming back is seen here, not in `initState` (TAS-1133).
+  final bool isActive;
+
   const MarketingHomeScreen({
     super.key,
     required this.delegate,
     required this.onNavigateTab,
+    this.isActive = true,
   });
 
   @override
@@ -44,6 +50,9 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
   Map<String, FloorVerificationItem> _floorVerifications = {};
   bool _isLoadingAttendance = true;
 
+  /// Number of the latest load; an older one that ends late is dropped.
+  int _loadSeq = 0;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +61,16 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
       _prefService = di.sl<BranchPreferenceService>();
       _floorService.addListener(_onFloorServiceChanged);
       _loadFloorData();
+    } catch (_) {}
+  }
+
+  @override
+  void didUpdateWidget(covariant MarketingHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive || !widget.isActive) return;
+    try {
+      // The branches tab may have added or removed one while this was hidden.
+      if (!listEquals(_savedBranches(), _favoriteBranches)) _loadFloorData();
     } catch (_) {}
   }
 
@@ -70,16 +89,25 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
     });
   }
 
+  /// The favorite branches, or the active one when there is no favorite.
+  List<String> _savedBranches() {
+    final favs = _prefService.getFavoriteBranches(widget.delegate.uid);
+    if (favs.isNotEmpty) return favs;
+    final active = _prefService.getActiveBranch(widget.delegate.uid);
+    return (active != null && active.isNotEmpty) ? [active] : [];
+  }
+
   Future<void> _loadFloorData({bool forceRefresh = false}) async {
+    final seq = ++_loadSeq;
+    bool isCurrent() => mounted && seq == _loadSeq;
     try {
-      final favs = _prefService.getFavoriteBranches(widget.delegate.uid);
-      if (favs.isNotEmpty) {
-        _favoriteBranches = favs;
-      } else {
-        final active = _prefService.getActiveBranch(widget.delegate.uid);
-        _favoriteBranches = (active != null && active.isNotEmpty)
-            ? [active]
-            : [];
+      final branches = _savedBranches();
+      if (!listEquals(branches, _favoriteBranches)) {
+        // Never show the old branches' numbers under the new list.
+        _favoriteBranches = branches;
+        _todayRecords = [];
+        _isLoadingAttendance = branches.isNotEmpty;
+        if (mounted) setState(() {});
       }
 
       final today = DateTime.now();
@@ -93,16 +121,23 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
       if (!forceRefresh) {
         final cached = prefs.getString(cacheKey);
         if (cached != null && cached.isNotEmpty) {
-          final decoded = json.decode(cached) as List<dynamic>;
-          _todayRecords = decoded
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-          _isLoadingAttendance = false;
-          if (mounted) setState(() {});
+          final decoded = json.decode(cached);
+          // Only a cache of these same branches (a bare list is the old format).
+          if (decoded is Map &&
+              listEquals(
+                (decoded['branches'] as List).cast<String>(),
+                branches,
+              )) {
+            _todayRecords = (decoded['records'] as List)
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList();
+            _isLoadingAttendance = false;
+            if (mounted) setState(() {});
+          }
         }
       }
 
-      if (_favoriteBranches.isEmpty) {
+      if (branches.isEmpty) {
         if (mounted) setState(() => _isLoadingAttendance = false);
         return;
       }
@@ -114,7 +149,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
           : 'PiioBFgxaHAeuRdjlDgj';
 
       final res = await remoteDataSource.getTodayAttendanceForBranches(
-        branchNames: _favoriteBranches,
+        branchNames: branches,
         organizationId: orgId,
         date: today,
         onFirstPaint: (partial) {
@@ -122,7 +157,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
           for (final list in partial.values) {
             early.addAll(list);
           }
-          if (mounted) {
+          if (isCurrent()) {
             setState(() {
               _todayRecords = early;
               _isLoadingAttendance = false;
@@ -136,12 +171,11 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
         allRecs.addAll(list);
       }
 
-      if (mounted) {
-        setState(() {
-          _todayRecords = allRecs;
-          _isLoadingAttendance = false;
-        });
-      }
+      if (!isCurrent()) return;
+      setState(() {
+        _todayRecords = allRecs;
+        _isLoadingAttendance = false;
+      });
 
       // Cache minimal records for 0ms next load
       final minimal = allRecs
@@ -153,20 +187,23 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
             },
           )
           .toList();
-      await prefs.setString(cacheKey, json.encode(minimal));
+      await prefs.setString(
+        cacheKey,
+        json.encode({'branches': branches, 'records': minimal}),
+      );
 
       // Cloud sync verifications
       final cloudVerifications = await _floorService.fetchCloudVerifications(
         date: today,
-        branchNames: _favoriteBranches,
+        branchNames: branches,
       );
-      if (mounted) {
+      if (isCurrent()) {
         setState(() {
           _floorVerifications = cloudVerifications;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _isLoadingAttendance = false);
+      if (isCurrent()) setState(() => _isLoadingAttendance = false);
     }
   }
 

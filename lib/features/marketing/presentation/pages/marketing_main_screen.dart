@@ -158,6 +158,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         : [
             MarketingHomeScreen(
               delegate: delegate,
+              // Reloads when the branches changed in the other tab (TAS-1133).
+              isActive: _currentIndex == 0,
               onNavigateTab: (tabIndex) {
                 setState(() => _currentIndex = tabIndex);
               },
