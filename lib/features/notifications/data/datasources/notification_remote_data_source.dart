@@ -162,6 +162,24 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
   CollectionReference get _collection => firestore.collection('notifications');
 
+  /// TAS-1125: the newest [limit] notifications of [query]. Without the order
+  /// Firestore returns any [limit] of them (by doc id), so a supervisor whose
+  /// company has thousands of attendance alerts did not get today's ones.
+  ///
+  /// Needs the composite indexes on `createdAt` in `firestore.indexes.json`.
+  /// Where one is not deployed yet, the old unordered read is used.
+  Future<QuerySnapshot> _newest(Query query, int limit) async {
+    try {
+      return await query
+          .orderBy('createdAt', descending: true)
+          .limit(limit)
+          .get();
+    } on FirebaseException catch (e) {
+      if (e.code != 'failed-precondition') rethrow;
+      return query.limit(limit).get();
+    }
+  }
+
   @override
   Future<List<NotificationModel>> getNotifications(
     String delegateUid,
@@ -211,12 +229,9 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         // path below also sent phone-format and other roles' queries that
         // the rules deny (13+ PERMISSION_DENIED per login on the M31).
         final queries = <Future<QuerySnapshot>>[
-          _collection
-              .where('delegateUid', isEqualTo: delegateUid)
-              .limit(50)
-              .get(),
+          _newest(_collection.where('delegateUid', isEqualTo: delegateUid), 50),
           for (final r in marketingTargets)
-            _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+            _newest(_collection.where('delegateUid', isEqualTo: r), 30),
         ];
         final snaps = await queryAllSettled(queries);
         for (final snap in snaps) {
@@ -224,10 +239,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         }
       } else if (delegateOnly) {
         final queries = <Future<QuerySnapshot>>[
-          _collection
-              .where('delegateUid', isEqualTo: delegateUid)
-              .limit(50)
-              .get(),
+          _newest(_collection.where('delegateUid', isEqualTo: delegateUid), 50),
           // TAS-1106: «new guide video» for every delegate. By type, so the
           // other delegate broadcasts stay out of this list as before.
           _collection
@@ -247,22 +259,23 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         // and were flooding /admin/home with PERMISSION_DENIED.
         final queries = <Future<QuerySnapshot>>[
           if (organizationId.isNotEmpty)
-            _collection
-                .where('delegateUid', isEqualTo: delegateUid)
-                .where('organizationId', isEqualTo: organizationId)
-                .limit(50)
-                .get()
+            _newest(
+              _collection
+                  .where('delegateUid', isEqualTo: delegateUid)
+                  .where('organizationId', isEqualTo: organizationId),
+              50,
+            )
           else
-            _collection
-                .where('delegateUid', isEqualTo: delegateUid)
-                .limit(50)
-                .get(),
+            _newest(
+              _collection.where('delegateUid', isEqualTo: delegateUid),
+              50,
+            ),
           for (final r in [
             'organizationAdmin',
             'organization-admin',
             'organization_admin',
           ])
-            _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+            _newest(_collection.where('delegateUid', isEqualTo: r), 30),
         ];
         final snaps = await queryAllSettled(queries);
         for (final snap in snaps) {
@@ -271,11 +284,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       } else {
         // 1. Initial parallel queries (UID, broadcast 'all', phone tag)
         final initialQueries = await queryAllSettled([
-          _collection
-              .where('delegateUid', isEqualTo: delegateUid)
-              .limit(50)
-              .get(),
-          _collection.where('delegateUid', isEqualTo: 'all').limit(30).get(),
+          _newest(_collection.where('delegateUid', isEqualTo: delegateUid), 50),
+          _newest(_collection.where('delegateUid', isEqualTo: 'all'), 30),
           _collection
               .where('delegateUid', isEqualTo: 'phone_$delegateUid')
               .limit(30)
@@ -302,10 +312,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             final adminQueries = <Future<QuerySnapshot>>[];
             for (final doc in adminDocs.docs) {
               adminQueries.add(
-                _collection
-                    .where('delegateUid', isEqualTo: doc.id)
-                    .limit(30)
-                    .get(),
+                _newest(
+                  _collection.where('delegateUid', isEqualTo: doc.id),
+                  30,
+                ),
               );
               final data = doc.data();
               final p =
@@ -393,34 +403,44 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           // limited to isSupervisorOrAdmin: that leaves out hr / accountant.
           if (!isDelegate) {
             roleQueries.add(
-              _collection
-                  .where('delegateUid', isEqualTo: 'company_$userCompanyId')
-                  .limit(30)
-                  .get(),
+              _newest(
+                _collection.where(
+                  'delegateUid',
+                  isEqualTo: 'company_$userCompanyId',
+                ),
+                30,
+              ),
             );
           }
           // Only supervisors and admins receive supervisor-specific and all_company_supervisors broadcasts
           if (isSupervisorOrAdmin) {
             roleQueries.add(
-              _collection
-                  .where('delegateUid', isEqualTo: 'supervisor_$userCompanyId')
-                  .limit(30)
-                  .get(),
+              _newest(
+                _collection.where(
+                  'delegateUid',
+                  isEqualTo: 'supervisor_$userCompanyId',
+                ),
+                30,
+              ),
             );
             roleQueries.add(
-              _collection
-                  .where('companyId', isEqualTo: userCompanyId)
-                  .where('delegateUid', isEqualTo: 'all_company_supervisors')
-                  .limit(30)
-                  .get(),
+              _newest(
+                _collection
+                    .where('companyId', isEqualTo: userCompanyId)
+                    .where('delegateUid', isEqualTo: 'all_company_supervisors'),
+                30,
+              ),
             );
           }
           if (isDelegate) {
             roleQueries.add(
-              _collection
-                  .where('delegateUid', isEqualTo: 'delegates_$userCompanyId')
-                  .limit(30)
-                  .get(),
+              _newest(
+                _collection.where(
+                  'delegateUid',
+                  isEqualTo: 'delegates_$userCompanyId',
+                ),
+                30,
+              ),
             );
           }
         }
@@ -446,10 +466,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
         if (isDelegate) {
           roleQueries.add(
-            _collection
-                .where('delegateUid', isEqualTo: 'delegates')
-                .limit(30)
-                .get(),
+            _newest(
+              _collection.where('delegateUid', isEqualTo: 'delegates'),
+              30,
+            ),
           );
         }
 
@@ -461,7 +481,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             'marketing',
           ]) {
             roleQueries.add(
-              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+              _newest(_collection.where('delegateUid', isEqualTo: r), 30),
             );
           }
         }
@@ -469,7 +489,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             normalizedRole.contains('organization')) {
           for (final r in ['organizationAdmin', 'organization_admin']) {
             roleQueries.add(
-              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+              _newest(_collection.where('delegateUid', isEqualTo: r), 30),
             );
           }
         }
@@ -483,7 +503,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             'role_super_admin',
           ]) {
             roleQueries.add(
-              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+              _newest(_collection.where('delegateUid', isEqualTo: r), 30),
             );
           }
         }
@@ -496,7 +516,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             'role_technical_support',
           ]) {
             roleQueries.add(
-              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+              _newest(_collection.where('delegateUid', isEqualTo: r), 30),
             );
           }
         }
@@ -625,20 +645,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       return bTime.compareTo(aTime);
     });
 
-    // Auto-pruning: Keep latest 100 notifications, prune excess older ones in background
-    List<QueryDocumentSnapshot> activeDocs = filteredDocs;
-    if (filteredDocs.length > 100) {
-      activeDocs = filteredDocs.take(100).toList();
-      final excessDocs = filteredDocs.skip(100).toList();
-      final excessIds = excessDocs.map((d) => d.id).toList();
-      unawaited(
-        _pruneOlderNotificationsInBackground(
-          excessIds,
-          delegateUid,
-          phoneNumber: phoneNumber,
-        ),
-      );
-    }
+    // The newest 100 are shown. TAS-1125: the rest are not soft-deleted any
+    // more: the reads are newest first, so that would run on every open and
+    // hide unread notifications for good.
+    final activeDocs = filteredDocs.take(100);
 
     // TAS-51: a shared notification is read per user (readBy), not by the
     // doc-wide isRead flag.
@@ -648,20 +658,6 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       final readByMe = readBy is List && self.any(readBy.contains);
       return readByMe && !model.isRead ? model.copyWith(isRead: true) : model;
     }).toList();
-  }
-
-  Future<void> _pruneOlderNotificationsInBackground(
-    List<String> notificationIds,
-    String userUid, {
-    String? phoneNumber,
-  }) async {
-    try {
-      await deleteAllNotificationsForUser(
-        notificationIds,
-        userUid,
-        phoneNumber: phoneNumber,
-      );
-    } catch (_) {}
   }
 
   @override
