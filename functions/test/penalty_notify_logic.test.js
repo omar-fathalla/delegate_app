@@ -56,3 +56,45 @@ test("notification doc targets the manager and has a stable id", () => {
   assert.equal(doc.phoneNumber, "0100");
   assert.equal(L.penaltyManagerNotificationId("p1", "oa1"), "penalty_p1_mgr_oa1");
 });
+
+// TAS-1138: the company's own staff.
+const staff = (id, role, extra = {}) =>
+  ({id, data: {role, companyUID: "c1", organizationUID: "o1", ...extra}});
+const appPenalty = {companyId: "c1", organizationId: "o1", createdById: "maker", targetDelegateId: "d1",
+  companyName: "شركة", title: "تأخير", fineAmount: 100, targetDelegateName: "أحمد", incidentDescription: "وصف"};
+
+test("company staff: supervisor, company admin, HR and accountant of the same company and chain", () => {
+  const list = [
+    staff("sup", "supervisor"), staff("adm", "admin"), staff("hr", "HR"), staff("acc", "accountant"),
+    staff("multi", "company_supervisor", {organizationUID: "o2", organizationUIDs: ["o2", "o1"]}),
+    staff("legacy", "supervisor", {companyUID: undefined, companyId: "c1", organizationUID: undefined}),
+    staff("sup", "supervisor"),
+    staff("maker", "supervisor"), staff("d1", "supervisor"),
+    staff("oa", "organization_admin"), staff("bmm", "branches_marketing"), staff("sa", "super-admin"),
+    staff("tech", "technical_support"), staff("mk", "marketing"), staff("del", "delegate"),
+    staff("off", "hr", {isActive: false}), staff("gone", "hr", {status: "Suspended"}),
+    staff("otherCo", "hr", {companyUID: "c2"}), staff("otherOrg", "hr", {organizationUID: "o2"}),
+    staff("globalAcc", "accountant", {companyUID: undefined, organizationUID: undefined}),
+  ];
+  assert.deepEqual(L.penaltyCompanyRecipients(list, appPenalty).sort(),
+    ["acc", "adm", "hr", "legacy", "multi", "sup"]);
+});
+
+test("company staff: nobody for a confidential penalty, or one with no chain or company", () => {
+  const list = [staff("sup", "supervisor")];
+  assert.deepEqual(L.penaltyCompanyRecipients(list, {...appPenalty, isConfidential: true}), []);
+  assert.deepEqual(L.penaltyCompanyRecipients(list, {...appPenalty, organizationId: ""}), []);
+  assert.deepEqual(L.penaltyCompanyRecipients(list, {...appPenalty, companyId: ""}), []);
+  assert.deepEqual(L.penaltyCompanyRecipients(list, {...appPenalty, companyId: "", companyUID: "c1"}), ["sup"]);
+});
+
+test("company staff notification: stable id, no phone, details in the body", () => {
+  const doc = L.penaltyCompanyNotification("p1", appPenalty, "sup");
+  assert.equal(L.penaltyCompanyNotificationId("p1", "sup"), "penalty_p1_co_sup");
+  assert.equal(doc.delegateUid, "sup");
+  assert.equal(doc.organizationId, "o1");
+  assert.equal(doc.companyId, "c1");
+  assert.equal("phoneNumber" in doc, false);
+  assert.equal(doc.title, "مخالفة جديدة على مندوب بشركتكم (شركة)");
+  assert.match(doc.body, /\(تأخير\) بمبلغ 100 .*\(أحمد\).*\nالتفاصيل: وصف/);
+});
