@@ -21,7 +21,10 @@
  *   - Delegate claims (delegateLoginV2) are never touched.
  *   - Other claim keys (mfaGraceUntil, impersonation...) are kept.
  * The claims reach the user's ID token on its next refresh (<= 1 hour) or
- * sign-in. Writes only Auth claims, never Firestore, so it cannot loop.
+ * sign-in. Writes only Auth, never Firestore, so it cannot loop.
+ *
+ * When a staff users doc is deleted, the Auth account left behind is deleted
+ * too (deleteLeftoverStaffAuth), so the email can be used for a new admin.
  *
  * Deploy: functions:tashil-mobile-notifications:syncStaffClaimsOnUserWrite
  * Production: only after the users rules from dev (self-update cannot change
@@ -33,13 +36,16 @@ import {Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   Data,
+  KeepAuthReason,
   currentStaffClaims,
+  keepStaffAuthReason,
   membershipConfirms,
   membershipPaths,
   mergeStaffClaims,
   planStaffClaimSync,
   stripStaffClaims,
 } from "./staff_claims_sync_logic";
+import {normalizedEmails} from "./staff_accounts_logic";
 
 if (getApps().length === 0) initializeApp();
 
@@ -85,6 +91,42 @@ export async function applyStaffClaimSync(
   return {result: "unverified", reason: "new role/scope not confirmed by a membership"};
 }
 
+/**
+ * Deletes the Auth account of a staff users doc that was just deleted. The
+ * app deletes users/{uid} only; the web's deleteUser removes both, so here
+ * the account may already be gone. Every sign of a live or non-staff account
+ * keeps it (keepStaffAuthReason).
+ */
+export async function deleteLeftoverStaffAuth(
+  db: Firestore,
+  auth: Auth,
+  uid: string,
+  deletedDoc: Data,
+): Promise<{deleted: boolean; reason: KeepAuthReason | "no_auth_user" | ""}> {
+  try {
+    const user = await auth.getUser(uid);
+    const emails = normalizedEmails(user.email);
+    const [profile, sameEmail] = await Promise.all([
+      db.collection("users").doc(uid).get(),
+      emails.length ? db.collection("users").where("email", "in", emails).limit(1).get() : null,
+    ]);
+    const keep = keepStaffAuthReason({
+      deletedDoc,
+      claims: user.customClaims,
+      providerIds: user.providerData.map((p) => p.providerId),
+      phoneNumber: user.phoneNumber,
+      profileExists: profile.exists,
+      emailHasProfile: Boolean(sameEmail && !sameEmail.empty),
+    });
+    if (keep) return {deleted: false, reason: keep};
+    await auth.deleteUser(uid);
+    return {deleted: true, reason: ""};
+  } catch (e) {
+    if ((e as {code?: string}).code === "auth/user-not-found") return {deleted: false, reason: "no_auth_user"};
+    throw e;
+  }
+}
+
 export const syncStaffClaimsOnUserWrite = functions
   .region("us-central1")
   .runWith({memory: "256MB", timeoutSeconds: 60})
@@ -100,6 +142,17 @@ export const syncStaffClaimsOnUserWrite = functions
       }
     } catch (e) {
       functions.logger.error("staff claims sync failed", {event: "staff_claims_sync_error", uid,
+        code: (e as {code?: string})?.code ?? ""});
+    }
+    if (!before || after) return;
+    // After the claims, so a failed delete still leaves no staff claim behind.
+    try {
+      const r = await deleteLeftoverStaffAuth(getFirestore(), getAuth(), uid, before);
+      if (r.deleted || !["not_staff", "no_auth_user"].includes(r.reason)) {
+        functions.logger.info("staff auth cleanup", {event: "staff_auth_cleanup", uid, ...r});
+      }
+    } catch (e) {
+      functions.logger.error("staff auth cleanup failed", {event: "staff_auth_cleanup_error", uid,
         code: (e as {code?: string})?.code ?? ""});
     }
   });

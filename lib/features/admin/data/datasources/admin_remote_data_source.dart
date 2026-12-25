@@ -298,30 +298,40 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         : '$kStaffCreateGenericMessage [$code]';
   }
 
+  /// Every stored spelling of a staff role, so «إدارة الأدمن» and its search
+  /// show each account createAdmin can make. The canonical spellings are the
+  /// server's (functions/src/staff_claims_sync_logic.ts CANON); the rest are
+  /// older ones. A role missing here is an admin nobody can find, while its
+  /// email is still refused as taken. Firestore allows 30 values.
+  static const kAdminListRoles = [
+    'super-admin',
+    'super_admin',
+    'technical_support',
+    'technicalSupport',
+    'tech_support',
+    'accountant',
+    'accounting',
+    'organization-admin',
+    'company-admin',
+    'supervisor',
+    'Supervisor',
+    'hr',
+    'company-hr',
+    'marketing',
+    'marketing_promotion',
+    'branches_marketing',
+    'branches-marketing',
+    'branches_marketing_manager',
+    'branches-marketing-manager',
+    'branchesMarketingManager',
+  ];
+
   @override
   Future<List<AdminUserModel>> getAdmins() async {
     try {
       final snapshot = await firestore
           .collection('users')
-          .where(
-            'role',
-            whereIn: [
-              'company-admin',
-              'organization-admin',
-              'Supervisor',
-              'super-admin',
-              'super_admin',
-              'marketing',
-              'marketing_promotion',
-              'technical_support',
-              'technicalSupport',
-              'tech_support',
-              'accountant',
-              'accounting',
-              'hr',
-              'company-hr',
-            ],
-          )
+          .where('role', whereIn: kAdminListRoles)
           .get();
       return snapshot.docs
           .map((doc) => AdminUserModel.fromFirestore(doc))
