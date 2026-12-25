@@ -328,6 +328,23 @@ void main() {
       expect(inCard('7'), findsWidgets);
     });
 
+    testWidgets('a failed read says so and is retried on the next return', (
+      tester,
+    ) async {
+      await show(tester, isActive: true);
+      await pickAndReturn(tester, ['A']);
+      calls.single.$2.completeError(Exception('offline'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(none), findsNothing);
+      expect(find.textContaining('تعذّر تحميل الحضور'), findsOneWidget);
+
+      await pickAndReturn(tester, ['A']);
+      expect(calls, hasLength(2));
+      calls.last.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
+      expect(inCard('7'), findsWidgets);
+    });
+
     testWidgets('a slow older read never replaces the newer one', (
       tester,
     ) async {

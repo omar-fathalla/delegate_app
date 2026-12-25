@@ -53,6 +53,9 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
   /// Number of the latest load; an older one that ends late is dropped.
   int _loadSeq = 0;
 
+  /// The latest attendance read failed: read again on the next return.
+  bool _loadFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -70,7 +73,9 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
     if (oldWidget.isActive || !widget.isActive) return;
     try {
       // The branches tab may have added or removed one while this was hidden.
-      if (!listEquals(_savedBranches(), _favoriteBranches)) _loadFloorData();
+      if (_loadFailed || !listEquals(_savedBranches(), _favoriteBranches)) {
+        _loadFloorData();
+      }
     } catch (_) {}
   }
 
@@ -100,6 +105,8 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
   Future<void> _loadFloorData({bool forceRefresh = false}) async {
     final seq = ++_loadSeq;
     bool isCurrent() => mounted && seq == _loadSeq;
+    _loadFailed = false;
+    var attendanceRead = false;
     try {
       final branches = _savedBranches();
       if (!listEquals(branches, _favoriteBranches)) {
@@ -172,6 +179,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
       }
 
       if (!isCurrent()) return;
+      attendanceRead = true;
       setState(() {
         _todayRecords = allRecs;
         _isLoadingAttendance = false;
@@ -203,7 +211,11 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
         });
       }
     } catch (_) {
-      if (isCurrent()) setState(() => _isLoadingAttendance = false);
+      if (!isCurrent()) return;
+      setState(() {
+        _isLoadingAttendance = false;
+        _loadFailed = !attendanceRead;
+      });
     }
   }
 
@@ -739,7 +751,11 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
                 ),
                 child: totalCount == 0
                     ? Text(
-                        isArabic
+                        _loadFailed
+                            ? (isArabic
+                                  ? 'تعذّر تحميل الحضور. اسحب للتحديث.'
+                                  : 'Could not load attendance. Pull to refresh.')
+                            : isArabic
                             ? 'مفيش حضور متسجل النهارده في فروعك'
                             : 'No attendance recorded today',
                         key: const Key('marketing_home_floor_empty'),
