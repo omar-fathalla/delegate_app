@@ -19,7 +19,7 @@ Fast path for stages 1–4: `bash scripts/local_ci.sh --changed --no-apk <sha>` 
 Hard rules:
 - `dev` / `tashil-dev` only, fake accounts only. Never point any step at prod (`practice-firebase-72df1` is read-only territory).
 - Secrets come from env (`PATROL_DEV_SECRET`, `TASHIL_MAESTRO_DEV_SECRET`). Never print, commit or paste them.
-- Never merge, push, or post a PR comment without the user's yes in chat.
+- Push, PR and merge to `dev` need no question once the change is verified and CI is green (TAS-812). Never merge to `main` or post a PR comment without the user's yes in chat.
 - Talk to the user in Egyptian Arabic; keep commands and file names as-is.
 
 ---
@@ -94,14 +94,14 @@ Install deps the way CI does first (`npm install --no-audit --no-fund` at the ro
 
 ## Stage 5 — Push and CI
 
-1. Ask the user before pushing. Policy: batch commits, draft PR while iterating, one push when ready.
+1. Push the work branch without asking (TAS-812). Policy: batch commits, draft PR while iterating, one push when ready.
 2. After the push: `gh pr checks <N> --watch` (run in background). Do not poll in a loop.
 
 **Done when:** every required check is green. A red check → read its log (`gh run view <id> --log-failed`), fix or report, back to the failing stage.
 
-## Stage 6 — Merge (user action)
+## Stage 6 — Merge
 
-Ask the user to merge (or to approve you merging). Merge only through `bash scripts/ci/merge_guard.sh <pr> --merge` (dev has no branch protection on GitHub Free; this script is the gate). A PR that touches shared Dart code (pubspec, `lib/core`, …) and is refused because dev moved takes a turn by itself (label `merge-queue: waiting`, TAS-1079): merge dev, push, wait for CI, run merge_guard again; other Dart PRs wait for it (2 h at most). Record the **merged `dev` SHA** — stage 7 runs on that SHA, not the PR head.
+Merge to `dev` without asking once CI is green (TAS-812). Merge only through `bash scripts/ci/merge_guard.sh <pr> --merge` (dev has no branch protection on GitHub Free; this script is the gate). A PR that touches shared Dart code (pubspec, `lib/core`, …) and is refused because dev moved takes a turn by itself (label `merge-queue: waiting`, TAS-1079): merge dev, push, wait for CI, run merge_guard again; other Dart PRs wait for it (2 h at most). Record the **merged `dev` SHA** — stage 7 runs on that SHA, not the PR head.
 
 **Done when:** merged SHA is known and checked out locally (`git fetch origin dev && git checkout --detach <sha>`).
 
