@@ -159,6 +159,16 @@ void main() {
       verify(() => mockDocumentReference.set(any())).called(1);
     });
 
+    test('TAS-1138: writes no notification, the server does', () async {
+      when(() => mockDocumentReference.id).thenReturn('test_id');
+      when(() => mockDocumentReference.set(any())).thenAnswer((_) async {});
+
+      await dataSource.createPenalty(tPenaltyModel);
+
+      verifyNever(() => mockFirestore.collection('notifications'));
+      verifyNever(() => mockFirestore.collection('users'));
+    });
+
     test('should throw ServerException on FirebaseException', () async {
       when(() => mockDocumentReference.id).thenReturn('test_id');
       when(
