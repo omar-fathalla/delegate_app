@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/hr/domain/leave_days.dart';
+import 'package:delegate_app/features/attendance/data/attendance_read_window.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:material_ui/material_ui.dart';
@@ -110,7 +111,16 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     super.dispose();
   }
 
+  /// Counts the loads, so an older one never overwrites a newer one.
+  int _loadSeq = 0;
+
   Future<void> _loadPayrollData() async {
+    // TAS-1124: the attendance read is of one month only, so a slow load of
+    // the month left behind must not fill the month now on screen.
+    final seq = ++_loadSeq;
+    final month = _selectedMonth;
+    bool stale() => !mounted || seq != _loadSeq;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -130,6 +140,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         zone = LeaveDays.zoneOf(configDoc.data());
 
         if (configDoc.exists && configDoc.data() != null) {
+          if (stale()) return;
           _companyPayrollConfig = CompanyPayrollConfigModel.fromFirestore(
             configDoc,
           );
@@ -154,13 +165,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         ),
       );
 
+      if (stale()) return;
       delegatesRes.fold(
         (failure) => _errorMessage = failure.message,
         (page) => _companyDelegates = page.delegates,
       );
 
       if (_companyDelegates.isEmpty) {
-        if (mounted) setState(() => _isLoading = false);
+        setState(() => _isLoading = false);
         return;
       }
 
@@ -208,9 +220,16 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       }
 
       // 6. Attendance logs of the company
-      final attendanceSnap = await HRMonthlyPayrollScreen._firestore
-          .collection(kAttendanceCollection)
-          .where('companyId', isEqualTo: widget.hrDelegate.companyUID)
+      // TAS-1124: the days this month's payroll needs, not the whole history.
+      // Penalties and leaves above stay unfiltered on purpose: a penalty can
+      // be deducted in another month (`deductionMonth`) or have no date, and a
+      // leave of an earlier month uses up the yearly balance.
+      final attendanceSnap = await AttendanceReadWindow.payrollMonth(month)
+          .applyTo(
+            HRMonthlyPayrollScreen._firestore
+                .collection(kAttendanceCollection)
+                .where('companyId', isEqualTo: widget.hrDelegate.companyUID),
+          )
           .get();
 
       final Map<String, List<Map<String, dynamic>>> attendanceByDelegateId = {};
@@ -237,7 +256,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             attendance: attendanceByDelegateId[d.uid] ?? const [],
             leaves: leavesByDelegateId[d.uid] ?? const [],
             penalties: penaltiesByDelegateId[d.uid] ?? const [],
-            month: _selectedMonth,
+            month: month,
             now: now,
             zone: zone,
           ),
@@ -246,14 +265,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       // Sort by delegate full name
       items.sort((a, b) => a.delegate.fullName.compareTo(b.delegate.fullName));
 
-      if (mounted) {
+      if (!stale()) {
         setState(() {
           _payrollItems = items;
           _isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (!stale()) {
         setState(() {
           _errorMessage = l10n.hrPayLoadError(e.toString());
           _isLoading = false;

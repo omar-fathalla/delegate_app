@@ -134,7 +134,7 @@ void main() {
   });
 
   testWidgets(
-    'MarketingHomeScreen renders Private Label shortcut card pointing to tab 3',
+    'MarketingHomeScreen quick access: permissions card opens tab 2, no Private Label card',
     (tester) async {
       int? navigatedTab;
       final delegate = _createDelegate(role: UserRole.marketing);
@@ -152,26 +152,19 @@ void main() {
       // Verify Welcome banner
       expect(find.textContaining('أهلاً بك، رانيا'), findsOneWidget);
 
-      // Verify Private Label shortcut banner is rendered
-      // TAS-392: Private Label is one of the quick-access cards.
-      expect(find.text('Private Label'), findsOneWidget);
-      expect(find.text('توثيق وتدقيق وتقارير'), findsOneWidget);
+      // TAS-1132: Private Label moved out of the app.
+      expect(find.text('Private Label'), findsNothing);
 
-      // Tap shortcut banner and verify navigation to tab 3 (PrivateLabelHubScreen)
-      await tester.ensureVisible(
-        find.byKey(const Key('marketing_quick_private_label')),
-      );
-      await tester.tap(find.byKey(const Key('marketing_quick_private_label')));
+      final permissions = find.byKey(const Key('marketing_quick_permissions'));
+      await tester.ensureVisible(permissions);
+      await tester.tap(permissions);
       await tester.pumpAndSettle();
-      expect(navigatedTab, equals(3));
-
-      // Verify old view-only card is NOT rendered directly on home
-      expect(find.text('كتالوج منتجات البرايفت ليبل'), findsNothing);
+      expect(navigatedTab, equals(2));
     },
   );
 
   testWidgets(
-    'MarketingHomeScreen quick action card "تسجيل مخالفة" exists and does not route to tab 3',
+    'MarketingHomeScreen quick action card "تسجيل مخالفة" exists and does not switch tabs',
     (tester) async {
       int? navigatedTab;
       final delegate = _createDelegate(role: UserRole.marketing);

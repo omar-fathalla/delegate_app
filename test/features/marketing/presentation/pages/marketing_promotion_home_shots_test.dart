@@ -7,11 +7,8 @@ import 'dart:ui' as ui;
 
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
-import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
-import 'package:delegate_app/features/private_label/domain/entities/private_label_permissions.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
-import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -19,13 +16,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _shotsDir = String.fromEnvironment('PROMO_HOME_SHOTS');
-
-class _MockPermissions extends Mock
-    implements PrivateLabelPermissionsRemoteDataSource {}
 
 DelegateModel _promo() => DelegateModel(
   uid: 'seed-fake-promo-tas1059',
@@ -79,27 +72,6 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    final ds = _MockPermissions();
-    when(() => ds.streamUserPermissions(any())).thenAnswer(
-      (_) => Stream<PrivateLabelPermissions?>.value(
-        const PrivateLabelPermissions(
-          userId: 'seed-fake-promo-tas1059',
-          canCapture: true,
-          canViewReports: true,
-          canReviewAudit: true,
-        ),
-      ),
-    );
-    if (di.sl.isRegistered<PrivateLabelPermissionsRemoteDataSource>()) {
-      di.sl.unregister<PrivateLabelPermissionsRemoteDataSource>();
-    }
-    di.sl.registerSingleton<PrivateLabelPermissionsRemoteDataSource>(ds);
-  });
-
-  tearDown(() {
-    if (di.sl.isRegistered<PrivateLabelPermissionsRemoteDataSource>()) {
-      di.sl.unregister<PrivateLabelPermissionsRemoteDataSource>();
-    }
   });
 
   for (final c in [

@@ -98,10 +98,6 @@ abstract final class AnalyticsService {
   static final List<FutureOr<void> Function(AnalyticsBackend)> _pending = [];
   static String? _lastScreen;
 
-  /// `private_label` from [setPrivateLabel], kept until [clearUser] so a
-  /// later sign-in transition does not overwrite it with the default.
-  static bool? _privateLabel;
-
   /// Store build on a phone: the trackers attach their listeners only then
   /// (dev and User Test builds attach nothing).
   static bool get isActiveForTracking => _env && _store;
@@ -134,7 +130,6 @@ abstract final class AnalyticsService {
     _prefs = null;
     _pending.clear();
     _lastScreen = null;
-    _privateLabel = null;
     userOptIn.value = true;
   }
 
@@ -232,44 +227,23 @@ abstract final class AnalyticsService {
   }
 
   /// User properties after sign-in. No user id, no name, no company id.
-  /// [privateLabel] is the default until [setPrivateLabel] sent the real
-  /// value in this session.
   static void setUserContext({
     required String role,
     required String companyId,
-    required bool privateLabel,
   }) {
     if (!_active) return;
     final hash = companyId.trim().isEmpty ? null : companyIdHash(companyId);
-    final label = _privateLabel ?? privateLabel;
     _run((b) async {
       await b.setUserProperty(AnalyticsUserProperties.role, role);
       await b.setUserProperty(AnalyticsUserProperties.companyIdHash, hash);
-      await b.setUserProperty(
-        AnalyticsUserProperties.privateLabel,
-        label ? AnalyticsValues.yes : AnalyticsValues.no,
-      );
     });
   }
 
-  /// `private_label` once the marketing screen knows the permissions.
-  static void setPrivateLabel(bool hasAccess) {
-    if (!_active) return;
-    _privateLabel = hasAccess;
-    _run(
-      (b) => b.setUserProperty(
-        AnalyticsUserProperties.privateLabel,
-        hasAccess ? AnalyticsValues.yes : AnalyticsValues.no,
-      ),
-    );
-  }
-
-  /// Sign-out: user id and the 3 properties cleared, then
+  /// Sign-out: user id and the 2 properties cleared, then
   /// `resetAnalyticsData()` (shared devices, TAS-76).
   static void clearUser() {
     if (!_active) return;
     _lastScreen = null;
-    _privateLabel = null;
     _run((b) async {
       await b.clearUserId();
       for (final p in AnalyticsUserProperties.all) {

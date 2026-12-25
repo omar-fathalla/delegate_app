@@ -3,10 +3,6 @@ import 'package:delegate_app/features/feedback/data/models/feedback_model.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
-import 'package:delegate_app/features/private_label/data/models/private_label_audit_model.dart';
-import 'package:delegate_app/features/private_label/data/models/private_label_product_model.dart';
-import 'package:delegate_app/features/private_label/domain/entities/private_label_audit.dart';
-import 'package:delegate_app/features/private_label/domain/entities/private_label_audit_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// TAS-42: each changed field writes `<field>Path` (plus the old URL field
@@ -141,98 +137,6 @@ void main() {
         oldUrl,
       );
       expect(FeedbackModel.fromJson(doc({}), 'f1').screenshotUrl, isNull);
-    });
-  });
-
-  group('private_label', () {
-    final draft = PrivateLabelAuditDraft(
-      id: 'a1',
-      organizationUID: 'org_a',
-      companyUID: 'co_1',
-      delegateUid: 'd1',
-      delegateName: 'Fake',
-      branchName: 'Fake branch',
-      productName: 'Rice',
-      shelfPrice: 10,
-      stockStatus: PrivateLabelStockStatus.available,
-      productImagePath: '/tmp/p.jpg',
-      priceImagePath: '/tmp/q.jpg',
-      capturedAt: DateTime(2026, 11, 25, 9),
-    );
-
-    test('audit stores both paths and the URLs only when given', () {
-      final withUrls = PrivateLabelAuditModel.firestoreFromDraft(
-        draft,
-        productPhotoPath:
-            'organizations/org_a/private_label/2026-11/a1_product.jpg',
-        pricePhotoPath:
-            'organizations/org_a/private_label/2026-11/a1_price.jpg',
-        productPhotoUrl: oldUrl,
-        pricePhotoUrl: oldUrl,
-      );
-      expect(withUrls['productPhotoPath'], endsWith('a1_product.jpg'));
-      expect(withUrls['pricePhotoPath'], endsWith('a1_price.jpg'));
-      expect(withUrls['productPhotoUrl'], oldUrl);
-
-      final pathsOnly = PrivateLabelAuditModel.firestoreFromDraft(
-        draft,
-        productPhotoPath: 'x/a1_product.jpg',
-        pricePhotoPath: 'x/a1_price.jpg',
-      );
-      expect(pathsOnly.containsKey('productPhotoUrl'), isFalse);
-      expect(pathsOnly.containsKey('pricePhotoUrl'), isFalse);
-    });
-
-    test('audit reads paths first, URLs for old docs', () {
-      final fresh = PrivateLabelAuditModel.fromJson({
-        'productPhotoPath': 'x/a1_product.jpg',
-        'pricePhotoPath': 'x/a1_price.jpg',
-        'productPhotoUrl': oldUrl,
-        'pricePhotoUrl': oldUrl,
-      }, 'a1');
-      expect(fresh.productPhotoUrl, 'x/a1_product.jpg');
-      expect(fresh.pricePhotoUrl, 'x/a1_price.jpg');
-
-      final old = PrivateLabelAuditModel.fromJson({
-        'productPhotoUrl': oldUrl,
-        'pricePhotoUrl': oldUrl,
-      }, 'a1');
-      expect(old.productPhotoUrl, oldUrl);
-      expect(old.pricePhotoUrl, oldUrl);
-    });
-
-    test('product writes imagePath for a Storage path, imageUrl otherwise', () {
-      const stored = PrivateLabelProductModel(
-        id: 'p1',
-        organizationUID: 'org_a',
-        name: 'Rice',
-        imageUrl: 'organizations/org_a/private_label_products/p1.jpg',
-      );
-      expect(stored.toJson()['imagePath'], stored.imageUrl);
-      expect(stored.toJson().containsKey('imageUrl'), isFalse);
-
-      const asset = PrivateLabelProductModel(
-        id: 'p1',
-        organizationUID: 'org_a',
-        name: 'Rice',
-        imageUrl: 'assets/images/private_label/wixmax.jpg',
-      );
-      expect(asset.toJson()['imageUrl'], asset.imageUrl);
-      expect(asset.toJson().containsKey('imagePath'), isFalse);
-    });
-
-    test('product reads imagePath before imageUrl', () {
-      final p = PrivateLabelProductModel.fromJson({
-        'name': 'X',
-        'imagePath': 'organizations/o/private_label_products/p1.jpg',
-        'imageUrl': oldUrl,
-      }, 'p1');
-      expect(p.imageUrl, 'organizations/o/private_label_products/p1.jpg');
-      final old = PrivateLabelProductModel.fromJson({
-        'name': 'X',
-        'imageUrl': oldUrl,
-      }, 'p1');
-      expect(old.imageUrl, oldUrl);
     });
   });
 }

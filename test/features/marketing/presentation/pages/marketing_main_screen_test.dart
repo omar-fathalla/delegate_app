@@ -17,9 +17,6 @@ import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_p
 import 'package:delegate_app/features/marketing/data/services/floor_verification_service.dart';
 import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
 import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
-import 'package:delegate_app/features/private_label/domain/entities/private_label_permissions.dart';
-import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
-import 'package:delegate_app/features/private_label/presentation/pages/private_label_hub_screen.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
@@ -44,9 +41,6 @@ class MockBranchPreferenceService extends Mock
 
 class MockMarketingRemoteDataSource extends Mock
     implements MarketingRemoteDataSource {}
-
-class MockPrivateLabelPermissionsRemoteDataSource extends Mock
-    implements PrivateLabelPermissionsRemoteDataSource {}
 
 DelegateModel _createDelegateWithRole(UserRole role) {
   return DelegateModel(
@@ -106,8 +100,6 @@ void main() {
   late MockFloorVerificationService mockFloorService;
   late MockBranchPreferenceService mockPrefService;
   late MockMarketingRemoteDataSource mockMarketingRemoteDataSource;
-  late MockPrivateLabelPermissionsRemoteDataSource
-  mockPLPermissionsRemoteDataSource;
   late SharedPreferences prefs;
 
   setUpAll(() {
@@ -133,8 +125,6 @@ void main() {
     mockFloorService = MockFloorVerificationService();
     mockPrefService = MockBranchPreferenceService();
     mockMarketingRemoteDataSource = MockMarketingRemoteDataSource();
-    mockPLPermissionsRemoteDataSource =
-        MockPrivateLabelPermissionsRemoteDataSource();
 
     when(() => mockNotificationBloc.state).thenReturn(NotificationInitial());
     when(
@@ -160,19 +150,6 @@ void main() {
     when(() => mockPrefService.getFavoriteBranches(any())).thenReturn([]);
     when(() => mockPrefService.getActiveBranch(any())).thenReturn(null);
 
-    when(
-      () => mockPLPermissionsRemoteDataSource.streamUserPermissions(any()),
-    ).thenAnswer(
-      (_) => Stream.value(
-        const PrivateLabelPermissions(
-          userId: 'marketing123',
-          canCapture: true,
-          canViewReports: true,
-          canReviewAudit: true,
-        ),
-      ),
-    );
-
     if (di.sl.isRegistered<NotificationBloc>())
       di.sl.unregister<NotificationBloc>();
     if (di.sl.isRegistered<MarketingBloc>()) di.sl.unregister<MarketingBloc>();
@@ -184,9 +161,6 @@ void main() {
       di.sl.unregister<BranchPreferenceService>();
     if (di.sl.isRegistered<MarketingRemoteDataSource>())
       di.sl.unregister<MarketingRemoteDataSource>();
-    if (di.sl.isRegistered<PrivateLabelPermissionsRemoteDataSource>()) {
-      di.sl.unregister<PrivateLabelPermissionsRemoteDataSource>();
-    }
     if (di.sl.isRegistered<SharedPreferences>())
       di.sl.unregister<SharedPreferences>();
 
@@ -197,9 +171,6 @@ void main() {
     di.sl.registerSingleton<BranchPreferenceService>(mockPrefService);
     di.sl.registerSingleton<MarketingRemoteDataSource>(
       mockMarketingRemoteDataSource,
-    );
-    di.sl.registerSingleton<PrivateLabelPermissionsRemoteDataSource>(
-      mockPLPermissionsRemoteDataSource,
     );
     di.sl.registerSingleton<SharedPreferences>(prefs);
   });
@@ -216,9 +187,6 @@ void main() {
       di.sl.unregister<BranchPreferenceService>();
     if (di.sl.isRegistered<MarketingRemoteDataSource>())
       di.sl.unregister<MarketingRemoteDataSource>();
-    if (di.sl.isRegistered<PrivateLabelPermissionsRemoteDataSource>()) {
-      di.sl.unregister<PrivateLabelPermissionsRemoteDataSource>();
-    }
     if (di.sl.isRegistered<SharedPreferences>())
       di.sl.unregister<SharedPreferences>();
   });
@@ -262,7 +230,7 @@ void main() {
   );
 
   testWidgets(
-    'MarketingMainScreen renders bottom bar with Private Label instead of الغرامات and toggles to Hub screen',
+    'MarketingMainScreen bottom bar has 3 tabs, without Private Label or الغرامات',
     (tester) async {
       await tester.pumpWidget(
         _buildTestApp(MarketingMainScreen(delegate: tDelegate)),
@@ -272,7 +240,7 @@ void main() {
       final navBarFinder = find.byType(NavigationBar);
       expect(navBarFinder, findsOneWidget);
 
-      // Verify 4 bottom navigation destinations scoped to NavigationBar
+      // Verify 3 bottom navigation destinations scoped to NavigationBar
       expect(
         find.descendant(of: navBarFinder, matching: find.text('الرئيسية')),
         findsOneWidget,
@@ -285,9 +253,11 @@ void main() {
         find.descendant(of: navBarFinder, matching: find.text('التصوير')),
         findsOneWidget,
       );
+      // TAS-1132: Private Label moved out of the app.
+      expect(find.text('Private Label'), findsNothing);
       expect(
-        find.descendant(of: navBarFinder, matching: find.text('Private Label')),
-        findsOneWidget,
+        tester.widget<NavigationBar>(navBarFinder).destinations,
+        hasLength(3),
       );
 
       // Verify الغرامات is NOT in the bottom navigation bar
@@ -295,17 +265,6 @@ void main() {
         find.descendant(of: navBarFinder, matching: find.text('الغرامات')),
         findsNothing,
       );
-
-      // Tap on Private Label tab (index 3)
-      await tester.tap(
-        find.descendant(of: navBarFinder, matching: find.text('Private Label')),
-      );
-      // Fade through: 90ms out (old tab) then 210ms in.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      // Verify PrivateLabelHubScreen is mounted and visible
-      expect(find.byType(PrivateLabelHubScreen), findsOneWidget);
     },
   );
 
@@ -345,7 +304,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Private Label'),
+        matching: find.text('التصوير'),
       ),
     );
     await tester.pump();
@@ -429,7 +388,6 @@ void main() {
       'Home',
       'Branches',
       'Photos',
-      'Private Label',
     ]);
   });
 
@@ -438,7 +396,6 @@ void main() {
       'الرئيسية',
       'الفروع',
       'التصوير',
-      'Private Label',
     ]);
   });
 
@@ -447,7 +404,7 @@ void main() {
   ) async {
     expect(
       await navLabels(tester, UserRole.marketingPromotion, const Locale('en')),
-      ['Home', 'Photos', 'Tasks', 'Private Label'],
+      ['Home', 'Photos', 'Tasks'],
     );
   });
 
@@ -456,7 +413,7 @@ void main() {
   ) async {
     expect(
       await navLabels(tester, UserRole.marketingPromotion, const Locale('ar')),
-      ['الرئيسية', 'التصوير', 'المهام', 'Private Label'],
+      ['الرئيسية', 'التصوير', 'المهام'],
     );
   });
 

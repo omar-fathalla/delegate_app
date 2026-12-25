@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
@@ -9,9 +8,6 @@ import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
-import 'package:delegate_app/features/private_label/domain/entities/private_label_permissions.dart';
-import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
-import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 
 /// الشاشة الرئيسية الترحيبية لمسؤول تسويق العروض الترويجية (Marketing Promotion Home)
@@ -38,41 +34,11 @@ class _MarketingPromotionHomeScreenState
   Set<String> _pinnedDepartments = {};
   int _cachedPendingCount = 0;
   int _cachedActiveCount = 0;
-  StreamSubscription<PrivateLabelPermissions?>? _permissionsSubscription;
-  PrivateLabelPermissions? _permissions;
-
-  bool get _isSuperAdmin => widget.delegate.role == UserRole.superAdmin;
-  bool get _canCapture => _isSuperAdmin || (_permissions?.canCapture ?? false);
-  bool get _canViewReports =>
-      _isSuperAdmin || (_permissions?.canViewReports ?? false);
-  bool get _canReviewAudit =>
-      _isSuperAdmin || (_permissions?.canReviewAudit ?? false);
-  bool get _hasPrivateLabelAccess =>
-      _isSuperAdmin || _canCapture || _canViewReports || _canReviewAudit;
 
   @override
   void initState() {
     super.initState();
     _loadPinnedDepartments();
-    _listenToPermissions();
-  }
-
-  void _listenToPermissions() {
-    _permissionsSubscription = sl<PrivateLabelPermissionsRemoteDataSource>()
-        .streamUserPermissions(widget.delegate.uid)
-        .listen((p) {
-          if (mounted) {
-            setState(() => _permissions = p);
-            // TAS-683: true / false only, never a brand or company name.
-            AnalyticsService.setPrivateLabel(_hasPrivateLabelAccess);
-          }
-        });
-  }
-
-  @override
-  void dispose() {
-    _permissionsSubscription?.cancel();
-    super.dispose();
   }
 
   Future<void> _loadPinnedDepartments() async {
@@ -130,12 +96,6 @@ class _MarketingPromotionHomeScreenState
             _buildWelcomeDutiesBanner(context),
 
             const SizedBox(height: TashilSpacing.lg),
-
-            // 1.1 مدخل وصول سريع لتبويب العلامة الخاصة الموحد (Private Label)
-            if (_hasPrivateLabelAccess) ...[
-              _buildPrivateLabelShortcutCard(context),
-              const SizedBox(height: TashilSpacing.lg),
-            ],
 
             // 2. النبض اللحظي والمؤشرات (طلبات الانتظار والأذونات السارية)
             Row(
@@ -217,114 +177,6 @@ class _MarketingPromotionHomeScreenState
   ShapeBorder get _cardShape => RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(TashilRadius.large),
   );
-
-  /// بطاقة وصول سريعة وأنيقة لتبويب Private Label الموحد الجديد
-  Widget _buildPrivateLabelShortcutCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    return Material(
-      color: colorScheme.surfaceContainerLow,
-      shape: _cardShape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () =>
-            widget.onNavigateTab(3), // الانتقال لتبويب Private Label الموحد
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: TashilSpacing.lg,
-            vertical: TashilSpacing.md,
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsetsDirectional.all(TashilSpacing.sm),
-                // TAS-384: an icon in a square on a card is primary / onPrimary.
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(TashilRadius.medium),
-                ),
-                child: Icon(
-                  Icons.sell_rounded,
-                  size: 20,
-                  color: colorScheme.onPrimary,
-                ),
-              ),
-              const SizedBox(width: TashilSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // TAS-937: the «Private Label» chip drops under the
-                    // title when the line is too short (320dp, text x1.3);
-                    // the title is never cut.
-                    Wrap(
-                      spacing: TashilSpacing.sm,
-                      runSpacing: TashilSpacing.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          l10n.mpHomePrivateLabelHub,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: TashilSpacing.sm,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.small,
-                            ),
-                          ),
-                          child: Text(
-                            'Private Label',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSecondaryContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: TashilSpacing.xs),
-                    Text(
-                      l10n.mpHomePrivateLabelHubSubtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: TashilSpacing.sm),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n.mpHomeOpen,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: TashilSpacing.xs),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 12,
-                    color: colorScheme.primary,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   /// 1. الكارت الترحيبي الشامل مع المهام والمسؤوليات الرئيسية
   Widget _buildWelcomeDutiesBanner(BuildContext context) {

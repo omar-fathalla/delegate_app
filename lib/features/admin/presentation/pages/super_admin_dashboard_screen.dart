@@ -28,7 +28,6 @@ import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules
 import 'package:delegate_app/features/penalties/presentation/pages/admin_penalties_list_page.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/super_admin_wallets_screen.dart';
-import 'package:delegate_app/features/private_label/presentation/pages/super_admin_private_label_permissions_screen.dart';
 import 'manage_admins_screen.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
@@ -827,19 +826,6 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const ManageAdminsScreen(),
-                    ),
-                  );
-                },
-              ),
-              _buildActionButton(
-                label: AppLocalizations.of(context)!.sadPrivateLabelPermissions,
-                icon: Icons.sell_rounded,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SuperAdminPrivateLabelPermissionsScreen(
-                        adminDelegate: widget.delegate,
-                      ),
                     ),
                   );
                 },

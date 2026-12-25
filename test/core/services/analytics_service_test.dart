@@ -45,11 +45,7 @@ void main() {
       await init();
       AnalyticsService.logEvent(AnalyticsEvents.loginSuccess);
       AnalyticsService.logScreenView('/home');
-      AnalyticsService.setUserContext(
-        role: 'delegate',
-        companyId: 'c1',
-        privateLabel: false,
-      );
+      AnalyticsService.setUserContext(role: 'delegate', companyId: 'c1');
       AnalyticsService.clearUser();
       await _flush();
       expect(backend.calls, isEmpty);
@@ -293,43 +289,28 @@ void main() {
       );
     });
 
-    test(
-      'user context: role, 16-char company hash, private_label bool',
-      () async {
-        await init();
-        await _flush();
-        backend.calls.clear();
-        AnalyticsService.setUserContext(
-          role: 'delegate',
-          companyId: 'company-123',
-          privateLabel: true,
-        );
-        await _flush();
-        final hash = AnalyticsService.companyIdHash('company-123');
-        expect(hash, hasLength(16));
-        expect(hash, matches(RegExp(r'^[0-9a-f]{16}$')));
-        expect(hash, isNot(contains('company')));
-        expect(backend.calls, [
-          'prop:role=delegate',
-          'prop:company_id_hash=$hash',
-          'prop:private_label=true',
-        ]);
-        backend.calls.clear();
-        AnalyticsService.setPrivateLabel(false);
-        AnalyticsService.setUserContext(
-          role: 'hr',
-          companyId: '',
-          privateLabel: false,
-        );
-        await _flush();
-        expect(backend.calls, [
-          'prop:private_label=false',
-          'prop:role=hr',
-          'prop:company_id_hash=null',
-          'prop:private_label=false',
-        ]);
-      },
-    );
+    test('user context: role, 16-char company hash', () async {
+      await init();
+      await _flush();
+      backend.calls.clear();
+      AnalyticsService.setUserContext(
+        role: 'delegate',
+        companyId: 'company-123',
+      );
+      await _flush();
+      final hash = AnalyticsService.companyIdHash('company-123');
+      expect(hash, hasLength(16));
+      expect(hash, matches(RegExp(r'^[0-9a-f]{16}$')));
+      expect(hash, isNot(contains('company')));
+      expect(backend.calls, [
+        'prop:role=delegate',
+        'prop:company_id_hash=$hash',
+      ]);
+      backend.calls.clear();
+      AnalyticsService.setUserContext(role: 'hr', companyId: '');
+      await _flush();
+      expect(backend.calls, ['prop:role=hr', 'prop:company_id_hash=null']);
+    });
 
     test('the company hash is stable (same salt every version)', () {
       expect(
@@ -340,7 +321,7 @@ void main() {
     });
 
     test(
-      'logout: userId null, 3 properties null, resetAnalyticsData',
+      'logout: userId null, 2 properties null, resetAnalyticsData',
       () async {
         await init();
         await _flush();
@@ -351,7 +332,6 @@ void main() {
           'userId:null',
           'prop:role=null',
           'prop:company_id_hash=null',
-          'prop:private_label=null',
           'reset',
         ]);
       },
@@ -373,11 +353,7 @@ void main() {
       await init();
       AnalyticsService.logEvent(AnalyticsEvents.loginSuccess);
       AnalyticsService.logScreenView('/home');
-      AnalyticsService.setUserContext(
-        role: 'delegate',
-        companyId: 'c',
-        privateLabel: false,
-      );
+      AnalyticsService.setUserContext(role: 'delegate', companyId: 'c');
       AnalyticsService.clearUser();
       await AnalyticsService.setUserOptIn(false);
       await _flush();

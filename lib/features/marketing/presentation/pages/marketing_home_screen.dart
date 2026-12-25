@@ -488,13 +488,6 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
         isArabic ? 'مناديب وشركات' : 'Delegates & companies',
         openSearch,
       ),
-      (
-        const Key('marketing_quick_private_label'),
-        Icons.sell_rounded,
-        'Private Label',
-        isArabic ? 'توثيق وتدقيق وتقارير' : 'Capture, audit, reports',
-        () => widget.onNavigateTab(3),
-      ),
     ];
 
     return LayoutBuilder(

@@ -11,6 +11,10 @@
 - **Still ask first:** prod / store builds (`--flavor prod`, `flutter build appbundle`, `flutter build ipa` for upload) and any upload to Play, App Store or Firebase App Distribution.
 - For code changes and validations that need no device, use `flutter analyze` and `flutter test`.
 
+## Phones only, no tablets (user rule 2026-12-21)
+- The mobile app runs on phones only. No tablet emulators, tablet-width tests or tablet-layout fixes for it; a ticket that only reports a tablet layout is not applicable (say so on the ticket). The HR web layout rules below still apply.
+- Android emulators on the Mac use AVD `Medium_Phone_API_36.1` only. For a small phone, change `wm density` (never `wm size`) and reset it afterwards.
+
 ## `dart-flutter:*` skills and the Dart MCP server (TAS-1061)
 The `dart-flutter` plugin is used for Flutter work (analyzer diagnostics, the test runner, widget tests, layout fixes). Some of its generic skills pull the wrong way for this project; these limits win over them:
 - **Integration / end-to-end tests: Patrol (`patrol_test/`) and Maestro (`maestro/flows/`) only.** Never add Flutter Driver, `flutter_driver` or a new `integration_test/` harness, even when `dart-flutter:flutter-add-integration-test` suggests it. Unit and widget tests stay in `test/`.
@@ -20,12 +24,13 @@ The `dart-flutter` plugin is used for Flutter work (analyzer diagnostics, the te
 
 ## Git & Version Control Policy
 - **Feature branches to `dev`: no question needed (user decision 2026-12-10, TAS-812).** A verified change the user asked for is committed on its branch, pushed, opened as a PR to `dev`, and merged through `bash scripts/ci/merge_guard.sh <pr> --merge` once CI is green.
-- Still ask first for: pushing or merging to `main` / release branches, anything touching production, any deploy, PR comments, history rewrites (force-push, rebase of shared branches), another session's work, or a new unexplained CI failure (stop and report). Direct pushes to `dev` / `main` stay blocked by the `pre-push` hook.
+- **Deploys to `tashil-dev`: no question needed (user rule 2026-12-13).** After the merge, rules, functions (by name) and indexes are deployed with `--project tashil-dev` from a clean worktree on `origin/dev`, then logged in `FUNCTIONS-LEDGER.md` and on the ticket.
+- Still ask first for: pushing or merging to `main` / release branches, anything touching production, any production deploy, PR comments, history rewrites (force-push, rebase of shared branches), another session's work, or a new unexplained CI failure (stop and report). Direct pushes to `dev` / `main` stay blocked by the `pre-push` hook.
 - قواعد سير العمل العربي (فروع منفصلة، اختبار قبل الدمج، فشل البيلد عند إعدادات Firebase غلط): انظر `docs/DEV_WORKFLOW_RULES_AR.md`.
 
 ## Header & App Bar Popup Menu Ordering (Across all 9 User Roles)
 - In all App Bars / Header Menus / `PopupMenuButton`s across all user roles (Delegate, Promoter, Supervisor, Admin, Super Admin, Organization Admin, Technical Support, Marketing, Branches Marketing Manager):
-  - The **Profile (`profile`)** and role-specific feature options (e.g. Search, Tasks, Private Label, Admin tools, Org Switch, Wallet) must always appear at the top.
+  - The **Profile (`profile`)** and role-specific feature options (e.g. Search, Tasks, Admin tools, Org Switch, Wallet) must always appear at the top.
   - Whenever **المخالفات والغرامات (`penalties` / `penalties_management`)** is present:
     - If **تسجيل الخروج (`logout`)** is present: **المخالفات والغرامات** MUST be placed directly and immediately above **تسجيل الخروج** (so the two red-accented operational items sit seamlessly together without any other options between them).
     - If **تسجيل الخروج (`logout`)** is NOT present: **المخالفات والغرامات** MUST be placed as the last option right above the divider and Settings (`settings`).

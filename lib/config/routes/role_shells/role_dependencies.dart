@@ -25,7 +25,6 @@ import 'package:delegate_app/features/marketing_search/domain/usecases/search_co
 import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_name.dart';
 import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_phone.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
-import 'package:delegate_app/features/private_label/private_label_injection.dart';
 import 'package:delegate_app/injection_container.dart';
 
 /// Idempotent: every deferred shell calls it after its loadLibrary(). Keyed
@@ -63,9 +62,6 @@ void initRoleDependencies() {
   sl.registerLazySingleton(() => UpdateAdminUser(sl()));
   sl.registerLazySingleton(() => GetMarketingEmployees(sl()));
   sl.registerLazySingleton(() => GetCompanies(sl()));
-
-  // ! Features - Private Label (توثيق يومي + KPI شهري)
-  initPrivateLabelDependencies();
 
   // ! Features - Marketing
   sl.registerLazySingleton(
