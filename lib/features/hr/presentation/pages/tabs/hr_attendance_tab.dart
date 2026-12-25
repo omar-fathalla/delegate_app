@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/attendance/data/attendance_read_window.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
@@ -742,9 +743,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     }
 
     // Query attendance logs for this company or chain
-    final query = FirebaseFirestore.instance
-        .collection(kAttendanceCollection)
-        .where(plan.attendanceField, isEqualTo: plan.value);
+    // TAS-1124: only the days logsForDay looks at, not the whole history.
+    final query = AttendanceReadWindow.day(day).applyTo(
+      FirebaseFirestore.instance
+          .collection(kAttendanceCollection)
+          .where(plan.attendanceField, isEqualTo: plan.value),
+    );
 
     final snapshot = await query.get();
     if (stale()) return null;
@@ -1385,9 +1389,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final monthEnd = nextMonth.subtract(const Duration(seconds: 1));
 
       // جلب جميع سجلات الحضور الخاصة بشركة الـ HR خلال الشهر
-      final query = await FirebaseFirestore.instance
-          .collection(kAttendanceCollection)
-          .where('companyId', isEqualTo: widget.hrDelegate.companyUID)
+      final query = await AttendanceReadWindow.month(monthStart)
+          .applyTo(
+            FirebaseFirestore.instance
+                .collection(kAttendanceCollection)
+                .where('companyId', isEqualTo: widget.hrDelegate.companyUID),
+          )
           .get();
 
       // خريطة تجميع إحصائيات كل مندوب

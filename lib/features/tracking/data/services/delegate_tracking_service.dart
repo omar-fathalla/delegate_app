@@ -1,20 +1,26 @@
 import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/core/time/company_clock.dart';
+import 'package:delegate_app/features/attendance/data/attendance_read_window.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/constants.dart';
 import '../models/delegate_tracking_session_model.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/entities/tracking_breadcrumb.dart';
 import '../models/tracking_breadcrumb_model.dart';
+
 import 'package:delegate_app/core/security/delegate_identity.dart';
+
 import '../../domain/utils/shift_closed_on_server.dart';
 
 /// TAS-82: breadcrumbs are fetched newest-first (so `limit` keeps the most
@@ -1257,7 +1263,28 @@ class DelegateTrackingService {
       CairoClock.ensureInitialized();
       final nowUtc = DateTime.now().toUtc();
 
+      // جلب سجلات الحضور المعتمدة لليوم
+      // TAS-1122: only the last hours are read, never the whole history. No
+      // record has `companyUID` / `organizationUID` (0 on prod), so the old
+      // second query on them is gone too.
+      Query<Map<String, dynamic>> attendance = _firestore.collection(
+        kAttendanceCollection,
+      );
+      if (companyId != null && companyId.isNotEmpty) {
+        attendance = attendance.where('companyId', isEqualTo: companyId);
+      } else if (organizationId != null && organizationId.isNotEmpty) {
+        attendance = attendance.where(
+          'organizationId',
+          isEqualTo: organizationId,
+        );
+      }
+      final attendanceDocs = (await AttendanceReadWindow.today(
+        nowUtc,
+      ).applyTo(attendance).get()).docs;
+      if (attendanceDocs.isEmpty) return;
+
       // جلب الفروع للحصول على إحداثياتها ونصف قطر الزون
+      // Read fresh each time: a kept list would miss a branch moved meanwhile.
       final branchesSnap = await _firestore.collection('branches').get();
       final Map<String, Map<String, dynamic>> branchesByName = {};
       for (final doc in branchesSnap.docs) {
@@ -1269,39 +1296,6 @@ class DelegateTrackingService {
         if (name.isNotEmpty) {
           branchesByName[name] = {...data, 'id': doc.id};
         }
-      }
-
-      // جلب سجلات الحضور المعتمدة لليوم
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> attendanceDocs = [];
-      if (companyId != null && companyId.isNotEmpty) {
-        final snap = await _firestore
-            .collection(kAttendanceCollection)
-            .where('companyId', isEqualTo: companyId)
-            .get();
-        attendanceDocs = snap.docs;
-        if (attendanceDocs.isEmpty) {
-          final snapUid = await _firestore
-              .collection(kAttendanceCollection)
-              .where('companyUID', isEqualTo: companyId)
-              .get();
-          attendanceDocs = snapUid.docs;
-        }
-      } else if (organizationId != null && organizationId.isNotEmpty) {
-        final snap = await _firestore
-            .collection(kAttendanceCollection)
-            .where('organizationId', isEqualTo: organizationId)
-            .get();
-        attendanceDocs = snap.docs;
-        if (attendanceDocs.isEmpty) {
-          final snapOrgUid = await _firestore
-              .collection(kAttendanceCollection)
-              .where('organizationUID', isEqualTo: organizationId)
-              .get();
-          attendanceDocs = snapOrgUid.docs;
-        }
-      } else {
-        final snap = await _firestore.collection(kAttendanceCollection).get();
-        attendanceDocs = snap.docs;
       }
 
       // TAS-740: the zone of every company in these records, read once.
