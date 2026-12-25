@@ -412,7 +412,9 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
               ),
             );
           }
-          // Only supervisors and admins receive supervisor-specific and all_company_supervisors broadcasts
+          // Only supervisors and admins receive supervisor_<co> broadcasts.
+          // TAS-1136: `all_company_supervisors` is not read: the rules refuse
+          // that query and every alert in it is on supervisor_<co> too.
           if (isSupervisorOrAdmin) {
             roleQueries.add(
               _newest(
@@ -420,14 +422,6 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
                   'delegateUid',
                   isEqualTo: 'supervisor_$userCompanyId',
                 ),
-                30,
-              ),
-            );
-            roleQueries.add(
-              _newest(
-                _collection
-                    .where('companyId', isEqualTo: userCompanyId)
-                    .where('delegateUid', isEqualTo: 'all_company_supervisors'),
                 30,
               ),
             );

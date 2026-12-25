@@ -344,16 +344,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         } catch (_) {}
 
         // B. Company & Supervisor channel broadcast records
-        final supTargets = finalPenalty.isConfidential
-            ? [
-                'company_${finalPenalty.companyId}',
-                'supervisor_${finalPenalty.companyId}',
-              ]
-            : [
-                'company_${finalPenalty.companyId}',
-                'supervisor_${finalPenalty.companyId}',
-                'all_company_supervisors',
-              ];
+        final supTargets = [
+          'company_${finalPenalty.companyId}',
+          'supervisor_${finalPenalty.companyId}',
+        ];
 
         for (final targetKey in supTargets) {
           await firestore.collection('notifications').add({

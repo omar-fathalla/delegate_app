@@ -67,17 +67,24 @@ void main() {
       'companyId': 'co1',
       'type': 'attendance_check_in',
     });
-    await seed(db, 'all', 80, {
-      'delegateUid': 'all_company_supervisors',
+    await seed(db, 'com', 80, {
+      'delegateUid': 'company_co1',
       'companyId': 'co1',
       'type': 'attendance_check_out',
     });
+    // TAS-1136: a copy of the supervisor_co1 alerts, not read.
+    await seed(db, 'all', 5, {
+      'delegateUid': 'all_company_supervisors',
+      'companyId': 'co1',
+      'type': 'penalty',
+    });
     final got = await ids(db, 's1', 'admin');
     expect(got.where((i) => i.startsWith('sup')), hasLength(30));
-    expect(got.where((i) => i.startsWith('all')), hasLength(30));
-    expect(got, containsAll(['sup079', 'sup050', 'all079', 'all050']));
+    expect(got.where((i) => i.startsWith('com')), hasLength(30));
+    expect(got.where((i) => i.startsWith('all')), isEmpty);
+    expect(got, containsAll(['sup079', 'sup050', 'com079', 'com050']));
     expect(got, isNot(contains('sup049')));
-    expect(got, isNot(contains('all049')));
+    expect(got, isNot(contains('com049')));
   });
 
   test('more than 100: the newest 100 shown, nothing is deleted', () async {
@@ -89,7 +96,6 @@ void main() {
     for (final (prefix, target) in [
       ('own', 's1'),
       ('sup', 'supervisor_co1'),
-      ('all', 'all_company_supervisors'),
       ('com', 'company_co1'),
     ]) {
       await seed(db, prefix, 60, {
