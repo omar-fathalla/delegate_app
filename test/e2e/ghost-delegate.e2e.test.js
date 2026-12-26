@@ -10,18 +10,20 @@
  */
 const {test, before, after} = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getAuth} = require("../../functions/node_modules/firebase-admin/lib/auth");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let fn; let fs;
 before(async () => {
   fn = require("../../functions/lib/index.js");
-  fs = admin.firestore();
+  fs = getFirestore();
   await fs.doc("organizations/o1").set({name: "O1"});
   await fs.doc("organizations/o1/companies/c1").set({name: "C1"});
   await fs.doc("organizations/o1/companies/c2").set({name: "C2"});
 });
 after(async () => {
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });
 
 async function callLogin(payload) {
@@ -44,8 +46,8 @@ async function deleteAndTrigger(path) {
 }
 
 async function ensureAuthUser(uid) {
-  try { await admin.auth().getUser(uid); } catch { await admin.auth().createUser({uid}); }
-  await admin.auth().setCustomUserClaims(uid, {role: "delegate", delegateId: uid});
+  try { await getAuth().getUser(uid); } catch { await getAuth().createUser({uid}); }
+  await getAuth().setCustomUserClaims(uid, {role: "delegate", delegateId: uid});
 }
 
 test("login: a deleted profile gets account_deleted, never a token", async () => {
@@ -80,7 +82,7 @@ test("delete of the last link clears binding, unbind requests and sessions", asy
   await fs.doc("device_unbind_requests/r-pending").set({delegateUid: id, status: "pending"});
   await fs.doc("device_unbind_requests/r-done").set({delegateUid: id, status: "completed"});
   await ensureAuthUser(id);
-  const before = await admin.auth().getUser(id);
+  const before = await getAuth().getUser(id);
 
   await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
 
@@ -89,7 +91,7 @@ test("delete of the last link clears binding, unbind requests and sessions", asy
   assert.equal((await fs.doc(`users/${id}`).get()).exists, false);
   assert.equal((await fs.doc("device_unbind_requests/r-pending").get()).data().status, "cancelled");
   assert.equal((await fs.doc("device_unbind_requests/r-done").get()).data().status, "completed");
-  const after = await admin.auth().getUser(id);
+  const after = await getAuth().getUser(id);
   assert.ok(!after.customClaims || Object.keys(after.customClaims).length === 0);
   // The Auth emulator may not report tokensValidAfterTime; check it when present.
   if (before.tokensValidAfterTime && after.tokensValidAfterTime) {
@@ -116,12 +118,12 @@ test("deleting a ghost under a staff uid never revokes the staff account", async
     boundDeviceId: "x", boundDeviceModel: "Redmi", isDeviceLocked: true,
   });
   await fs.doc(`deviceBindings/${id}`).set({deviceId: "staff-dev"});
-  try { await admin.auth().createUser({uid: id}); } catch { /* exists */ }
-  await admin.auth().setCustomUserClaims(id, {role: "company-admin"});
+  try { await getAuth().createUser({uid: id}); } catch { /* exists */ }
+  await getAuth().setCustomUserClaims(id, {role: "company-admin"});
   await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
   assert.equal((await fs.doc(`deviceBindings/${id}`).get()).exists, true);
   assert.equal((await fs.doc(`users/${id}`).get()).exists, true);
-  assert.deepEqual((await admin.auth().getUser(id)).customClaims, {role: "company-admin"});
+  assert.deepEqual((await getAuth().getUser(id)).customClaims, {role: "company-admin"});
 });
 
 test("an auth user without delegate claims (no users doc) is never revoked", async () => {
@@ -129,10 +131,10 @@ test("an auth user without delegate claims (no users doc) is never revoked", asy
   await fs.doc(`organizations/o1/companies/c2/delegates/${id}`).set({
     boundDeviceId: "x", boundDeviceModel: "Pixel", isDeviceLocked: true,
   });
-  try { await admin.auth().createUser({uid: id}); } catch { /* exists */ }
-  await admin.auth().setCustomUserClaims(id, {orgAdmin: true});
+  try { await getAuth().createUser({uid: id}); } catch { /* exists */ }
+  await getAuth().setCustomUserClaims(id, {orgAdmin: true});
   await deleteAndTrigger(`organizations/o1/companies/c2/delegates/${id}`);
-  assert.deepEqual((await admin.auth().getUser(id)).customClaims, {orgAdmin: true});
+  assert.deepEqual((await getAuth().getUser(id)).customClaims, {orgAdmin: true});
 });
 
 // TAS-540: the live copy has no `uid` field (old copy) and the deleted ghost
@@ -155,7 +157,7 @@ test("TAS-540 (a): ghost deleted, live copy with no uid elsewhere: nothing is cl
   await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
   assert.equal((await fs.doc(`users/${id}`).get()).exists, true);
   assert.equal((await fs.doc(`deviceBindings/${id}`).get()).exists, true);
-  assert.equal((await admin.auth().getUser(id)).customClaims.role, "delegate");
+  assert.equal((await getAuth().getUser(id)).customClaims.role, "delegate");
 });
 
 test("TAS-540 (b): same, but the other copy is status deleted: the cleanup happens", async () => {
@@ -164,7 +166,7 @@ test("TAS-540 (b): same, but the other copy is status deleted: the cleanup happe
   await deleteAndTrigger(`organizations/o1/companies/c1/delegates/${id}`);
   assert.equal((await fs.doc(`users/${id}`).get()).exists, false);
   assert.equal((await fs.doc(`deviceBindings/${id}`).get()).exists, false);
-  const claims = (await admin.auth().getUser(id)).customClaims;
+  const claims = (await getAuth().getUser(id)).customClaims;
   assert.ok(!claims || Object.keys(claims).length === 0);
 });
 

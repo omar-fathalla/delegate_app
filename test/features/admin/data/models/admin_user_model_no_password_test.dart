@@ -48,19 +48,37 @@ void main() {
   group('TAS-709 createStaffUser reasons', () {
     String msg({String code = 'failed-precondition', Object? details}) =>
         AdminRemoteDataSourceImpl.staffCreateErrorMessage(
-          FirebaseFunctionsException(code: code, message: 'm', details: details),
+          FirebaseFunctionsException(
+            code: code,
+            message: 'm',
+            details: details,
+          ),
         );
     const generic = AdminRemoteDataSourceImpl.kStaffCreateGenericMessage;
 
     // Reasons createStaffUser / decideStaffCreate / scopeBlockReason return
     // (functions/src/staff_accounts.ts, staff_accounts_logic.ts on dev).
     const serverReasons = [
-      'phone_taken', 'email_taken', 'invalid_email', 'invalid_phone',
-      'invalid_name', 'rate_limited', 'role_not_allowed', 'out_of_scope',
-      'caller_not_allowed', 'super_admin_not_creatable', 'not_staff_role',
-      'company_required', 'org_not_found', 'company_not_found',
-      'scope_not_found', 'scope_deleting', 'staff_create_disabled',
-      'caller_not_staff', 'caller_inactive', 'sign_in_required',
+      'phone_taken',
+      'email_taken',
+      'invalid_email',
+      'invalid_phone',
+      'invalid_name',
+      'rate_limited',
+      'role_not_allowed',
+      'out_of_scope',
+      'caller_not_allowed',
+      'super_admin_not_creatable',
+      'not_staff_role',
+      'company_required',
+      'org_not_found',
+      'company_not_found',
+      'scope_not_found',
+      'scope_deleting',
+      'staff_create_disabled',
+      'caller_not_staff',
+      'caller_inactive',
+      'sign_in_required',
     ];
 
     for (final r in serverReasons) {
@@ -72,8 +90,10 @@ void main() {
     }
 
     test('staff_create_disabled says the server switched it off', () {
-      expect(msg(details: {'reason': 'staff_create_disabled'}),
-          contains('متوقف حالياً من الخادم'));
+      expect(
+        msg(details: {'reason': 'staff_create_disabled'}),
+        contains('متوقف حالياً من الخادم'),
+      );
     });
 
     test('company_required asks for the company', () {
@@ -81,8 +101,10 @@ void main() {
     });
 
     test('unknown reason keeps the generic text with the reason', () {
-      expect(msg(code: 'internal', details: {'reason': 'unavailable'}),
-          '$generic [unavailable]');
+      expect(
+        msg(code: 'internal', details: {'reason': 'unavailable'}),
+        '$generic [unavailable]',
+      );
     });
 
     test('no reason falls back to the error code', () {

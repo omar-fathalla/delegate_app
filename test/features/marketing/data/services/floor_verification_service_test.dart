@@ -6,8 +6,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MockFirebaseFirestore extends Mock implements FirebaseFirestore {}
+
 class MockCollectionReference extends Mock
     implements CollectionReference<Map<String, dynamic>> {}
+
 class MockDocumentReference extends Mock
     implements DocumentReference<Map<String, dynamic>> {}
 
@@ -30,10 +32,7 @@ void main() {
     when(() => mockDocument.set(any(), any())).thenAnswer((_) async {});
     when(() => mockDocument.delete()).thenAnswer((_) async {});
 
-    service = FloorVerificationService(
-      prefs: prefs,
-      firestore: mockFirestore,
-    );
+    service = FloorVerificationService(prefs: prefs, firestore: mockFirestore);
   });
 
   group('FloorVerificationItem Model', () {
@@ -80,54 +79,66 @@ void main() {
   });
 
   group('FloorVerificationService Local Storage', () {
-    test('saveVerification and getLocalVerifications should work with 0ms local read/write', () async {
-      final date = DateTime(2026, 9, 26);
-      final item = FloorVerificationItem(
-        delegateId: 'del_999',
-        branchName: 'فرع التجمع',
-        date: '2026-09-26',
-        status: 'verified',
-        timestamp: DateTime.now(),
-        verifiedBy: 'sup_1',
-        verifierName: 'أحمد المشرف',
-      );
+    test(
+      'saveVerification and getLocalVerifications should work with 0ms local read/write',
+      () async {
+        final date = DateTime(2026, 9, 26);
+        final item = FloorVerificationItem(
+          delegateId: 'del_999',
+          branchName: 'فرع التجمع',
+          date: '2026-09-26',
+          status: 'verified',
+          timestamp: DateTime.now(),
+          verifiedBy: 'sup_1',
+          verifierName: 'أحمد المشرف',
+        );
 
-      // Verify initial empty
-      final initialMap = service.getLocalVerifications(date);
-      expect(initialMap.isEmpty, isTrue);
+        // Verify initial empty
+        final initialMap = service.getLocalVerifications(date);
+        expect(initialMap.isEmpty, isTrue);
 
-      // Save item
-      await service.saveVerification(item: item);
+        // Save item
+        await service.saveVerification(item: item);
 
-      // Retrieve item
-      final afterMap = service.getLocalVerifications(date);
-      expect(afterMap.length, 1);
-      expect(afterMap['del_999']?.delegateId, 'del_999');
-      expect(afterMap['del_999']?.isVerified, isTrue);
-    });
+        // Retrieve item
+        final afterMap = service.getLocalVerifications(date);
+        expect(afterMap.length, 1);
+        expect(afterMap['del_999']?.delegateId, 'del_999');
+        expect(afterMap['del_999']?.isVerified, isTrue);
+      },
+    );
 
-    test('removeVerification should remove delegate from local store', () async {
-      final date = DateTime(2026, 9, 26);
-      final item = FloorVerificationItem(
-        delegateId: 'del_888',
-        branchName: 'فرع الدقي',
-        date: '2026-09-26',
-        status: 'verified',
-        timestamp: DateTime.now(),
-        verifiedBy: 'sup_1',
-        verifierName: 'أحمد المشرف',
-      );
+    test(
+      'removeVerification should remove delegate from local store',
+      () async {
+        final date = DateTime(2026, 9, 26);
+        final item = FloorVerificationItem(
+          delegateId: 'del_888',
+          branchName: 'فرع الدقي',
+          date: '2026-09-26',
+          status: 'verified',
+          timestamp: DateTime.now(),
+          verifiedBy: 'sup_1',
+          verifierName: 'أحمد المشرف',
+        );
 
-      await service.saveVerification(item: item);
-      expect(service.getLocalVerifications(date).containsKey('del_888'), isTrue);
+        await service.saveVerification(item: item);
+        expect(
+          service.getLocalVerifications(date).containsKey('del_888'),
+          isTrue,
+        );
 
-      await service.removeVerification(
-        dateStr: '2026-09-26',
-        branchName: 'فرع الدقي',
-        delegateId: 'del_888',
-      );
+        await service.removeVerification(
+          dateStr: '2026-09-26',
+          branchName: 'فرع الدقي',
+          delegateId: 'del_888',
+        );
 
-      expect(service.getLocalVerifications(date).containsKey('del_888'), isFalse);
-    });
+        expect(
+          service.getLocalVerifications(date).containsKey('del_888'),
+          isFalse,
+        );
+      },
+    );
   });
 }

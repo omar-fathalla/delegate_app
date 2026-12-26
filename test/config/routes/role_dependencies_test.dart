@@ -8,7 +8,6 @@ import 'package:delegate_app/features/admin/presentation/bloc/manage_marketing_b
 import 'package:delegate_app/features/marketing/data/services/floor_verification_service.dart';
 import 'package:delegate_app/features/marketing_search/data/datasources/marketing_search_remote_datasource.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
-import 'package:delegate_app/features/private_label/presentation/bloc/private_label_bloc.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,7 +23,6 @@ void main() {
     expect(sl.isRegistered<ManageMarketingBloc>(), isTrue);
     expect(sl.isRegistered<MarketingSearchBloc>(), isTrue);
     expect(sl.isRegistered<FloorVerificationService>(), isTrue);
-    expect(sl.isRegistered<PrivateLabelBloc>(), isTrue);
   });
 
   test('a reset GetIt gets the set again', () {

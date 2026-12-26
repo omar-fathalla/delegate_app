@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   normalizeIdDigits,
@@ -54,13 +54,13 @@ async function enforceRateLimit(db: FirebaseFirestore.Firestore, uid: string): P
     const start = typeof data.windowStart === "number" ? data.windowStart : 0;
     const count = typeof data.count === "number" ? data.count : 0;
     if (!start || now - start >= RATE_WINDOW_MS) {
-      tx.set(ref, {windowStart: now, count: 1, updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+      tx.set(ref, {windowStart: now, count: 1, updatedAt: FieldValue.serverTimestamp()});
       return;
     }
     if (count >= RATE_MAX) {
       throw new functions.https.HttpsError("resource-exhausted", "Too many duplicate checks. Try again later.");
     }
-    tx.update(ref, {count: count + 1, updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+    tx.update(ref, {count: count + 1, updatedAt: FieldValue.serverTimestamp()});
   });
 }
 
@@ -71,7 +71,7 @@ export const checkDelegateDuplicate = functions
     if (!context.auth || context.auth.token.firebase?.sign_in_provider === "anonymous") {
       throw new functions.https.HttpsError("unauthenticated", "Sign in required.");
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     const callerSnap = await db.collection("users").doc(context.auth.uid).get();
     // TAS-23: role from the token claims, not the users doc.
     const caller = claimBackedCaller(callerSnap.data(), context.auth.token);

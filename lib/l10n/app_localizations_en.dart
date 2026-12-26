@@ -20,6 +20,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminMenuSessionControl => 'Delegate sessions and forced logout';
 
   @override
+  String get adminSessionControlTitle => 'Sessions and forced logout';
+
+  @override
+  String get adminSessionControlSubtitle =>
+      'Direct admin control to make delegates verify again';
+
+  @override
   String get adminMenuManageDelegates => 'Delegates — edit and suspend';
 
   @override
@@ -42,9 +49,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminMenuSearch => 'Search';
-
-  @override
-  String get adminMenuPrivateLabelHub => 'Private Label Hub';
 
   @override
   String get appTitle => 'Tashil';
@@ -245,6 +249,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorNetwork => 'No internet connection.';
+
+  @override
+  String get serverUnreachableNetwork =>
+      'No internet connection, or the server is temporarily unavailable. Check your network.';
+
+  @override
+  String get serverUnreachableDeadline =>
+      'The server took longer than usual to respond. Check your network and try again.';
+
+  @override
+  String get serverUnreachableTimeout =>
+      'The connection to the server timed out. Check your internet.';
 
   @override
   String get errorLocation => 'Could not determine your location.';
@@ -510,6 +526,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCityOrRegion => 'Search city or region...';
 
   @override
+  String get addBranchOrgsLoadFailed =>
+      'Failed to load organizations. Please try again.';
+
+  @override
+  String get addBranchSelectOrgTitle => 'Choose the branch\'s organization';
+
+  @override
+  String get addBranchSearchOrgHint => 'Search organizations...';
+
+  @override
+  String get addBranchLoadingOrgs => 'Loading organizations...';
+
+  @override
+  String get addBranchNoMatchingOrgs => 'No organizations match your search';
+
+  @override
+  String get addBranchSelectOrgFirst => 'Please select an organization first';
+
+  @override
+  String get addBranchSelectOrgRequired => 'Please select an organization';
+
+  @override
+  String addBranchLocationNotFound(String query) {
+    return 'Couldn\'t find location: $query';
+  }
+
+  @override
+  String addBranchGeofenceRadius(int radius) {
+    return 'Geofence Radius: ${radius}m';
+  }
+
+  @override
+  String get addBranchSelectLocationOnMap => 'Select Location on Map';
+
+  @override
+  String get addBranchFullscreen => 'Fullscreen';
+
+  @override
+  String get addBranchZoomIn => 'Zoom in';
+
+  @override
+  String get addBranchZoomOut => 'Zoom out';
+
+  @override
+  String get addBranchCenterPin => 'Center on pin';
+
+  @override
   String get branches => 'Branches';
 
   @override
@@ -630,6 +693,97 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get employeeConsentTitle => 'Your privacy at work';
+
+  @override
+  String get employeeConsentBody =>
+      'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.';
+
+  @override
+  String get employeeConsentBox1 =>
+      'I have read the Privacy Policy and understand how my location and photos are used.';
+
+  @override
+  String get employeeConsentBox2 =>
+      'I consent to location use during my work sessions only.';
+
+  @override
+  String get employeeConsentBox3 =>
+      'I explicitly consent to my data being stored and processed outside my country of work.';
+
+  @override
+  String get employeeConsentRequired => 'Required';
+
+  @override
+  String get employeeConsentRequiredGps => 'Required to use GPS attendance';
+
+  @override
+  String get employeeConsentRequiredApp => 'Required to use the app';
+
+  @override
+  String get employeeConsentAccept => 'Accept and continue';
+
+  @override
+  String get employeeConsentNotNow => 'Not now';
+
+  @override
+  String get employeeConsentReadPolicy => 'Read the Privacy Policy';
+
+  @override
+  String get employeeConsentLimitedTitle => 'Consent not given yet';
+
+  @override
+  String get employeeConsentLimitedBody =>
+      'You can\'t use the app before you consent to how your data is stored and processed. You can review the consent at any time, read the Privacy Policy, or log out.';
+
+  @override
+  String get employeeConsentReview => 'Review consent';
+
+  @override
+  String get employeeConsentGpsPaused =>
+      'GPS attendance is paused until you consent to location use. You can consent in Settings, or ask HR to record your attendance manually.';
+
+  @override
+  String get employeeConsentSettingsTitle => 'Privacy and consent';
+
+  @override
+  String employeeConsentStatusGiven(String version) {
+    return 'You consented to location use during work (version $version).';
+  }
+
+  @override
+  String get employeeConsentStatusNoGps =>
+      'You consented to use the app without location use.';
+
+  @override
+  String get employeeConsentStatusNone => 'You have not consented yet.';
+
+  @override
+  String get employeeConsentWithdraw => 'Withdraw consent';
+
+  @override
+  String get employeeConsentWithdrawConfirm =>
+      'Tracking stops at once, and you can\'t use the app until you consent again.';
+
+  @override
+  String get employeeConsentRequestData => 'Request my data';
+
+  @override
+  String get employeeConsentRequestDataMessage =>
+      'I request to see my personal data stored in Tashil Employee (or to delete it).';
+
+  @override
+  String get liveTrackingOnBanner =>
+      'Live tracking is ON. Your location is shared with your supervisor during this work session.';
+
+  @override
+  String get liveTrackingOffBanner => 'Live tracking is OFF.';
+
+  @override
+  String get liveTrackingSupervisorOn =>
+      'Your supervisor turned live tracking on. It stops when you check out.';
 
   @override
   String get helpCenter => 'Help center';
@@ -3195,9 +3349,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshFinesData => 'Refresh fines data';
 
   @override
-  String get finesDataRefreshed => 'Fines data refreshed';
-
-  @override
   String get pinnedDefaultGroup => 'Pinned default group';
 
   @override
@@ -3234,11 +3385,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get companiesCount => 'Companies';
-
-  @override
-  String companiesN(Object count) {
-    return '$count companies';
-  }
 
   @override
   String get filterByCompany => 'Filter by company:';
@@ -3841,6 +3987,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get phoneChangeErrGeneric =>
       'Something went wrong. Try again in a moment.';
+
+  @override
+  String get phoneChangeSignInAgain =>
+      'Your number changed. You will be signed out now; sign in again with the new number.';
 
   @override
   String get phoneChangeErrNoProfile =>
@@ -4487,6 +4637,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attCliOtherBranch => 'another location';
+
+  @override
+  String get hrAttFromYesterdayLine => 'Yesterday';
 
   @override
   String hrAttFromYesterday(String time) {
@@ -6435,6 +6588,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrPayDelegateModeLabel => 'Calculation method for this delegate:';
 
   @override
+  String get hrPayWeeklyDayOff => 'Weekly day off:';
+
+  @override
+  String get hrPayDayOffFixed => 'Fixed day';
+
+  @override
+  String get hrPayDayOffFlexible => 'Any day';
+
+  @override
+  String get hrPayDayOffWeekday => 'Day off';
+
+  @override
+  String get hrPayDayOffFlexibleHint =>
+      'The first day missed each week is the day off. Any other missed day that week is an absence. The week runs from Saturday to Friday.';
+
+  @override
   String get hrPayResultingHourlyRate => 'Resulting hourly rate:';
 
   @override
@@ -6832,19 +7001,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hrShellLoginPortalBadge => 'HR Portal';
-
-  @override
-  String get hrShellLoginAppSubtitle => 'Delegate & Operations App';
-
-  @override
-  String get hrShellSelectOrganization => 'Select organization';
-
-  @override
-  String get hrShellMultipleOrganizations =>
-      'You are registered in more than one organization. Choose one to continue.';
-
-  @override
   String get hrShellTimeAm => 'AM';
 
   @override
@@ -6951,15 +7107,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrShellExclusiveBadge => 'Exclusive for companies';
 
   @override
-  String get hrShellExclusiveFreeUntil => 'Free until 31/12';
+  String hrShellExclusiveFreeUntil(String date) {
+    return 'Free until $date';
+  }
 
   @override
   String get hrShellExclusiveTitle =>
       'Track your delegates across all chains from one place';
 
   @override
-  String get hrShellExclusiveBodyFree =>
-      'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.';
+  String hrShellExclusiveBodyFree(String date) {
+    return 'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until $date, with no subscription fees.';
+  }
 
   @override
   String get hrShellExclusiveBody =>
@@ -7644,9 +7803,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get penRefreshPenalties => 'Refresh penalties';
-
-  @override
-  String get penPenaltiesRefreshed => 'Penalties refreshed';
 
   @override
   String get penTypeAllItems => 'Penalty type: all items';
@@ -8481,9 +8637,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ltCloseRoute => 'Close route';
-
-  @override
-  String get ltLiveDataRefreshed => 'Live tracking data refreshed';
 
   @override
   String ltDelegatesCount(int count) {
@@ -10643,6 +10796,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t verify the code right now. Check your internet connection and try again.';
 
   @override
+  String get totpEmailUnverified =>
+      'Verify your account\'s email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I\'ve verified it”.';
+
+  @override
+  String get totpSendVerificationEmail => 'Send verification link';
+
+  @override
+  String get totpVerificationEmailSent =>
+      'We sent a verification link to your email. Open it, then tap “I\'ve verified it”.';
+
+  @override
+  String get totpEmailVerifiedRetry => 'I\'ve verified it';
+
+  @override
+  String get totpVerificationEmailFailed =>
+      'Couldn\'t send the verification link. Try again in a little while.';
+
+  @override
   String get mfaUnsupported =>
       'This account uses a two-step verification method the app doesn\'t support. Please contact technical support.';
 
@@ -11038,6 +11209,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file isn\'t in storage. Upload it again, then try again.';
 
   @override
+  String get docReplaceErrStorageCheckFailed =>
+      'We couldn\'t check the document file right now. Try again.';
+
+  @override
   String get docReplaceErrDelegateNotEditable =>
       'This delegate was deleted or disabled, so their documents can\'t be changed.';
 
@@ -11143,6 +11318,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'This delegate is already registered in the company.';
 
   @override
+  String get adfBlockPendingRequest =>
+      'This delegate already has a request under review. A new request can\'t be sent until it is reviewed.';
+
+  @override
+  String get adfBlockAlreadyInCompany =>
+      'This delegate is already registered in the company and is linked automatically to every company chain. To add a new chain, use «Add chains to the company».';
+
+  @override
+  String get adfLookupFailed =>
+      'Couldn\'t check the registered delegates. Try again.';
+
+  @override
+  String get adfLookupMultipleIdentities =>
+      'More than one identity was found for the same delegate in this company. Contact technical support.';
+
+  @override
+  String get adfLookupPhoneWithoutNationalId =>
+      'This phone number belongs to a delegate without a confirmed national ID. This request can\'t be linked to that identity. Check the national ID and phone number.';
+
+  @override
+  String get adfLookupPhoneNationalIdMismatch =>
+      'This phone number belongs to a delegate with a different national ID. This request can\'t be linked to that identity. Check the national ID and phone number.';
+
+  @override
   String get adfUploadProfilePhoto => 'Upload the delegate\'s personal photo.';
 
   @override
@@ -11208,8 +11407,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adfDocumentsSection => 'Attached documents and photos';
 
   @override
-  String get adfPromoSectionTitle =>
-      'Subscription and linking (free until 31/12)';
+  String adfPromoSectionTitle(String date) {
+    return 'Subscription and linking (free until $date)';
+  }
 
   @override
   String get adfFreeChainSectionTitle => 'Subscription (free: base chain)';
@@ -11632,6 +11832,347 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get ppActionApprovedActive =>
+      'Photo permission approved and turned on.';
+
+  @override
+  String get ppActionApprovedWaiting =>
+      'Photo permission approved; waiting for the supervisor to turn it on.';
+
+  @override
+  String get ppActionRejected => 'Photo permission request rejected.';
+
+  @override
+  String get ppActionEnabled => 'Photo permission turned on for delegates.';
+
+  @override
+  String get ppActionPaused => 'Photo permission paused.';
+
+  @override
+  String get ppActionPhotoDeleted => 'Photo deleted.';
+
+  @override
+  String get ppActionPermissionDeleted => 'Photo permission deleted.';
+
+  @override
+  String get ppActionBranchesUpdated => 'Branches updated.';
+
+  @override
+  String get ppActionDatesUpdated => 'Photo permission dates updated.';
+
+  @override
+  String get mppPauseTitle => 'Pause photo permission?';
+
+  @override
+  String mppPauseBody(String company) {
+    return 'Delegates of \"$company\" can\'t take photos until the permission is turned on again.';
+  }
+
+  @override
+  String get mppPauseConfirm => 'Pause';
+
+  @override
+  String get sapHubTitle => 'Photos & Permissions Hub';
+
+  @override
+  String get sapHubSubtitle => 'Field Visits, Permissions Approvals & Billing';
+
+  @override
+  String get sapTabPermissions => 'Permissions';
+
+  @override
+  String get sapTabBilling => 'Billing';
+
+  @override
+  String get sapFieldPhotoDeleted => 'Field photo deleted.';
+
+  @override
+  String get sapNoMatchingPermissions =>
+      'No photo permissions match the selected filters.';
+
+  @override
+  String get sapKpiTotal => 'Total permissions';
+
+  @override
+  String get sapKpiActive => 'Active permissions';
+
+  @override
+  String get sapKpiPending => 'Pending approval';
+
+  @override
+  String get sapSearchHint => 'Search by company name or code...';
+
+  @override
+  String get sapResetFilters => 'Reset all filters';
+
+  @override
+  String get sapStatusPaused => 'Paused';
+
+  @override
+  String sapDepartmentsSelected(int count) {
+    return '$count departments selected';
+  }
+
+  @override
+  String get sapFilterByDepartment => 'Filter by department';
+
+  @override
+  String get sapAllDepartmentsShowAll => 'All departments (show all)';
+
+  @override
+  String get sapPickSeveralDepartments => 'Select several departments...';
+
+  @override
+  String get sapDepartmentSheetTitle =>
+      'Filter photo permissions by department';
+
+  @override
+  String get sapApplyFilter => 'Apply filter';
+
+  @override
+  String get sapAllCompanies => 'All companies';
+
+  @override
+  String get sapFilterByCompany => 'Filter by company';
+
+  @override
+  String get sapPendingDecision =>
+      'Photo permission request awaiting the super admin\'s decision:';
+
+  @override
+  String sapValidity(String start, String end) {
+    return 'Valid: $start - $end';
+  }
+
+  @override
+  String get sapCoveredBranches => 'Branches covered by the permission:';
+
+  @override
+  String get sapReactivateApprove => 'Turn on again and approve';
+
+  @override
+  String get sapRevokeReject => 'Revoke approval / reject';
+
+  @override
+  String get sapEditValidity => 'Edit validity';
+
+  @override
+  String get sapApproveTitle => 'Approve photo permission';
+
+  @override
+  String sapApproveBody(String company) {
+    return 'Approve the photo permission for \"$company\" and turn it on now in the selected branches?';
+  }
+
+  @override
+  String get sapApproveConfirm => 'Confirm approval';
+
+  @override
+  String get sapRejectTitle => 'Reject photo permission request';
+
+  @override
+  String sapRejectBody(String company) {
+    return 'Reject the photo permission request for \"$company\"?';
+  }
+
+  @override
+  String get sapDeleteTitle => 'Delete photo permission permanently';
+
+  @override
+  String get sapDeleteBody =>
+      'This deletes the permission and its records from the database permanently.';
+
+  @override
+  String get sapPickNewValidity => 'Pick the new validity period';
+
+  @override
+  String get sapBranchesTitle => 'Field visit and photo branches';
+
+  @override
+  String get sapBranchesHint =>
+      'Pick a branch to see its approved companies and their photos';
+
+  @override
+  String sapSearchBranchesHint(int count) {
+    return 'Search branches ($count)...';
+  }
+
+  @override
+  String sapNoBranchesForQuery(String query) {
+    return 'No branches match \"$query\"';
+  }
+
+  @override
+  String sapCompaniesRegistered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count companies registered',
+      one: '1 company registered',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sapBrowsePhotos => 'Browse photos';
+
+  @override
+  String sapBranchCrumb(String branch) {
+    return 'Branch $branch';
+  }
+
+  @override
+  String get sapAllCompaniesInBranch => 'All companies in the branch';
+
+  @override
+  String get sapShowAllBranchPhotos =>
+      'Show all photos of this branch (all companies)';
+
+  @override
+  String sapLatestBranchPhotos(String branch) {
+    return 'Browse the latest 20 photos taken in \"$branch\"';
+  }
+
+  @override
+  String sapSearchCompanyInBranch(String branch) {
+    return 'Search for a company in $branch...';
+  }
+
+  @override
+  String sapBranchCompanies(int count) {
+    return 'Companies registered in this branch ($count)';
+  }
+
+  @override
+  String get sapNoBranchCompanies =>
+      'No company has had a photo permission in this branch yet.';
+
+  @override
+  String get sapNoCompaniesForQuery => 'No companies match the search.';
+
+  @override
+  String get sapOrPickAnyCompany => 'Or pick any company in the system:';
+
+  @override
+  String sapNoCompanyPhotos(String company, String branch) {
+    return 'No photos taken for \"$company\" in \"$branch\".';
+  }
+
+  @override
+  String get sapNoPhotosForFilters => 'No photos match the selected filters.';
+
+  @override
+  String sapLoadMorePhotos(int count) {
+    return 'Load more photos (+20) • Showing: $count';
+  }
+
+  @override
+  String sapAllPhotosShown(int count) {
+    return 'All available photos shown ($count)';
+  }
+
+  @override
+  String get sapSearchPhotosHint => 'Search by delegate name or note...';
+
+  @override
+  String get sapListView => 'List view';
+
+  @override
+  String get sapGridView => 'Grid view';
+
+  @override
+  String get sapTodayPhotos => 'Today\'s photos';
+
+  @override
+  String get sapCoveredBranchesKpi => 'Branches covered';
+
+  @override
+  String get sapDateAll => 'All dates';
+
+  @override
+  String get sapLast7Days => 'Last 7 days';
+
+  @override
+  String get sapThisMonth => 'This month';
+
+  @override
+  String get sapPickDate => 'Specific date...';
+
+  @override
+  String get sapFilterByDate => 'Filter by date';
+
+  @override
+  String sapNotes(String comment) {
+    return 'Notes: $comment';
+  }
+
+  @override
+  String sapLocation(String lat, String lng) {
+    return 'Location: $lat, $lng (open map)';
+  }
+
+  @override
+  String get sapDeletePhotoTooltip => 'Delete photo permanently';
+
+  @override
+  String sapShareText(String branch) {
+    return 'Field photo - $branch';
+  }
+
+  @override
+  String get sapSharePhoto => 'Share photo';
+
+  @override
+  String get sapDeletePhotoTitle => 'Delete field photo';
+
+  @override
+  String sapDeletePhotoBody(String delegate, String branch) {
+    return 'Delete this photo taken by \"$delegate\" in \"$branch\" permanently?';
+  }
+
+  @override
+  String get sapActiveSubscribedCompanies => 'Active subscribed companies';
+
+  @override
+  String get sapMonthlySubscriptionActive => 'Active monthly subscription';
+
+  @override
+  String get sapTotalMonthlyBills => 'Total monthly bills';
+
+  @override
+  String get sapPricePerCompany => 'EGP 500 / company per month';
+
+  @override
+  String get sapBillingDetails => 'Active companies billing details';
+
+  @override
+  String get sapNoActiveSubscriptions =>
+      'No company has an active photo permission subscription now.';
+
+  @override
+  String get sapCompanyCode => 'Company code';
+
+  @override
+  String get sapDepartmentColumn => 'Department';
+
+  @override
+  String get sapMonthlyPrice => 'Monthly permission price';
+
+  @override
+  String get sapEndDate => 'End date';
+
+  @override
+  String get sapPriceCell => 'EGP 500';
+
+  @override
+  String get sapCsvHeader =>
+      'Company name,Company code,Department,Monthly subscription (EGP),Start date,End date';
+
+  @override
+  String get sapCsvShareText =>
+      'Company photo permission billing and subscriptions report';
+
+  @override
   String get firestoreReloadMessage => 'Connection error – reload the page';
 
   @override
@@ -11740,6 +12281,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adfBannerFreeTitle =>
       'Free promotional offer until the end of the year';
+
+  @override
+  String adfBannerFreeTitleUntil(String date) {
+    return 'Free promotional offer extended until $date';
+  }
 
   @override
   String get adfBannerPaidTitle => 'Current half-year subscription period';
@@ -11895,4 +12441,769 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trackingNotificationText =>
       'Your location is recorded until check-out';
+
+  @override
+  String get sadReceiptsIntro =>
+      'Live statistics of electronic payment receipts and the system, updated in real time.';
+
+  @override
+  String get sadReceiptsStatsTitle => 'Payment receipt statistics';
+
+  @override
+  String get sadUploadedWithPhoto => 'Uploaded with a photo';
+
+  @override
+  String get sadUploadedWithPhotoSub => 'Stored electronic payment receipt';
+
+  @override
+  String get sadEmptyPending => 'Empty / pending files';
+
+  @override
+  String get sadEmptyPendingSub => 'No photo, or not uploaded';
+
+  @override
+  String get sadApprovedReceipts => 'Approved receipts';
+
+  @override
+  String get sadApprovedReceiptsSub => 'Reviewed and approved';
+
+  @override
+  String get sadCompanyDeduction => 'Company deduction';
+
+  @override
+  String get sadCompanyDeductionSub => 'Delegates on the deduction plan';
+
+  @override
+  String get sadQuickActions => 'Quick actions';
+
+  @override
+  String get sadDelegateSubscriptionRequests =>
+      'Delegate subscription requests';
+
+  @override
+  String get sadReceiptsReport => 'Receipts report';
+
+  @override
+  String get sadSubscriptionsFinancialReport =>
+      'Subscriptions financial report';
+
+  @override
+  String get sadPhotosAndPermissions => 'Photos and photo permissions';
+
+  @override
+  String get sadAddBranch => 'Add a branch';
+
+  @override
+  String get sadCreateAdmin => 'Create a new admin';
+
+  @override
+  String get sadFinesSettings => 'Fines settings';
+
+  @override
+  String get sadWalletsAndDues => 'Wallets and dues';
+
+  @override
+  String get sadManagersAndSupport => 'Managers and technical support';
+
+  @override
+  String get sadFeedbackIntro =>
+      'Follow suggestions, complaints, and branch and user problem reports.';
+
+  @override
+  String get sadFeedbackStatsTitle => 'Suggestions and complaints statistics';
+
+  @override
+  String get sadTotalSuggestions => 'Total suggestions';
+
+  @override
+  String get sadTotalSuggestionsSub => 'Suggestions and complaints sent';
+
+  @override
+  String get sadUnderReview => 'Under review';
+
+  @override
+  String get sadUnderReviewSub => 'Waiting for technical support';
+
+  @override
+  String get sadInProgress => 'In progress';
+
+  @override
+  String get sadInProgressSub => 'Being worked on';
+
+  @override
+  String get sadResolved => 'Resolved and called';
+
+  @override
+  String get sadResolvedSub => 'Completed suggestions and complaints';
+
+  @override
+  String get sadDelegateSessions => 'Delegate sessions';
+
+  @override
+  String get sadManageSuggestions => 'Manage suggestions';
+
+  @override
+  String get sadFakeDetection => 'Fake location and device detection';
+
+  @override
+  String get sadBroadcastNotifications => 'Cloud notification broadcast';
+
+  @override
+  String get sadMarketingManagement => 'Marketing management';
+
+  @override
+  String get sadFinesLog => 'Fines and violations log';
+
+  @override
+  String get sadLatestFeedback => 'Latest suggestions and complaints';
+
+  @override
+  String get sadViewAll => 'View all';
+
+  @override
+  String get sadNoFeedback => 'No suggestions or complaints yet';
+
+  @override
+  String sadWelcome(String name) {
+    return 'Welcome, $name';
+  }
+
+  @override
+  String sadDelegatesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates',
+      one: '1 delegate',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sadStatsLoadFailed => 'Couldn\'t load the statistics';
+
+  @override
+  String get ppActionRequestCanceled => 'Photo request cancelled.';
+
+  @override
+  String get ppActionRequestCancelFailed =>
+      'Couldn\'t cancel the photo request. Try again.';
+
+  @override
+  String get ppActionPermissionDeleteFailed =>
+      'Couldn\'t delete the photo permission. Try again.';
+
+  @override
+  String get marketingMenuFieldPhotoReports => 'Field photo reports';
+
+  @override
+  String get logoutConfirmSemantics => 'Confirm logout';
+
+  @override
+  String get hrShellNavAttendance => 'Check-ins';
+
+  @override
+  String get mpHomePulseTitle => 'Live Operations Pulse';
+
+  @override
+  String mpHomeWelcome(String name) {
+    return 'Welcome, $name';
+  }
+
+  @override
+  String get mpHomeRoleTitle => 'Marketing Promotion Manager';
+
+  @override
+  String get mpHomeResponsibilities => 'Core Responsibilities:';
+
+  @override
+  String get mpHomeDutyApproveTitle => 'Approve Photo Permissions';
+
+  @override
+  String get mpHomeDutyApproveSubtitle =>
+      'Review & approve company photo permission requests with departments & dates.';
+
+  @override
+  String get mpHomeDutyTasksSubtitle =>
+      'Send & monitor operational tasks to branch marketing specialists for display readiness.';
+
+  @override
+  String get mpHomeDutyAuditTitle => 'Audit Field Captured Photos';
+
+  @override
+  String get mpHomeDutyAuditSubtitle =>
+      'Review uploaded store photos from delegates across approved branches.';
+
+  @override
+  String get mpHomePendingRequests => 'Pending Requests';
+
+  @override
+  String get mpHomeActivePermissions => 'Active Permissions';
+
+  @override
+  String get mpHomeGuidanceTitle => 'Operational Best Practices';
+
+  @override
+  String get mpHomeGuidancePin =>
+      'Pin your assigned departments to filter relevant photo requests instantly.';
+
+  @override
+  String get mpHomeGuidanceContact =>
+      'Use the supervisor contact icon next to delete for fast phone & WhatsApp adjustments.';
+
+  @override
+  String get mpHomeGuidanceTasks =>
+      'Assign precise tasks to branch marketing specialists with store locations & requirements.';
+
+  @override
+  String get needsReviewTab => 'Needs review';
+
+  @override
+  String get needsReviewEmpty => 'No paid requests need review.';
+
+  @override
+  String get needsReviewLoadError =>
+      'Could not load the requests that need review.';
+
+  @override
+  String get needsReviewRefunded => 'Refunded';
+
+  @override
+  String get needsReviewCredit => 'Transfer to balance';
+
+  @override
+  String get needsReviewCancel => 'Cancel';
+
+  @override
+  String get needsReviewDone => 'Decision recorded.';
+
+  @override
+  String get needsReviewFailed => 'Could not record the decision.';
+
+  @override
+  String get needsReviewNoAction =>
+      'No refund here: this request is handled from the requests screen.';
+
+  @override
+  String get needsReviewConfirmRefundTitle => 'Record the refund?';
+
+  @override
+  String needsReviewConfirmRefundBody(String amount) {
+    return '$amount went back to the payer outside the app. Nothing is paid from here: only the decision is recorded.';
+  }
+
+  @override
+  String get needsReviewConfirmCreditTitle => 'Keep it as company credit?';
+
+  @override
+  String needsReviewConfirmCreditBody(String amount, String company) {
+    return '$amount is added to the credit of $company. Nothing is paid from here.';
+  }
+
+  @override
+  String needsReviewDelegates(int count) {
+    return '$count delegates';
+  }
+
+  @override
+  String get needsReviewMethodPaymob => 'Paymob';
+
+  @override
+  String get needsReviewMethodInstaPay => 'InstaPay';
+
+  @override
+  String get needsReviewMethodCompanyDeduction => 'Company deduction';
+
+  @override
+  String get needsReviewReasonAfterReversal => 'Paid again after a refund';
+
+  @override
+  String get needsReviewReasonReversed => 'Refunded by Paymob';
+
+  @override
+  String get needsReviewReasonDuplicate => 'Paid twice';
+
+  @override
+  String get needsReviewReasonRejected => 'Rejected after payment';
+
+  @override
+  String get needsReviewReasonCoverage => 'Already covered by another request';
+
+  @override
+  String get needsReviewReasonDelegateDeleted =>
+      'Delegate deleted after payment';
+
+  @override
+  String get needsReviewReasonLateEvent =>
+      'Late Paymob event on a paid request';
+
+  @override
+  String get needsReviewReasonApplyFailed => 'Subscription not applied';
+
+  @override
+  String get needsReviewReasonAutoApprove => 'Auto-approval stopped';
+
+  @override
+  String get needsReviewReasonSuperseded => 'Payment on an old checkout';
+
+  @override
+  String get needsReviewReasonUnknown => 'Needs review';
+
+  @override
+  String get regTitle => 'Attendance correction';
+
+  @override
+  String get regSend => 'Send request';
+
+  @override
+  String get regDay => 'Day';
+
+  @override
+  String get regDayHelper => 'Within the last 7 days';
+
+  @override
+  String get regSession => 'Session';
+
+  @override
+  String get regNoSession => 'No attendance recorded on this day';
+
+  @override
+  String get regNoCheckOut => 'no check-out';
+
+  @override
+  String regRecordedNow(String times) {
+    return 'Recorded: $times';
+  }
+
+  @override
+  String get regCheckIn => 'Check-in time';
+
+  @override
+  String get regCheckOut => 'Check-out time';
+
+  @override
+  String get regPickTime => 'Pick a time';
+
+  @override
+  String get regReason => 'Reason';
+
+  @override
+  String get regAttach => 'Attach a photo (optional)';
+
+  @override
+  String get regAttachChange => 'Change photo';
+
+  @override
+  String get regRecorded => 'Recorded';
+
+  @override
+  String get regRequested => 'Requested';
+
+  @override
+  String get regNothing => 'No attendance';
+
+  @override
+  String get regStatusPending => 'Pending';
+
+  @override
+  String get regStatusApproved => 'Approved';
+
+  @override
+  String get regStatusRejected => 'Rejected';
+
+  @override
+  String get regStatusCancelled => 'Cancelled';
+
+  @override
+  String get regSent => 'Correction request sent';
+
+  @override
+  String get regFailed => 'Could not complete the request. Try again.';
+
+  @override
+  String get regNeedTimes => 'Pick the check-in and check-out times';
+
+  @override
+  String get regOutBeforeIn => 'Check-out must be after check-in';
+
+  @override
+  String get regFuture => 'You cannot request a time that has not come yet';
+
+  @override
+  String get regNeedReason => 'Write the reason';
+
+  @override
+  String get regNoChange => 'The requested times are the recorded ones';
+
+  @override
+  String get regSection => 'Attendance corrections';
+
+  @override
+  String get regCancel => 'Cancel request';
+
+  @override
+  String get regCancelConfirm => 'Cancel this correction request?';
+
+  @override
+  String get regCancelBody =>
+      'You can send a new request for the same day after cancelling.';
+
+  @override
+  String get regCancelled => 'Request cancelled';
+
+  @override
+  String regReviewedBy(String name) {
+    return 'Reviewed by $name';
+  }
+
+  @override
+  String regRejectNote(String note) {
+    return 'Rejection reason: $note';
+  }
+
+  @override
+  String get regApprove => 'Approve';
+
+  @override
+  String get regReject => 'Reject';
+
+  @override
+  String get regRejectTitle => 'Reject attendance correction';
+
+  @override
+  String get regRejectField => 'Rejection reason';
+
+  @override
+  String get regRejectConfirm => 'Reject request';
+
+  @override
+  String get regApproveTitle => 'Approve this attendance correction?';
+
+  @override
+  String regApproveBody(String name, String day) {
+    return '$name\'s attendance on $day will be set to the requested times and recorded in the adjustments log.';
+  }
+
+  @override
+  String get regApproveConfirm => 'Approve and correct';
+
+  @override
+  String get regApproved => 'Request approved and attendance corrected';
+
+  @override
+  String get regRejected => 'Request rejected';
+
+  @override
+  String get regHrEmpty => 'No requests in this filter';
+
+  @override
+  String get regViewAttachment => 'View attachment';
+
+  @override
+  String get regAttachmentFailed => 'Could not open the attachment';
+
+  @override
+  String get regLoadFailed => 'Could not load attendance correction requests';
+
+  @override
+  String get regNewRequest => 'Correct attendance';
+
+  @override
+  String get regTabDelegate => 'Attendance corrections';
+
+  @override
+  String get regTabLeaves => 'Leaves and excuses';
+
+  @override
+  String get regTabHrRequests => 'Correction requests';
+
+  @override
+  String get regTabHrLog => 'Adjustments log';
+
+  @override
+  String get regEmptyDelegate => 'No attendance correction requests yet';
+
+  @override
+  String get taskChecklistTitle => 'Checklist';
+
+  @override
+  String taskChecklistCount(int count) {
+    return '$count of 20 steps';
+  }
+
+  @override
+  String get taskChecklistAddStep => 'Add step';
+
+  @override
+  String taskChecklistStepLabel(int number) {
+    return 'Step $number';
+  }
+
+  @override
+  String get taskChecklistRemoveStep => 'Remove step';
+
+  @override
+  String get taskChecklistReorderStep => 'Drag to reorder';
+
+  @override
+  String get taskChecklistRequireAll => 'All steps before «Done»';
+
+  @override
+  String get taskChecklistRequireAllHint =>
+      'The delegate can finish the task only after checking every step';
+
+  @override
+  String taskChecklistDoneAt(String time) {
+    return 'Done $time';
+  }
+
+  @override
+  String taskChecklistStepsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps left. Check every step to finish the task',
+      one: '1 step left. Check every step to finish the task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskChecklistSharedHint =>
+      'Steps are for tasks sent to one delegate';
+
+  @override
+  String get taskChecklistMaxReached => '20 steps at most';
+
+  @override
+  String get taskChecklistSaveFailed => 'The step was not saved. Try again';
+
+  @override
+  String taskChecklistProgressLabel(int done, int total) {
+    return '$done of $total steps done';
+  }
+
+  @override
+  String get helpVideosTitle => 'App guide';
+
+  @override
+  String get helpVideosNewSection => 'New in the app';
+
+  @override
+  String get helpVideosNewLabel => 'New';
+
+  @override
+  String get helpVideosForSupervisor => 'For supervisors';
+
+  @override
+  String get helpVideosForDelegate => 'For delegates';
+
+  @override
+  String helpVideosStepsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpVideosSteps => 'Steps';
+
+  @override
+  String get helpVideosRelated => 'More on this topic';
+
+  @override
+  String get helpVideosOpenScreen => 'Open the screen';
+
+  @override
+  String get helpVideosOther => 'Other topics';
+
+  @override
+  String get helpVideosEmpty => 'No guide videos yet';
+
+  @override
+  String get helpVideosEmptyBody =>
+      'A new video shows here as soon as it is out.';
+
+  @override
+  String get helpVideosLoadFailed => 'The videos did not load';
+
+  @override
+  String get helpVideosPlaybackFailed => 'The video did not play';
+
+  @override
+  String get helpVideosCheckConnection => 'Check the connection and try again.';
+
+  @override
+  String get helpVideosNotOnWeb => 'The video plays in the mobile app.';
+
+  @override
+  String get helpVideosWatch => 'Watch the video';
+
+  @override
+  String get notifKindGuide => 'Guide';
+
+  @override
+  String get supervisorTabLeaves => 'Leaves and excuses';
+
+  @override
+  String get supervisorTabSubscriptions => 'Delegate subscriptions';
+
+  @override
+  String get supervisorTabUnbinds => 'Unlink';
+
+  @override
+  String get supervisorStatAttempts => 'Attempts';
+
+  @override
+  String get supervisorTabBinding => 'Linked devices';
+
+  @override
+  String filterPendingCount(String count) {
+    return 'Under review $count';
+  }
+
+  @override
+  String filterApprovedCount(String count) {
+    return 'Approved $count';
+  }
+
+  @override
+  String filterRejectedCount(String count) {
+    return 'Rejected $count';
+  }
+
+  @override
+  String filterAllCount(String count) {
+    return 'All $count';
+  }
+
+  @override
+  String filterTodayCount(String count) {
+    return 'Today $count';
+  }
+
+  @override
+  String filterBoundCount(String count) {
+    return 'Linked $count';
+  }
+
+  @override
+  String filterUnboundCount(String count) {
+    return 'Available $count';
+  }
+
+  @override
+  String get supervisorPhotosTitle => 'Photo system';
+
+  @override
+  String get supervisorTabPhotoPermissions => 'Photo permissions';
+
+  @override
+  String get supervisorAttendanceLog => 'Attendance log';
+
+  @override
+  String get supervisorSearchDelegate => 'Search by delegate name';
+
+  @override
+  String get supervisorFilterTooltip => 'Filter';
+
+  @override
+  String get supervisorExportTooltip => 'Export to Excel';
+
+  @override
+  String get supervisorPreviousDay => 'Previous day';
+
+  @override
+  String get supervisorNextDay => 'Next day';
+
+  @override
+  String get supervisorPickDay => 'Pick a day';
+
+  @override
+  String get supervisorThisMonth => 'This month';
+
+  @override
+  String get supervisorPermissionWaiting => 'Waiting for approval';
+
+  @override
+  String get supervisorCheckIn => 'Check-in';
+
+  @override
+  String get supervisorCheckOut => 'Check-out';
+
+  @override
+  String supervisorAdjustedBy(String name) {
+    return 'By $name';
+  }
+
+  @override
+  String get supervisorApprovedBy => 'Approved by: ';
+
+  @override
+  String get supervisorSecurityCheck => 'Security check of the record';
+
+  @override
+  String get supervisorGeofenceCheck => 'Check-in location check';
+
+  @override
+  String supervisorBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+      zero: 'No branches',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filterPresentCount(String count) {
+    return 'Present $count';
+  }
+
+  @override
+  String filterDepartedCount(String count) {
+    return 'Checked out $count';
+  }
+
+  @override
+  String filterAbsentCount(String count) {
+    return 'Absent $count';
+  }
+
+  @override
+  String filterLeaveCount(String count) {
+    return 'On leave $count';
+  }
+
+  @override
+  String filterViolationCount(String count) {
+    return 'Violations $count';
+  }
+
+  @override
+  String filterActiveCount(String count) {
+    return 'Active $count';
+  }
+
+  @override
+  String filterWaitingCount(String count) {
+    return 'Pending $count';
+  }
+
+  @override
+  String filterExpiredCount(String count) {
+    return 'Expired $count';
+  }
+
+  @override
+  String get supervisorAllDelegates => 'All delegates';
+
+  @override
+  String get sppPermissionTitle => 'Photo permission';
 }

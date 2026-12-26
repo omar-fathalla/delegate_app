@@ -8,6 +8,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../bloc/create_admin_bloc.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class CreateAdminScreen extends StatelessWidget {
   final String organizationUID;
   final Delegate? currentDelegate;
@@ -97,7 +98,10 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
 
     if (_selectedRole == 'hr') {
       if (_selectedCompanyUID == null || _selectedCompanyUID!.isEmpty) {
-        showTashilSnackBar(context, 'يرجى اختيار الشركة التابع لها مسؤول الموارد البشرية');
+        showTashilSnackBar(
+          context,
+          'يرجى اختيار الشركة التابع لها مسؤول الموارد البشرية',
+        );
         return;
       }
     }
@@ -128,22 +132,23 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
             _organizations = state.organizations;
             if (_organizations.isNotEmpty) {
               if (widget.organizationUID.isNotEmpty &&
-                  _organizations.any((org) => org['uid'] == widget.organizationUID)) {
+                  _organizations.any(
+                    (org) => org['uid'] == widget.organizationUID,
+                  )) {
                 _selectedOrgUID = widget.organizationUID;
               } else {
-                final fathallaOrg = _organizations.firstWhere(
-                  (org) {
-                    final name = (org['name'] as String? ?? '').toLowerCase();
-                    return name.contains('fathalla') || name.contains('فتح الله');
-                  },
-                  orElse: () => _organizations.first,
-                );
+                final fathallaOrg = _organizations.firstWhere((org) {
+                  final name = (org['name'] as String? ?? '').toLowerCase();
+                  return name.contains('fathalla') || name.contains('فتح الله');
+                }, orElse: () => _organizations.first);
                 _selectedOrgUID = fathallaOrg['uid'] as String;
               }
 
               if (_selectedRole == 'hr' && _selectedOrgUID != null) {
                 context.read<CreateAdminBloc>().add(
-                  LoadCompaniesForOrgRequested(organizationUID: _selectedOrgUID!),
+                  LoadCompaniesForOrgRequested(
+                    organizationUID: _selectedOrgUID!,
+                  ),
                 );
               }
             }
@@ -169,13 +174,10 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
           _selectedCompanyName = null;
           setState(() {
             if (_organizations.isNotEmpty) {
-              final fathallaOrg = _organizations.firstWhere(
-                (org) {
-                  final name = (org['name'] as String? ?? '').toLowerCase();
-                  return name.contains('fathalla') || name.contains('فتح الله');
-                },
-                orElse: () => _organizations.first,
-              );
+              final fathallaOrg = _organizations.firstWhere((org) {
+                final name = (org['name'] as String? ?? '').toLowerCase();
+                return name.contains('fathalla') || name.contains('فتح الله');
+              }, orElse: () => _organizations.first);
               _selectedOrgUID = fathallaOrg['uid'] as String;
             } else {
               _selectedOrgUID = null;
@@ -213,9 +215,7 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                       width: 0.8,
                     ),
                   ),
-                  leading: BackButton(
-                    onPressed: handleBack,
-                  ),
+                  leading: BackButton(onPressed: handleBack),
                   title: Text(
                     l10n.createAdmin,
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -225,402 +225,438 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
               : null,
           body: SafeArea(
             top: !widget.showAppBar,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 16.0,
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!widget.showAppBar && widget.onBack != null) ...[
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: IconButton.filledTonal(
-                          icon: const BackButtonIcon(),
-                          onPressed: widget.onBack,
+            // TAS-960: the submit button ends the page. Opened as a route
+            // (app bar) nothing sits under it, so a snackbar that stays
+            // (TAS-593) would cover it without the clearance. As a tab of
+            // the technical-support shell (no app bar) the shell's
+            // navigation bar is under it: no extra room there.
+            child: SnackBarClearance(
+              builder: (context, clearance) => SingleChildScrollView(
+                key: const Key('create_admin_scroll'),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  24,
+                  16,
+                  24,
+                  16 + (widget.showAppBar ? clearance : 0),
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!widget.showAppBar && widget.onBack != null) ...[
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: IconButton.filledTonal(
+                            icon: const BackButtonIcon(),
+                            onPressed: widget.onBack,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      // Header icon
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.admin_panel_settings_rounded,
+                            size: 36,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      if (!widget.showAppBar) ...[
+                        const SizedBox(height: 16),
+                        Center(
+                          child: Text(
+                            l10n.createAdmin,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onSurface,
+                                ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+
+                      // Display Name
+                      TextFormField(
+                        controller: _nameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: l10n.adminName,
+                          prefixIcon: Icon(
+                            Icons.person_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest,
+                          border: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          enabledBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.primary),
+                          ),
+                        ),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? l10n.pleaseEnterAdminName
+                            : null,
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Phone Number
+                      TextFormField(
+                        controller: _phoneController,
+                        textInputAction: TextInputAction.next,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: l10n.adminPhone,
+                          prefixIcon: Icon(
+                            Icons.phone_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest,
+                          border: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          enabledBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.primary),
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return l10n.pleaseEnterAdminPhone;
+                          }
+                          if (v.trim().length < 10) {
+                            return l10n.invalidPhoneNumber;
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Email
+                      TextFormField(
+                        controller: _emailController,
+                        textInputAction: TextInputAction.done,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: InputDecoration(
+                          labelText: l10n.adminEmail,
+                          prefixIcon: Icon(
+                            Icons.email_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest,
+                          border: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          enabledBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.primary),
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return l10n.pleaseEnterAdminEmail;
+                          }
+                          if (!RegExp(
+                            r'^[^@]+@[^@]+\.[^@]+',
+                          ).hasMatch(v.trim())) {
+                            return l10n.invalidEmail;
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Organization Dropdown
+                      Text(
+                        'المنظمة',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 8),
-                    ],
-                    // Header icon
-                    Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
+                      Container(
                         decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          shape: BoxShape.circle,
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(
-                          Icons.admin_panel_settings_rounded,
-                          size: 36,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                    ),
-                    if (!widget.showAppBar) ...[
-                      const SizedBox(height: 16),
-                      Center(
-                        child: Text(
-                          l10n.createAdmin,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurface,
-                              ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-
-                    // Display Name
-                    TextFormField(
-                      controller: _nameController,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: l10n.adminName,
-                        prefixIcon: Icon(
-                          Icons.person_rounded,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest,
-                        border: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.primary),
-                        ),
-                      ),
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? l10n.pleaseEnterAdminName
-                          : null,
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Phone Number
-                    TextFormField(
-                      controller: _phoneController,
-                      textInputAction: TextInputAction.next,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: l10n.adminPhone,
-                        prefixIcon: Icon(
-                          Icons.phone_rounded,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest,
-                        border: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.primary),
-                        ),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return l10n.pleaseEnterAdminPhone;
-                        }
-                        if (v.trim().length < 10) {
-                          return l10n.invalidPhoneNumber;
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Email
-                    TextFormField(
-                      controller: _emailController,
-                      textInputAction: TextInputAction.done,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        labelText: l10n.adminEmail,
-                        prefixIcon: Icon(
-                          Icons.email_rounded,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest,
-                        border: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.primary),
-                        ),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) {
-                          return l10n.pleaseEnterAdminEmail;
-                        }
-                        if (!RegExp(
-                          r'^[^@]+@[^@]+\.[^@]+',
-                        ).hasMatch(v.trim())) {
-                          return l10n.invalidEmail;
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Organization Dropdown
-                    Text(
-                      'المنظمة',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: _organizations.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            )
-                          : DropdownButtonFormField<String>(
-                              initialValue: _selectedOrgUID,
-                              decoration: InputDecoration(
-                                prefixIcon: Icon(
-                                  Icons.corporate_fare_rounded,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                              ),
-                              hint: const Text('اختر المنظمة'),
-                              items: _organizations.map((org) {
-                                return DropdownMenuItem<String>(
-                                  value: org['uid'] as String,
-                                  child: Text(
-                                    org['name'] as String? ??
-                                        org['uid'] as String,
+                        child: _organizations.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                   ),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                setState(() {
-                                  _selectedOrgUID = val;
-                                  _selectedCompanyUID = null;
-                                  _selectedCompanyName = null;
-                                  _companies = [];
-                                });
-                                if (val != null && _selectedRole == 'hr') {
-                                  context.read<CreateAdminBloc>().add(
-                                    LoadCompaniesForOrgRequested(organizationUID: val),
-                                  );
-                                }
-                              },
-                            ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Role Selector
-                    Text(
-                      'نوع المستخدم',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        children: [
-                          _RoleTile(
-                            title: 'تسويق الفروع',
-                            subtitle: l10n.roleBranchMarketing,
-                            icon: Icons.campaign_rounded,
-                            value: 'marketing',
-                            isSelected: _selectedRole == 'marketing',
-                            onTap: () {
-                              setState(() => _selectedRole = 'marketing');
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: colorScheme.outline.withValues(alpha: 0.3),
-                          ),
-                          _RoleTile(
-                            title: 'مدير تسويق الفروع',
-                            subtitle: l10n.roleBranchesMarketingManager,
-                            icon: Icons.storefront_rounded,
-                            value: 'branches_marketing',
-                            isSelected: _selectedRole == 'branches_marketing',
-                            onTap: () {
-                              setState(() => _selectedRole = 'branches_marketing');
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: colorScheme.outline.withValues(alpha: 0.3),
-                          ),
-                          _RoleTile(
-                            title: 'تسويق العروض',
-                            subtitle: l10n.roleMarketingPromotion,
-                            icon: Icons.photo_library_rounded,
-                            value: 'marketing_promotion',
-                            isSelected: _selectedRole == 'marketing_promotion',
-                            onTap: () {
-                              setState(() => _selectedRole = 'marketing_promotion');
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: colorScheme.outline.withValues(alpha: 0.3),
-                          ),
-
-                          _RoleTile(
-                            title: 'مدير عام',
-                            subtitle: 'Organization Admin',
-                            icon: Icons.corporate_fare_rounded,
-                            value: 'organization-admin',
-                            isSelected: _selectedRole == 'organization-admin',
-                            onTap: () {
-                              setState(
-                                () => _selectedRole = 'organization-admin',
-                              );
-                            },
-                          ),
-                          if ((widget.currentDelegate?.role ?? widget.currentUserRole) != UserRole.technicalSupport) ...[
-                            Divider(
-                              height: 1,
-                              color: colorScheme.outline.withValues(alpha: 0.3),
-                            ),
-                            _RoleTile(
-                              title: 'مدير النظام الفائق',
-                              subtitle: 'Super Admin - كامل الصلاحيات',
-                              icon: Icons.verified_user_rounded,
-                              value: 'super-admin',
-                              isSelected: _selectedRole == 'super-admin',
-                              onTap: () {
-                                setState(() => _selectedRole = 'super-admin');
-                              },
-                            ),
-                            Divider(
-                              height: 1,
-                              color: colorScheme.outline.withValues(alpha: 0.3),
-                            ),
-                            _RoleTile(
-                              title: 'دعم فني',
-                              subtitle: 'Technical Support',
-                              icon: Icons.support_agent_rounded,
-                              value: 'technical_support',
-                              isSelected: _selectedRole == 'technical_support',
-                              onTap: () {
-                                setState(() => _selectedRole = 'technical_support');
-                              },
-                            ),
-                            Divider(
-                              height: 1,
-                              color: colorScheme.outline.withValues(alpha: 0.3),
-                            ),
-                            _RoleTile(
-                              title: 'محاسب / إدارة الحسابات',
-                              subtitle: 'Accountant - الرقابة والتقارير المالية',
-                              icon: Icons.account_balance_wallet_rounded,
-                              value: 'accountant',
-                              isSelected: _selectedRole == 'accountant',
-                              onTap: () {
-                                setState(() => _selectedRole = 'accountant');
-                              },
-                            ),
-                            Divider(
-                              height: 1,
-                              color: colorScheme.outline.withValues(alpha: 0.3),
-                            ),
-                            _RoleTile(
-                              title: 'مسؤول موارد بشرية (HR)',
-                              subtitle: 'HR Admin - إدارة الحضور والصور ومناديب الشركة',
-                              icon: Icons.badge_rounded,
-                              value: 'hr',
-                              isSelected: _selectedRole == 'hr',
-                              onTap: () {
-                                setState(() {
-                                  _selectedRole = 'hr';
-                                  if (_selectedOrgUID != null && _companies.isEmpty) {
-                                    context.read<CreateAdminBloc>().add(
-                                      LoadCompaniesForOrgRequested(organizationUID: _selectedOrgUID!),
-                                    );
-                                  }
-                                });
-                              },
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (_selectedRole == 'hr') ...[
-                      const SizedBox(height: 24),
-                      _buildHRCompanySection(context, colorScheme),
-                    ],
-                    const SizedBox(height: 40),
-
-                    // Submit Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: FilledButton.icon(
-                        onPressed: isLoading ? null : _submitForm,
-                        icon: const Icon(Icons.person_add_rounded),
-                        label: isLoading
-                            ? SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  color: colorScheme.onPrimary,
-                                  strokeWidth: 2,
                                 ),
                               )
-                            : Text(
-                                l10n.createAdmin,
-                                style: GoogleFonts.cairo(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  height: 1.2,
+                            : DropdownButtonFormField<String>(
+                                initialValue: _selectedOrgUID,
+                                decoration: InputDecoration(
+                                  prefixIcon: Icon(
+                                    Icons.corporate_fare_rounded,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                ),
+                                hint: const Text('اختر المنظمة'),
+                                items: _organizations.map((org) {
+                                  return DropdownMenuItem<String>(
+                                    value: org['uid'] as String,
+                                    child: Text(
+                                      org['name'] as String? ??
+                                          org['uid'] as String,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  setState(() {
+                                    _selectedOrgUID = val;
+                                    _selectedCompanyUID = null;
+                                    _selectedCompanyName = null;
+                                    _companies = [];
+                                  });
+                                  if (val != null && _selectedRole == 'hr') {
+                                    context.read<CreateAdminBloc>().add(
+                                      LoadCompaniesForOrgRequested(
+                                        organizationUID: val,
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Role Selector
+                      Text(
+                        'نوع المستخدم',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          children: [
+                            _RoleTile(
+                              title: 'تسويق الفروع',
+                              subtitle: l10n.roleBranchMarketing,
+                              icon: Icons.campaign_rounded,
+                              value: 'marketing',
+                              isSelected: _selectedRole == 'marketing',
+                              onTap: () {
+                                setState(() => _selectedRole = 'marketing');
+                              },
+                            ),
+                            Divider(
+                              height: 1,
+                              color: colorScheme.outline.withValues(alpha: 0.3),
+                            ),
+                            _RoleTile(
+                              title: 'مدير تسويق الفروع',
+                              subtitle: l10n.roleBranchesMarketingManager,
+                              icon: Icons.storefront_rounded,
+                              value: 'branches_marketing',
+                              isSelected: _selectedRole == 'branches_marketing',
+                              onTap: () {
+                                setState(
+                                  () => _selectedRole = 'branches_marketing',
+                                );
+                              },
+                            ),
+                            Divider(
+                              height: 1,
+                              color: colorScheme.outline.withValues(alpha: 0.3),
+                            ),
+                            _RoleTile(
+                              title: 'تسويق العروض',
+                              subtitle: l10n.roleMarketingPromotion,
+                              icon: Icons.photo_library_rounded,
+                              value: 'marketing_promotion',
+                              isSelected:
+                                  _selectedRole == 'marketing_promotion',
+                              onTap: () {
+                                setState(
+                                  () => _selectedRole = 'marketing_promotion',
+                                );
+                              },
+                            ),
+                            Divider(
+                              height: 1,
+                              color: colorScheme.outline.withValues(alpha: 0.3),
+                            ),
+
+                            _RoleTile(
+                              title: 'مدير عام',
+                              subtitle: 'Organization Admin',
+                              icon: Icons.corporate_fare_rounded,
+                              value: 'organization-admin',
+                              isSelected: _selectedRole == 'organization-admin',
+                              onTap: () {
+                                setState(
+                                  () => _selectedRole = 'organization-admin',
+                                );
+                              },
+                            ),
+                            if ((widget.currentDelegate?.role ??
+                                    widget.currentUserRole) !=
+                                UserRole.technicalSupport) ...[
+                              Divider(
+                                height: 1,
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.3,
                                 ),
                               ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: colorScheme.onPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(27),
+                              _RoleTile(
+                                title: 'مدير النظام الفائق',
+                                subtitle: 'Super Admin - كامل الصلاحيات',
+                                icon: Icons.verified_user_rounded,
+                                value: 'super-admin',
+                                isSelected: _selectedRole == 'super-admin',
+                                onTap: () {
+                                  setState(() => _selectedRole = 'super-admin');
+                                },
+                              ),
+                              Divider(
+                                height: 1,
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                              _RoleTile(
+                                title: 'دعم فني',
+                                subtitle: 'Technical Support',
+                                icon: Icons.support_agent_rounded,
+                                value: 'technical_support',
+                                isSelected:
+                                    _selectedRole == 'technical_support',
+                                onTap: () {
+                                  setState(
+                                    () => _selectedRole = 'technical_support',
+                                  );
+                                },
+                              ),
+                              Divider(
+                                height: 1,
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                              _RoleTile(
+                                title: 'محاسب / إدارة الحسابات',
+                                subtitle:
+                                    'Accountant - الرقابة والتقارير المالية',
+                                icon: Icons.account_balance_wallet_rounded,
+                                value: 'accountant',
+                                isSelected: _selectedRole == 'accountant',
+                                onTap: () {
+                                  setState(() => _selectedRole = 'accountant');
+                                },
+                              ),
+                              Divider(
+                                height: 1,
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                              _RoleTile(
+                                title: 'مسؤول موارد بشرية (HR)',
+                                subtitle:
+                                    'HR Admin - إدارة الحضور والصور ومناديب الشركة',
+                                icon: Icons.badge_rounded,
+                                value: 'hr',
+                                isSelected: _selectedRole == 'hr',
+                                onTap: () {
+                                  setState(() {
+                                    _selectedRole = 'hr';
+                                    if (_selectedOrgUID != null &&
+                                        _companies.isEmpty) {
+                                      context.read<CreateAdminBloc>().add(
+                                        LoadCompaniesForOrgRequested(
+                                          organizationUID: _selectedOrgUID!,
+                                        ),
+                                      );
+                                    }
+                                  });
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (_selectedRole == 'hr') ...[
+                        const SizedBox(height: 24),
+                        _buildHRCompanySection(context, colorScheme),
+                      ],
+                      const SizedBox(height: 40),
+
+                      // Submit Button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton.icon(
+                          key: const Key('create_admin_submit'),
+                          onPressed: isLoading ? null : _submitForm,
+                          icon: const Icon(Icons.person_add_rounded),
+                          label: isLoading
+                              ? SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    color: colorScheme.onPrimary,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  l10n.createAdmin,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.2,
+                                  ),
+                                ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(27),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 48),
-                  ],
+                      const SizedBox(height: 48),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -705,19 +741,27 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
             InkWell(
               onTap: () {
                 if (_selectedOrgUID == null || _selectedOrgUID!.isEmpty) {
-                  showTashilSnackBar(context, 'يرجى اختيار المنظمة أولاً لعرض شركاتها');
+                  showTashilSnackBar(
+                    context,
+                    'يرجى اختيار المنظمة أولاً لعرض شركاتها',
+                  );
                   return;
                 }
                 if (_companies.isEmpty) {
                   context.read<CreateAdminBloc>().add(
-                    LoadCompaniesForOrgRequested(organizationUID: _selectedOrgUID!),
+                    LoadCompaniesForOrgRequested(
+                      organizationUID: _selectedOrgUID!,
+                    ),
                   );
                 }
                 _openCompanySearchModal(context, colorScheme);
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
@@ -744,7 +788,8 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _selectedCompanyName ?? 'انقر للبحث واختيار الشركة...',
+                            _selectedCompanyName ??
+                                'انقر للبحث واختيار الشركة...',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: _selectedCompanyUID != null
@@ -784,7 +829,8 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
             controller: _jobTitleController,
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
-              labelText: 'المسمى الوظيفي (مثال: مدير الموارد البشرية / أخصائي HR)',
+              labelText:
+                  'المسمى الوظيفي (مثال: مدير الموارد البشرية / أخصائي HR)',
               prefixIcon: Icon(
                 Icons.badge_outlined,
                 color: colorScheme.onSurfaceVariant,
@@ -821,9 +867,12 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
             final filtered = _companies.where((comp) {
               final name = (comp['name'] as String? ?? '').toLowerCase();
               final code = comp['code']?.toString().toLowerCase() ?? '';
-              final codeOrg = comp['companyCodeInOrg']?.toString().toLowerCase() ?? '';
+              final codeOrg =
+                  comp['companyCodeInOrg']?.toString().toLowerCase() ?? '';
               final q = searchQuery.toLowerCase();
-              return name.contains(q) || code.contains(q) || codeOrg.contains(q);
+              return name.contains(q) ||
+                  code.contains(q) ||
+                  codeOrg.contains(q);
             }).toList();
 
             return DraggableScrollableSheet(
@@ -839,7 +888,10 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.business_rounded, color: colorScheme.primary),
+                          Icon(
+                            Icons.business_rounded,
+                            color: colorScheme.primary,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -888,7 +940,9 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                                   searchQuery.isEmpty
                                       ? 'لا توجد شركات مسجلة في هذه المنظمة'
                                       : 'لم يتم العثور على شركات تطابق "$searchQuery"',
-                                  style: TextStyle(color: colorScheme.onSurfaceVariant),
+                                  style: TextStyle(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               )
                             : ListView.separated(
@@ -896,13 +950,21 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                                 itemCount: filtered.length,
                                 separatorBuilder: (_, index) => Divider(
                                   height: 1,
-                                  color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.3,
+                                  ),
                                 ),
                                 itemBuilder: (itemCtx, index) {
                                   final comp = filtered[index];
-                                  final name = comp['name'] as String? ?? 'شركة بدون اسم';
-                                  final code = comp['code'] ?? comp['companyCodeInOrg'] ?? '';
-                                  final isSelected = comp['uid'] == _selectedCompanyUID;
+                                  final name =
+                                      comp['name'] as String? ??
+                                      'شركة بدون اسم';
+                                  final code =
+                                      comp['code'] ??
+                                      comp['companyCodeInOrg'] ??
+                                      '';
+                                  final isSelected =
+                                      comp['uid'] == _selectedCompanyUID;
 
                                   return ListTile(
                                     leading: CircleAvatar(
@@ -939,7 +1001,8 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                                     ),
                                     onTap: () {
                                       setState(() {
-                                        _selectedCompanyUID = comp['uid'] as String?;
+                                        _selectedCompanyUID =
+                                            comp['uid'] as String?;
                                         _selectedCompanyName = name;
                                       });
                                       Navigator.pop(modalCtx);

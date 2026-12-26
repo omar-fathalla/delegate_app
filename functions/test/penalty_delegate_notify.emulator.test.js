@@ -5,16 +5,17 @@
  *
  *   npm run test:rules:tas365-penalty-notify
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("one delegate notification per penalty event", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas365"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas365"});
   const {notifyPenaltyChange} = require("../lib/penalty_delegate_notify");
-  const db = admin.firestore();
-  const ts = admin.firestore.Timestamp.fromMillis(Date.now());
+  const db = getFirestore();
+  const ts = Timestamp.fromMillis(Date.now());
   const base = {title: "تأخير", fineAmount: 100, targetDelegateId: "tas365-d1", organizationId: "tas365-o1",
     companyId: "tas365-c1", createdByName: "Fake Supervisor"};
   const marked = (status) => ({...base, status, updatedAt: ts, notifyByServerAt: ts});
@@ -38,7 +39,7 @@ test("one delegate notification per penalty event", {skip: !live}, async () => {
 
   // Old app: it wrote its own notification for the delegate, the server does not add one.
   await db.collection("notifications").add({penaltyId: "tas365-p3", delegateUid: "tas365-d1", type: "penalty",
-    title: "اعتماد وصدور غرامة رسمية", createdAt: admin.firestore.FieldValue.serverTimestamp()});
+    title: "اعتماد وصدور غرامة رسمية", createdAt: FieldValue.serverTimestamp()});
   const res = await notifyPenaltyChange(db, "tas365-p3", pending, {...base, status: "ISSUED", updatedAt: ts}, opts);
   assert.equal(res.delegate, false);
   assert.equal(await count("tas365-p3"), 1);

@@ -10,14 +10,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockFirebaseFirestore extends Mock implements FirebaseFirestore {}
+
 class MockFirebaseStorage extends Mock implements FirebaseStorage {}
-class MockCollectionReference extends Mock implements CollectionReference<Map<String, dynamic>> {}
-class MockDocumentReference extends Mock implements DocumentReference<Map<String, dynamic>> {}
-class MockQuerySnapshot extends Mock implements QuerySnapshot<Map<String, dynamic>> {}
-class MockQueryDocumentSnapshot extends Mock implements QueryDocumentSnapshot<Map<String, dynamic>> {}
+
+class MockCollectionReference extends Mock
+    implements CollectionReference<Map<String, dynamic>> {}
+
+class MockDocumentReference extends Mock
+    implements DocumentReference<Map<String, dynamic>> {}
+
+class MockQuerySnapshot extends Mock
+    implements QuerySnapshot<Map<String, dynamic>> {}
+
+class MockQueryDocumentSnapshot extends Mock
+    implements QueryDocumentSnapshot<Map<String, dynamic>> {}
+
 class MockQuery extends Mock implements Query<Map<String, dynamic>> {}
+
 class MockReference extends Mock implements Reference {}
+
 class MockTaskSnapshot extends Mock implements TaskSnapshot {}
+
 class MockFile extends Mock implements File {}
 
 class FakeUploadTask extends Fake implements UploadTask {
@@ -28,7 +41,10 @@ class FakeUploadTask extends Fake implements UploadTask {
   FakeUploadTask(this.snapshot, {this.shouldThrow = false});
 
   @override
-  Future<S> then<S>(FutureOr<S> Function(TaskSnapshot) onValue, {Function? onError}) async {
+  Future<S> then<S>(
+    FutureOr<S> Function(TaskSnapshot) onValue, {
+    Function? onError,
+  }) async {
     if (shouldThrow) {
       if (onError != null) {
         return onError(Exception('Upload failed'));
@@ -59,19 +75,21 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const GetOptions());
-    registerFallbackValue(PenaltyModel(
-      penaltyId: 'test_id',
-      companyId: 'company_123',
-      companyName: 'Test Company',
-      createdById: 'admin_123',
-      createdByName: 'Admin Name',
-      title: 'Test Penalty',
-      category: ViolationCategory.dataMissing,
-      incidentDescription: 'Missing data in form',
-      fineAmount: 50.0,
-      createdAt: tDate,
-      updatedAt: tDate,
-    ));
+    registerFallbackValue(
+      PenaltyModel(
+        penaltyId: 'test_id',
+        companyId: 'company_123',
+        companyName: 'Test Company',
+        createdById: 'admin_123',
+        createdByName: 'Admin Name',
+        title: 'Test Penalty',
+        category: ViolationCategory.dataMissing,
+        incidentDescription: 'Missing data in form',
+        fineAmount: 50.0,
+        createdAt: tDate,
+        updatedAt: tDate,
+      ),
+    );
     registerFallbackValue(File('test.jpg'));
   });
 
@@ -93,12 +111,22 @@ void main() {
     when(() => emptySnap.docs).thenReturn([]);
     final mockRulesRef = MockCollectionReference();
     final mockRulesQuery = MockQuery();
-    when(() => mockFirestore.collection(any())).thenReturn(mockCollectionReference);
-    when(() => mockFirestore.collection('penalty_rules')).thenReturn(mockRulesRef);
-    when(() => mockRulesRef.where(any(), isEqualTo: any(named: 'isEqualTo'))).thenReturn(mockRulesQuery);
+    when(
+      () => mockFirestore.collection(any()),
+    ).thenReturn(mockCollectionReference);
+    when(
+      () => mockFirestore.collection('penalty_rules'),
+    ).thenReturn(mockRulesRef);
+    when(
+      () => mockRulesRef.where(any(), isEqualTo: any(named: 'isEqualTo')),
+    ).thenReturn(mockRulesQuery);
     when(() => mockRulesQuery.get(any())).thenAnswer((_) async => emptySnap);
-    when(() => mockCollectionReference.doc(any())).thenReturn(mockDocumentReference);
-    when(() => mockCollectionReference.get(any())).thenAnswer((_) async => emptySnap);
+    when(
+      () => mockCollectionReference.doc(any()),
+    ).thenReturn(mockDocumentReference);
+    when(
+      () => mockCollectionReference.get(any()),
+    ).thenAnswer((_) async => emptySnap);
     when(() => mockQuery.get(any())).thenAnswer((_) async => emptySnap);
   });
 
@@ -131,10 +159,21 @@ void main() {
       verify(() => mockDocumentReference.set(any())).called(1);
     });
 
+    test('TAS-1138: writes no notification, the server does', () async {
+      when(() => mockDocumentReference.id).thenReturn('test_id');
+      when(() => mockDocumentReference.set(any())).thenAnswer((_) async {});
+
+      await dataSource.createPenalty(tPenaltyModel);
+
+      verifyNever(() => mockFirestore.collection('notifications'));
+      verifyNever(() => mockFirestore.collection('users'));
+    });
+
     test('should throw ServerException on FirebaseException', () async {
       when(() => mockDocumentReference.id).thenReturn('test_id');
-      when(() => mockDocumentReference.set(any()))
-          .thenThrow(FirebaseException(plugin: 'firestore'));
+      when(
+        () => mockDocumentReference.set(any()),
+      ).thenThrow(FirebaseException(plugin: 'firestore'));
 
       final call = dataSource.createPenalty;
 
@@ -144,11 +183,19 @@ void main() {
 
   group('getCompanyPenalties', () {
     test('should return list of PenaltyModel when successful', () async {
-      when(() => mockCollectionReference.where('companyId', isEqualTo: 'company_123'))
-          .thenReturn(mockQuery);
-      when(() => mockQuery.get(any())).thenAnswer((_) async => mockQuerySnapshot);
-      when(() => mockQuerySnapshot.docs).thenReturn([mockQueryDocumentSnapshot]);
-      
+      when(
+        () => mockCollectionReference.where(
+          'companyId',
+          isEqualTo: 'company_123',
+        ),
+      ).thenReturn(mockQuery);
+      when(
+        () => mockQuery.get(any()),
+      ).thenAnswer((_) async => mockQuerySnapshot);
+      when(
+        () => mockQuerySnapshot.docs,
+      ).thenReturn([mockQueryDocumentSnapshot]);
+
       when(() => mockQueryDocumentSnapshot.id).thenReturn('test_id');
       when(() => mockQueryDocumentSnapshot.data()).thenReturn({
         'companyId': 'company_123',
@@ -172,10 +219,13 @@ void main() {
     });
 
     test('should propagate generic exception', () async {
-      when(() => mockCollectionReference.where('companyId', isEqualTo: 'company_123'))
-          .thenReturn(mockQuery);
-      when(() => mockQuery.get(any()))
-          .thenThrow(Exception('generic'));
+      when(
+        () => mockCollectionReference.where(
+          'companyId',
+          isEqualTo: 'company_123',
+        ),
+      ).thenReturn(mockQuery);
+      when(() => mockQuery.get(any())).thenThrow(Exception('generic'));
 
       expect(
         () => dataSource.getCompanyPenalties('company_123'),
@@ -184,10 +234,15 @@ void main() {
     });
 
     test('should throw ServerException on FirebaseException', () async {
-      when(() => mockCollectionReference.where('companyId', isEqualTo: 'company_123'))
-          .thenReturn(mockQuery);
-      when(() => mockQuery.get(any()))
-          .thenThrow(FirebaseException(plugin: 'firestore'));
+      when(
+        () => mockCollectionReference.where(
+          'companyId',
+          isEqualTo: 'company_123',
+        ),
+      ).thenReturn(mockQuery);
+      when(
+        () => mockQuery.get(any()),
+      ).thenThrow(FirebaseException(plugin: 'firestore'));
 
       final call = dataSource.getCompanyPenalties;
 
@@ -197,9 +252,13 @@ void main() {
 
   group('getAllPenalties', () {
     test('should return list of PenaltyModel when successful', () async {
-      when(() => mockCollectionReference.get(any())).thenAnswer((_) async => mockQuerySnapshot);
-      when(() => mockQuerySnapshot.docs).thenReturn([mockQueryDocumentSnapshot]);
-      
+      when(
+        () => mockCollectionReference.get(any()),
+      ).thenAnswer((_) async => mockQuerySnapshot);
+      when(
+        () => mockQuerySnapshot.docs,
+      ).thenReturn([mockQueryDocumentSnapshot]);
+
       when(() => mockQueryDocumentSnapshot.id).thenReturn('test_id');
       when(() => mockQueryDocumentSnapshot.data()).thenReturn({
         'companyId': 'company_123',
@@ -223,8 +282,9 @@ void main() {
     });
 
     test('should return empty list on generic exception', () async {
-      when(() => mockCollectionReference.get(any()))
-          .thenThrow(Exception('generic'));
+      when(
+        () => mockCollectionReference.get(any()),
+      ).thenThrow(Exception('generic'));
 
       final result = await dataSource.getAllPenalties();
 
@@ -232,8 +292,9 @@ void main() {
     });
 
     test('should throw ServerException on FirebaseException', () async {
-      when(() => mockCollectionReference.get(any()))
-          .thenThrow(FirebaseException(plugin: 'firestore'));
+      when(
+        () => mockCollectionReference.get(any()),
+      ).thenThrow(FirebaseException(plugin: 'firestore'));
 
       final call = dataSource.getAllPenalties;
 
@@ -244,21 +305,37 @@ void main() {
   group('updatePenaltyStatus', () {
     test('should update status successfully', () async {
       when(() => mockDocumentReference.update(any())).thenAnswer((_) async {});
-      when(() => mockDocumentReference.get()).thenAnswer((_) async => mockQueryDocumentSnapshot);
+      when(
+        () => mockDocumentReference.get(),
+      ).thenAnswer((_) async => mockQueryDocumentSnapshot);
       when(() => mockQueryDocumentSnapshot.exists).thenReturn(false);
 
-      await dataSource.updatePenaltyStatus(penaltyId: 'test_id', status: PenaltyStatus.acknowledged);
+      await dataSource.updatePenaltyStatus(
+        penaltyId: 'test_id',
+        status: PenaltyStatus.acknowledged,
+      );
 
-      verify(() => mockFirestore.collection('penalties')).called(greaterThanOrEqualTo(1));
-      verify(() => mockCollectionReference.doc('test_id')).called(greaterThanOrEqualTo(1));
+      verify(
+        () => mockFirestore.collection('penalties'),
+      ).called(greaterThanOrEqualTo(1));
+      verify(
+        () => mockCollectionReference.doc('test_id'),
+      ).called(greaterThanOrEqualTo(1));
       verify(() => mockDocumentReference.update(any())).called(1);
     });
 
     test('should throw ServerException on exception', () async {
-      when(() => mockDocumentReference.update(any()))
-          .thenThrow(FirebaseException(plugin: 'firestore'));
+      when(
+        () => mockDocumentReference.update(any()),
+      ).thenThrow(FirebaseException(plugin: 'firestore'));
 
-      expect(() => dataSource.updatePenaltyStatus(penaltyId: 'test_id', status: PenaltyStatus.acknowledged), throwsA(isA<ServerException>()));
+      expect(
+        () => dataSource.updatePenaltyStatus(
+          penaltyId: 'test_id',
+          status: PenaltyStatus.acknowledged,
+        ),
+        throwsA(isA<ServerException>()),
+      );
     });
   });
 
@@ -283,26 +360,46 @@ void main() {
       mockFile = MockFile();
 
       when(() => mockStorage.ref()).thenReturn(mockRootReference);
-      when(() => mockRootReference.child('penalties')).thenReturn(mockPenaltiesReference);
-      when(() => mockPenaltiesReference.child('coA')).thenReturn(mockCompanyReference);
-      when(() => mockCompanyReference.child('evidence')).thenReturn(mockEvidenceReference);
-      when(() => mockEvidenceReference.child(any())).thenReturn(mockIdReference);
+      when(
+        () => mockRootReference.child('penalties'),
+      ).thenReturn(mockPenaltiesReference);
+      when(
+        () => mockPenaltiesReference.child('coA'),
+      ).thenReturn(mockCompanyReference);
+      when(
+        () => mockCompanyReference.child('evidence'),
+      ).thenReturn(mockEvidenceReference);
+      when(
+        () => mockEvidenceReference.child(any()),
+      ).thenReturn(mockIdReference);
       when(() => mockIdReference.child(any())).thenReturn(mockFileReference);
-      
+
       when(() => mockFile.path).thenReturn('/path/to/my_image.jpg');
     });
 
     test('should return EvidenceFile on success', () async {
-      when(() => mockFileReference.putFile(any())).thenAnswer((_) => FakeUploadTask(mockTaskSnapshot));
+      when(
+        () => mockFileReference.putFile(any()),
+      ).thenAnswer((_) => FakeUploadTask(mockTaskSnapshot));
       when(() => mockTaskSnapshot.ref).thenReturn(mockFileReference);
-      when(() => mockFileReference.getDownloadURL()).thenAnswer((_) async => 'http://test.com/my_image.jpg');
-      when(() => mockFileReference.fullPath)
-          .thenReturn('penalties/coA/evidence/test_id/1_my_image.jpg');
+      when(
+        () => mockFileReference.getDownloadURL(),
+      ).thenAnswer((_) async => 'http://test.com/my_image.jpg');
+      when(
+        () => mockFileReference.fullPath,
+      ).thenReturn('penalties/coA/evidence/test_id/1_my_image.jpg');
 
-      final result = await dataSource.uploadEvidenceFile(file: mockFile, penaltyId: 'test_id', companyId: 'coA');
+      final result = await dataSource.uploadEvidenceFile(
+        file: mockFile,
+        penaltyId: 'test_id',
+        companyId: 'coA',
+      );
 
       // TAS-42: the object path is kept; the URL only for old app versions.
-      expect(result.fileUrl, equals('penalties/coA/evidence/test_id/1_my_image.jpg'));
+      expect(
+        result.fileUrl,
+        equals('penalties/coA/evidence/test_id/1_my_image.jpg'),
+      );
       expect(result.legacyUrl, equals('http://test.com/my_image.jpg'));
       expect(result.toJson()['filePath'], result.fileUrl);
       expect(result.fileName, equals('my_image.jpg'));
@@ -314,12 +411,18 @@ void main() {
 
       final call = dataSource.uploadEvidenceFile;
 
-      expect(() => call(file: mockFile, penaltyId: 'test_id', companyId: 'coA'), throwsA(isA<ServerException>()));
+      expect(
+        () => call(file: mockFile, penaltyId: 'test_id', companyId: 'coA'),
+        throwsA(isA<ServerException>()),
+      );
     });
 
     test('should throw ServerException when companyId is empty', () async {
       final call = dataSource.uploadEvidenceFile;
-      expect(() => call(file: mockFile, penaltyId: 'test_id', companyId: ''), throwsA(isA<ServerException>()));
+      expect(
+        () => call(file: mockFile, penaltyId: 'test_id', companyId: ''),
+        throwsA(isA<ServerException>()),
+      );
     });
   });
 }

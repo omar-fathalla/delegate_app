@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
@@ -384,13 +385,14 @@ class _TaskCard extends StatelessWidget {
     final dueIn = DateUtils.dateOnly(task.dueDate).difference(today).inDays;
     // The date stays short on the end side; how near it is goes under it
     // (a long word there squeezed the title).
-    final String dueValue = DateFormat(
-      'd MMM',
-      locale,
-    ).format(open ? task.dueDate : (task.completedAt ?? task.dueDate));
-    final String dueCaption = !open
-        ? ''
-        : overdue > 0
+    final day = DateFormat('d MMM', locale);
+    final String dueValue = day.format(task.dueDate);
+    // TAS-1108: only a real finish time reads «اتنفذت». An old finished task
+    // without one, or a cancelled task, shows no date.
+    final doneAt = task.status == TaskStatus.completed
+        ? task.completedAt
+        : null;
+    final String dueCaption = overdue > 0
         ? l10n.taskLateBy(overdue)
         : dueIn == 0
         ? l10n.today
@@ -398,6 +400,9 @@ class _TaskCard extends StatelessWidget {
 
     final next = switch (task.status) {
       TaskStatus.pending => TaskStatus.inProgress,
+      // TAS-1105: no quick «تم» while required steps are left; the details
+      // screen says which.
+      TaskStatus.inProgress when !task.checklistAllowsDone => null,
       TaskStatus.inProgress => TaskStatus.completed,
       _ => null,
     };
@@ -441,6 +446,11 @@ class _TaskCard extends StatelessWidget {
       subtitle: task.description,
       labels: [
         _StatusSmallChip(status: task.status),
+        if (task.hasChecklist)
+          TaskChecklistProgressLabel(
+            key: ValueKey('task_checklist_progress_${task.uid}'),
+            items: task.checklist,
+          ),
         if (task.priority == TaskPriority.high && open)
           SummaryLabel(
             l10n.high,
@@ -458,11 +468,18 @@ class _TaskCard extends StatelessWidget {
       // The date and the sender go across the card under a divider, so the
       // title keeps the width (a big date on the end squeezed it).
       facts: [
-        SummaryFact(
-          icon: open ? Symbols.event_rounded : Symbols.task_alt_rounded,
-          label: open ? l10n.taskDueDate : l10n.taskDoneAt,
-          value: open ? '$dueValue • $dueCaption' : dueValue,
-        ),
+        if (open)
+          SummaryFact(
+            icon: Symbols.event_rounded,
+            label: l10n.taskDueDate,
+            value: '$dueValue • $dueCaption',
+          )
+        else if (doneAt != null)
+          SummaryFact(
+            icon: Symbols.task_alt_rounded,
+            label: l10n.taskDoneAt,
+            value: day.format(doneAt),
+          ),
         if (task.createdByName.trim().isNotEmpty)
           SummaryFact(
             icon: Symbols.person_rounded,

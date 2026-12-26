@@ -5,6 +5,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas361b "node --test functions/test/attendance_callables.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -13,10 +15,9 @@ const ORG = "seed-fake-tas361b-org";
 const CO = "seed-fake-tas361b-co";
 
 test("check-in, refusals, idempotent retry, check-out outside flagged", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas361b"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas361b"});
   const {delegateCheckIn, delegateCheckOut} = require("../lib/attendance_callables");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   await db.doc(`organizations/${ORG}/branches/b1`)
     .set({name: "Fake Alpha", location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100});

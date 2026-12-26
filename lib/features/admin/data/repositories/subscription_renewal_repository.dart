@@ -48,8 +48,6 @@ class SubscriptionRenewalRepository {
   late bool _resolvedEnabled = _advanceRenewalEnabled ?? AppEnv.isDev;
   late int _resolvedDays = _advanceRenewalDays;
 
-  bool get _advanceFlag => _resolvedEnabled;
-
   bool isAdvanceRenewalOpen([DateTime? at]) =>
       SubscriptionCycleHelper.isAdvanceRenewalOpen(
         at ?? _clock(),
@@ -75,7 +73,7 @@ class SubscriptionRenewalRepository {
   /// Falls back to the ENV=dev default (enabled, 60 days) or prod off.
   Future<void> refreshAdvanceConfig() async {
     if (_advanceRenewalEnabled != null) {
-      _resolvedEnabled = _advanceRenewalEnabled!;
+      _resolvedEnabled = _advanceRenewalEnabled;
       _resolvedDays = _advanceRenewalDays;
       return;
     }
@@ -328,9 +326,10 @@ class SubscriptionRenewalRepository {
     final isAdvancePeriod = period != current;
     if (!isAdvancePeriod &&
         SubscriptionCycleHelper.isFreePromotionActive(now, companyUID)) {
-      return const Left(
+      // TAS-939: the last free day from config/subscriptions.
+      return Left(
         ServerFailure(
-          'لا حاجة للتجديد خلال فترة العرض المجاني (حتى 31/12/2026).',
+          'لا حاجة للتجديد خلال فترة العرض المجاني (حتى ${SubscriptionCycleHelper.freePromotionLastDayFull}).',
         ),
       );
     }

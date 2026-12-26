@@ -8,6 +8,7 @@ import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:delegate_app/core/widgets/tashil_button_group.dart';
 import 'package:delegate_app/core/widgets/tashil_icon_button.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
@@ -15,9 +16,13 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_regularization_panel.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/attendance_regularization_widgets.dart';
+import 'package:delegate_app/features/hr/data/attendance_regularization.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+
 /// نموذج سجل تعديل الحضور والانصراف الإداري
 class AttendanceAdjustmentRecord {
   final String id;
@@ -76,12 +81,15 @@ class AttendanceAdjustmentRecord {
     required this.adjustedAt,
   });
 
-  factory AttendanceAdjustmentRecord.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory AttendanceAdjustmentRecord.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final data = doc.data() ?? {};
 
     DateTime toDate(dynamic value, [DateTime? fallback]) {
       if (value is Timestamp) return value.toDate();
-      if (value is String) return DateTime.tryParse(value) ?? (fallback ?? DateTime.now());
+      if (value is String)
+        return DateTime.tryParse(value) ?? (fallback ?? DateTime.now());
       return fallback ?? DateTime.now();
     }
 
@@ -90,29 +98,59 @@ class AttendanceAdjustmentRecord {
       companyUID: data['companyUID']?.toString() ?? '',
       organizationUID: data['organizationUID']?.toString() ?? '',
       delegateUID: data['delegateUID']?.toString() ?? '',
-      delegateName: data['delegateName']?.toString() ?? 'غير معروف',
+      delegateName: data['delegateName']?.toString() ?? '',
       delegatePhotoUrl: data['delegatePhotoUrl']?.toString(),
       delegatePhone: data['delegatePhone']?.toString() ?? '',
       delegateRole: data['delegateRole']?.toString() ?? '',
-      branchName: data['branchName']?.toString() ?? 'غير محدد',
+      branchName: data['branchName']?.toString() ?? '',
       attendanceSessionId: data['attendanceSessionId']?.toString() ?? '',
       sessionDate: toDate(data['sessionDate']),
       originalCheckInTime: toDate(data['originalCheckInTime']),
       newCheckInTime: toDate(data['newCheckInTime']),
       wasCheckInModified: data['wasCheckInModified'] == true,
-      originalCheckOutTime: data['originalCheckOutTime'] != null ? toDate(data['originalCheckOutTime']) : null,
-      newCheckOutTime: data['newCheckOutTime'] != null ? toDate(data['newCheckOutTime']) : null,
+      originalCheckOutTime: data['originalCheckOutTime'] != null
+          ? toDate(data['originalCheckOutTime'])
+          : null,
+      newCheckOutTime: data['newCheckOutTime'] != null
+          ? toDate(data['newCheckOutTime'])
+          : null,
       wasCheckOutModified: data['wasCheckOutModified'] == true,
       isNewCheckOutCreated: data['isNewCheckOutCreated'] == true,
-      originalDurationMinutes: (data['originalDurationMinutes'] as num?)?.toInt(),
+      originalDurationMinutes: (data['originalDurationMinutes'] as num?)
+          ?.toInt(),
       newDurationMinutes: (data['newDurationMinutes'] as num?)?.toInt(),
       adjustedByUID: data['adjustedByUID']?.toString() ?? '',
-      adjustedByName: data['adjustedByName']?.toString() ?? 'مسؤول الموارد البشرية',
+      adjustedByName: data['adjustedByName']?.toString() ?? '',
       adjustedByRole: data['adjustedByRole']?.toString() ?? 'HR',
       reason: data['reason']?.toString() ?? 'تصحيح إداري',
       notes: data['notes']?.toString(),
       adjustedAt: toDate(data['adjustedAt']),
     );
+  }
+
+  /// Display texts (TAS-955): the model keeps the stored values; a missing
+  /// one is shown in the app language, never as a hard-coded Arabic default.
+  String branchText(AppLocalizations l10n) =>
+      branchDisplayText(l10n, branchName);
+
+  String delegateNameText(AppLocalizations l10n) =>
+      delegateName.trim().isEmpty ? l10n.hrAttUnknown : delegateName;
+
+  String adjustedByNameText(AppLocalizations l10n) =>
+      adjustedByName.trim().isEmpty ? l10n.hrShellHrOfficer : adjustedByName;
+
+  /// Search on name, phone, branch and admin. Matches the stored values and
+  /// the shown texts, so «Unspecified» finds records without a branch.
+  bool matchesSearch(String query, AppLocalizations l10n) {
+    final q = query.toLowerCase();
+    bool has(String v) => v.toLowerCase().contains(q);
+    return has(delegateName) ||
+        has(delegateNameText(l10n)) ||
+        delegatePhone.contains(q) ||
+        has(branchName) ||
+        has(branchText(l10n)) ||
+        has(adjustedByName) ||
+        has(adjustedByNameText(l10n));
   }
 
   /// فارق مدة العمل بالدقائق (+ أو -)
@@ -166,6 +204,98 @@ String hrAdjustmentsLoadErrorMessage(AppLocalizations l10n, Object error) {
   return l10n.hrLeaveAdjErrGeneric;
 }
 
+/// CSV of the adjustments log in the app language (TAS-955): headers, empty
+/// branch / delegate / admin texts and dates follow [languageCode].
+String buildAttendanceAdjustmentsCsv({
+  required List<AttendanceAdjustmentRecord> records,
+  required AppLocalizations l10n,
+  required String languageCode,
+  required String companyName,
+  required DateTime now,
+}) {
+  DateFormat df(String pattern) => DateFormat(
+    languageCode == 'ar' ? pattern : pattern.replaceAll('،', ','),
+    languageCode,
+  );
+
+  final buffer = StringBuffer();
+  // UTF-8 BOM for Arabic support in Excel
+  buffer.write('\uFEFF');
+
+  buffer.writeln(l10n.hrLeaveAdjCsvTitle);
+  buffer.writeln('${l10n.hrLeaveAdjCsvCompany},"$companyName"');
+  buffer.writeln(
+    '${l10n.hrLeaveAdjCsvExportDate},"${df('yyyy/MM/dd hh:mm a').format(now)}"',
+  );
+  buffer.writeln('${l10n.hrLeaveAdjCsvTotal},"${records.length}"');
+  buffer.writeln('');
+
+  buffer.writeln(l10n.hrLeaveAdjCsvHeader);
+
+  for (final r in records) {
+    final sessionDate = DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate);
+    final inOrig = df('hh:mm a').format(r.originalCheckInTime);
+    final inNew = df('hh:mm a').format(r.newCheckInTime);
+    final outOrig = r.originalCheckOutTime != null
+        ? df('hh:mm a').format(r.originalCheckOutTime!)
+        : l10n.hrLeaveAdjNotRecorded;
+    final outNew = r.newCheckOutTime != null
+        ? df('hh:mm a').format(r.newCheckOutTime!)
+        : l10n.hrLeaveAdjNotRecorded;
+    final diffStr = r.formattedDurationDiff(l10n);
+    final adjTime = df('yyyy/MM/dd hh:mm a').format(r.adjustedAt);
+
+    buffer.writeln(
+      '"$sessionDate","${r.delegateNameText(l10n)}","${r.delegatePhone}","${r.branchText(l10n)}","$inOrig","$inNew","$outOrig","$outNew","$diffStr","${r.reason}","${r.notes ?? ''}","${r.adjustedByNameText(l10n)}","$adjTime"',
+    );
+  }
+  return buffer.toString();
+}
+
+/// The log, its filters and its actions, for a view that draws them its own
+/// way (the company supervisor's «سجل الحضور», TAS-1130).
+class HrAdjustmentsViewData {
+  const HrAdjustmentsViewData({
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRetry,
+    required this.allRecords,
+    required this.records,
+    required this.searchController,
+    required this.reasons,
+    required this.reason,
+    required this.onReasonChanged,
+    required this.period,
+    required this.onPeriodChanged,
+    required this.onExport,
+    required this.onOpen,
+    required this.photoUrlOf,
+  });
+
+  final bool isLoading;
+  final String? errorMessage;
+  final VoidCallback onRetry;
+
+  /// The company's whole log, newest first.
+  final List<AttendanceAdjustmentRecord> allRecords;
+
+  /// [allRecords] after the search, reason and period filters.
+  final List<AttendanceAdjustmentRecord> records;
+  final TextEditingController searchController;
+  final Set<String> reasons;
+
+  /// `all` or one of [reasons].
+  final String reason;
+  final ValueChanged<String> onReasonChanged;
+
+  /// `all`, `today`, `this_week` or `this_month`.
+  final String period;
+  final ValueChanged<String> onPeriodChanged;
+  final VoidCallback onExport;
+  final ValueChanged<AttendanceAdjustmentRecord> onOpen;
+  final String? Function(AttendanceAdjustmentRecord) photoUrlOf;
+}
+
 class HRAttendanceAdjustmentsScreen extends StatefulWidget {
   final Delegate hrDelegate;
   final bool showAppBar;
@@ -175,33 +305,47 @@ class HRAttendanceAdjustmentsScreen extends StatefulWidget {
   /// (TAS-146). Shown as a chip the user can clear.
   final HrAdjustmentsDelegateFilter? delegateFilter;
 
+  /// Draws the log only, without this screen's header, tabs and controls.
+  final Widget Function(BuildContext, HrAdjustmentsViewData)? viewBuilder;
+
   const HRAttendanceAdjustmentsScreen({
     super.key,
     required this.hrDelegate,
     this.showAppBar = true,
     this.initialDelegateUID,
     this.delegateFilter,
+    this.viewBuilder,
   });
 
   /// Tests swap in a fake Firestore for the reads.
   @visibleForTesting
   static FirebaseFirestore Function()? debugFirestore;
 
+  /// Tests swap in a fake for the correction requests (TAS-1104).
+  @visibleForTesting
+  static AttendanceRegularizationApi? debugRegularizationApi;
+
   @override
-  State<HRAttendanceAdjustmentsScreen> createState() => _HRAttendanceAdjustmentsScreenState();
+  State<HRAttendanceAdjustmentsScreen> createState() =>
+      _HRAttendanceAdjustmentsScreenState();
 }
 
-class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsScreen> {
+class _HRAttendanceAdjustmentsScreenState
+    extends State<HRAttendanceAdjustmentsScreen> {
   AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   /// Display date format in the app language (Arabic comma only in Arabic).
   DateFormat _df(String pattern) {
     final lang = Localizations.localeOf(context).languageCode;
-    return DateFormat(lang == 'ar' ? pattern : pattern.replaceAll('،', ','), lang);
+    return DateFormat(
+      lang == 'ar' ? pattern : pattern.replaceAll('،', ','),
+      lang,
+    );
   }
 
   final TextEditingController _searchController = TextEditingController();
-  String _selectedPeriodFilter = 'all'; // 'all', 'today', 'this_week', 'this_month'
+  String _selectedPeriodFilter =
+      'all'; // 'all', 'today', 'this_week', 'this_month'
   String _selectedReasonFilter = 'all';
   String _searchQuery = '';
   Map<String, Delegate> _delegatesByUid = {};
@@ -257,7 +401,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     final now = DateTime.now();
     switch (period) {
       case 'today':
-        return date.year == now.year && date.month == now.month && date.day == now.day;
+        return date.year == now.year &&
+            date.month == now.month &&
+            date.day == now.day;
       case 'this_week':
         final startOfWeek = now.subtract(Duration(days: now.weekday % 7));
         final diff = date.difference(startOfWeek).inDays;
@@ -270,7 +416,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     }
   }
 
-  List<AttendanceAdjustmentRecord> _filterRecords(List<AttendanceAdjustmentRecord> records) {
+  List<AttendanceAdjustmentRecord> _filterRecords(
+    List<AttendanceAdjustmentRecord> records,
+  ) {
     return records.where((r) {
       // 1. Strict Company Multi-Tenant Scoping (Zero Leakage)
       if (r.companyUID.isNotEmpty &&
@@ -294,12 +442,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
 
       // 3. Search query (name or phone)
       if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final nameMatch = r.delegateName.toLowerCase().contains(q);
-        final phoneMatch = r.delegatePhone.contains(q);
-        final branchMatch = r.branchName.toLowerCase().contains(q);
-        final adminMatch = r.adjustedByName.toLowerCase().contains(q);
-        if (!nameMatch && !phoneMatch && !branchMatch && !adminMatch) return false;
+        if (!r.matchesSearch(_searchQuery, _l10n)) return false;
       }
 
       // 4. Reason filter
@@ -325,38 +468,16 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     final dateStr = DateFormat('yyyy_MM_dd', 'en').format(DateTime.now());
     final fileName = _l10n.hrLeaveAdjCsvFileName(dateStr);
 
-    final buffer = StringBuffer();
-    // UTF-8 BOM for Arabic support in Excel
-    buffer.write('\uFEFF');
-
-    buffer.writeln(_l10n.hrLeaveAdjCsvTitle);
-    buffer.writeln('${_l10n.hrLeaveAdjCsvCompany},"${widget.hrDelegate.companyName}"');
-    buffer.writeln('${_l10n.hrLeaveAdjCsvExportDate},"${_df('yyyy/MM/dd hh:mm a').format(DateTime.now())}"');
-    buffer.writeln('${_l10n.hrLeaveAdjCsvTotal},"${records.length}"');
-    buffer.writeln('');
-
-    buffer.writeln(_l10n.hrLeaveAdjCsvHeader);
-
-    for (final r in records) {
-      final sessionDate = DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate);
-      final inOrig = _df('hh:mm a').format(r.originalCheckInTime);
-      final inNew = _df('hh:mm a').format(r.newCheckInTime);
-      final outOrig = r.originalCheckOutTime != null
-          ? _df('hh:mm a').format(r.originalCheckOutTime!)
-          : _l10n.hrLeaveAdjNotRecorded;
-      final outNew = r.newCheckOutTime != null
-          ? _df('hh:mm a').format(r.newCheckOutTime!)
-          : _l10n.hrLeaveAdjNotRecorded;
-      final diffStr = r.formattedDurationDiff(_l10n);
-      final adjTime = _df('yyyy/MM/dd hh:mm a').format(r.adjustedAt);
-
-      buffer.writeln(
-        '"$sessionDate","${r.delegateName}","${r.delegatePhone}","${r.branchName}","$inOrig","$inNew","$outOrig","$outNew","$diffStr","${r.reason}","${r.notes ?? ''}","${r.adjustedByName}","$adjTime"',
-      );
-    }
+    final content = buildAttendanceAdjustmentsCsv(
+      records: records,
+      l10n: _l10n,
+      languageCode: Localizations.localeOf(context).languageCode,
+      companyName: widget.hrDelegate.companyName,
+      now: DateTime.now(),
+    );
 
     await FileDownloadHelper.downloadString(
-      content: buffer.toString(),
+      content: content,
       fileName: fileName,
       mimeType: 'text/csv;charset=utf-8',
     );
@@ -366,22 +487,112 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     }
   }
 
+  /// TAS-1104 (mockup): «طلبات التعديل» and «سجل التعديلات» tabs for a
+  /// company; without a company (super admin) the log stays alone.
+  AttendanceRegularizationApi? get _regApi =>
+      HRAttendanceAdjustmentsScreen.debugRegularizationApi ??
+      (HRAttendanceAdjustmentsScreen.debugFirestore == null
+          ? null
+          : FirebaseAttendanceRegularizationApi(
+              firestore: HRAttendanceAdjustmentsScreen.debugFirestore!(),
+            ));
+
+  late final Stream<int> _pendingCorrections =
+      (_regApi ?? FirebaseAttendanceRegularizationApi())
+          .watchCompany(widget.hrDelegate.companyUID)
+          .map((l) => l.where((r) => r.isPending).length);
+
+  Widget _withCorrections(Widget log) {
+    if (widget.hrDelegate.companyUID.isEmpty) return log;
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    return RegularizationTabs(
+      correctionsLabel: _l10n.regTabHrRequests,
+      otherLabel: _l10n.regTabHrLog,
+      pendingCount: _pendingCorrections,
+      corrections: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: isWide ? 24 : 16,
+          vertical: 16,
+        ),
+        child: HrRegularizationPanel(
+          hrDelegate: widget.hrDelegate,
+          api: _regApi,
+          showHeader: false,
+        ),
+      ),
+      other: log,
+    );
+  }
+
+  /// Strict multi-tenant query.
+  Query<Map<String, dynamic>> _logQuery() {
+    final db =
+        HRAttendanceAdjustmentsScreen.debugFirestore?.call() ??
+        FirebaseFirestore.instance;
+    final log = db.collection(kAttendanceAdjustmentLogsCollection);
+    final companyUID = widget.hrDelegate.companyUID;
+    return companyUID.isEmpty
+        ? log
+        : log.where('companyUID', isEqualTo: companyUID);
+  }
+
+  /// [HRAttendanceAdjustmentsScreen.viewBuilder] only: one listener for the
+  /// screen's life, so typing in the search never reads the log again.
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _viewStream = _logQuery()
+      .snapshots();
+
+  Widget _buildView(
+    Widget Function(BuildContext, HrAdjustmentsViewData) builder,
+  ) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    key: ValueKey(_loadAttempt),
+    stream: _viewStream,
+    builder: (context, snapshot) {
+      final all = [
+        for (final doc in snapshot.data?.docs ?? const [])
+          AttendanceAdjustmentRecord.fromFirestore(doc),
+      ]..sort((a, b) => b.adjustedAt.compareTo(a.adjustedAt));
+      final records = _filterRecords(all);
+      final error = snapshot.error;
+      return builder(
+        context,
+        HrAdjustmentsViewData(
+          isLoading: snapshot.connectionState == ConnectionState.waiting,
+          errorMessage: error == null
+              ? null
+              : hrAdjustmentsLoadErrorMessage(_l10n, error),
+          onRetry: () => setState(() {
+            _loadAttempt++;
+            _viewStream = _logQuery().snapshots();
+          }),
+          allRecords: all,
+          records: records,
+          searchController: _searchController,
+          reasons: {
+            for (final r in all)
+              if (r.reason.isNotEmpty) r.reason,
+          },
+          reason: _selectedReasonFilter,
+          onReasonChanged: (v) => setState(() => _selectedReasonFilter = v),
+          period: _selectedPeriodFilter,
+          onPeriodChanged: (v) => setState(() => _selectedPeriodFilter = v),
+          onExport: () => _exportToCSV(records),
+          onOpen: _showRecordDetailsModal,
+          photoUrlOf: (r) =>
+              r.delegatePhotoUrl ??
+              _delegatesByUid[r.delegateUID]?.personalPhotoUrl,
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
+    final viewBuilder = widget.viewBuilder;
+    if (viewBuilder != null) return _buildView(viewBuilder);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isWide = MediaQuery.of(context).size.width >= 900;
-
-    // Strict multi-tenant query
-    final db = HRAttendanceAdjustmentsScreen.debugFirestore?.call() ??
-        FirebaseFirestore.instance;
-    Query<Map<String, dynamic>> query = db.collection(
-      kAttendanceAdjustmentLogsCollection,
-    );
-
-    if (widget.hrDelegate.companyUID.isNotEmpty) {
-      query = query.where('companyUID', isEqualTo: widget.hrDelegate.companyUID);
-    }
+    final query = _logQuery();
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -405,7 +616,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         ? widget.hrDelegate.companyName
                         : _l10n.hrLeaveAdjSubtitleFallback,
                     style: HrFont.labelSmallOf(context)?.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.8,
+                      ),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -416,101 +629,114 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               elevation: 0,
             )
           : null,
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        // A new key on retry drops the old error and listens again.
-        key: ValueKey(_loadAttempt),
-        stream: query.snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            // Same pattern as the detail log's error state (TAS-120): a
-            // readable Arabic message, never the raw Firebase text.
-            return HrEmptyState(
-              key: const Key('hr_adjustments_error'),
-              icon: Icons.error_outline_rounded,
-              title: _l10n.hrLeaveAdjLoadFailed,
-              message: hrAdjustmentsLoadErrorMessage(_l10n, snapshot.error!),
-              action: FilledButton.tonal(
-                key: const Key('hr_adjustments_retry'),
-                onPressed: () => setState(() => _loadAttempt++),
-                child: Text(_l10n.retry),
-              ),
+      body: _withCorrections(
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          // A new key on retry drops the old error and listens again.
+          key: ValueKey(_loadAttempt),
+          stream: query.snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              // Same pattern as the detail log's error state (TAS-120): a
+              // readable Arabic message, never the raw Firebase text.
+              return HrEmptyState(
+                key: const Key('hr_adjustments_error'),
+                icon: Icons.error_outline_rounded,
+                title: _l10n.hrLeaveAdjLoadFailed,
+                message: hrAdjustmentsLoadErrorMessage(_l10n, snapshot.error!),
+                action: FilledButton.tonal(
+                  key: const Key('hr_adjustments_retry'),
+                  onPressed: () => setState(() => _loadAttempt++),
+                  child: Text(_l10n.retry),
+                ),
+              );
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final allDocs = snapshot.data?.docs ?? [];
+            final allRecords = allDocs
+                .map((doc) => AttendanceAdjustmentRecord.fromFirestore(doc))
+                .toList();
+
+            // Sort descending by adjustedAt
+            allRecords.sort((a, b) => b.adjustedAt.compareTo(a.adjustedAt));
+
+            final filteredRecords = _filterRecords(allRecords);
+
+            // Calculate unique reasons for dropdown
+            final distinctReasons = <String>{};
+            for (final r in allRecords) {
+              if (r.reason.isNotEmpty) distinctReasons.add(r.reason);
+            }
+
+            // KPI calculations
+            final now = DateTime.now();
+            final todayCount = allRecords
+                .where(
+                  (r) =>
+                      r.adjustedAt.year == now.year &&
+                      r.adjustedAt.month == now.month &&
+                      r.adjustedAt.day == now.day,
+                )
+                .length;
+            final thisMonthCount = allRecords
+                .where(
+                  (r) =>
+                      r.adjustedAt.year == now.year &&
+                      r.adjustedAt.month == now.month,
+                )
+                .length;
+            final uniqueDelegatesCount = allRecords
+                .map((r) => r.delegateUID)
+                .toSet()
+                .length;
+
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWide ? 24 : 16,
+                    vertical: 16,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      // 1. KPI Summary Cards
+                      _buildKpiSection(
+                        totalCount: allRecords.length,
+                        thisMonthCount: thisMonthCount,
+                        todayCount: todayCount,
+                        uniqueDelegatesCount: uniqueDelegatesCount,
+                        colorScheme: colorScheme,
+                        isWide: isWide,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 2. Search & Filter Bar
+                      _buildFilterControls(
+                        distinctReasons: distinctReasons,
+                        recordCount: filteredRecords.length,
+                        onExport: () => _exportToCSV(filteredRecords),
+                        colorScheme: colorScheme,
+                        isWide: isWide,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 3. Records Table or Empty State
+                      if (filteredRecords.isEmpty)
+                        _buildEmptyState(colorScheme)
+                      else if (isWide)
+                        _buildDesktopTable(filteredRecords, colorScheme)
+                      else
+                        _buildMobileList(filteredRecords, colorScheme),
+                    ]),
+                  ),
+                ),
+              ],
             );
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final allDocs = snapshot.data?.docs ?? [];
-          final allRecords = allDocs
-              .map((doc) => AttendanceAdjustmentRecord.fromFirestore(doc))
-              .toList();
-
-          // Sort descending by adjustedAt
-          allRecords.sort((a, b) => b.adjustedAt.compareTo(a.adjustedAt));
-
-          final filteredRecords = _filterRecords(allRecords);
-
-          // Calculate unique reasons for dropdown
-          final distinctReasons = <String>{};
-          for (final r in allRecords) {
-            if (r.reason.isNotEmpty) distinctReasons.add(r.reason);
-          }
-
-          // KPI calculations
-          final now = DateTime.now();
-          final todayCount = allRecords.where((r) =>
-              r.adjustedAt.year == now.year &&
-              r.adjustedAt.month == now.month &&
-              r.adjustedAt.day == now.day).length;
-          final thisMonthCount = allRecords.where((r) =>
-              r.adjustedAt.year == now.year &&
-              r.adjustedAt.month == now.month).length;
-          final uniqueDelegatesCount = allRecords.map((r) => r.delegateUID).toSet().length;
-
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isWide ? 24 : 16,
-                  vertical: 16,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // 1. KPI Summary Cards
-                    _buildKpiSection(
-                      totalCount: allRecords.length,
-                      thisMonthCount: thisMonthCount,
-                      todayCount: todayCount,
-                      uniqueDelegatesCount: uniqueDelegatesCount,
-                      colorScheme: colorScheme,
-                      isWide: isWide,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 2. Search & Filter Bar
-                    _buildFilterControls(
-                      distinctReasons: distinctReasons,
-                      recordCount: filteredRecords.length,
-                      onExport: () => _exportToCSV(filteredRecords),
-                      colorScheme: colorScheme,
-                      isWide: isWide,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 3. Records Table or Empty State
-                    if (filteredRecords.isEmpty)
-                      _buildEmptyState(colorScheme)
-                    else if (isWide)
-                      _buildDesktopTable(filteredRecords, colorScheme)
-                    else
-                      _buildMobileList(filteredRecords, colorScheme),
-                  ]),
-                ),
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -542,7 +768,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       _AuditKpiItem(
         title: _l10n.hrLeaveAdjKpiToday,
         value: _l10n.hrLeaveAdjKpiTodayValue(todayCount),
-        subtitle: fullDayDate(DateTime.now(), Localizations.localeOf(context).languageCode, withYear: false),
+        subtitle: fullDayDate(
+          DateTime.now(),
+          Localizations.localeOf(context).languageCode,
+          withYear: false,
+        ),
         icon: Icons.today_rounded,
         color: colorScheme.secondary,
       ),
@@ -677,8 +907,14 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             items: [
               TashilConnectedButtonItem(value: 'all', label: _l10n.filterAll),
               TashilConnectedButtonItem(value: 'today', label: _l10n.today),
-              TashilConnectedButtonItem(value: 'this_week', label: _l10n.hrLeaveAdjPeriodWeek),
-              TashilConnectedButtonItem(value: 'this_month', label: _l10n.hrLeaveAdjPeriodMonth),
+              TashilConnectedButtonItem(
+                value: 'this_week',
+                label: _l10n.hrLeaveAdjPeriodWeek,
+              ),
+              TashilConnectedButtonItem(
+                value: 'this_month',
+                label: _l10n.hrLeaveAdjPeriodMonth,
+              ),
             ],
             onSelected: (val) => setState(() => _selectedPeriodFilter = val),
           ),
@@ -702,10 +938,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             ),
             const SizedBox(height: 8),
           ],
-          SizedBox(
-            height: 42,
-            child: _buildSearchTextField(colorScheme),
-          ),
+          SizedBox(height: 42, child: _buildSearchTextField(colorScheme)),
           const SizedBox(height: 8),
           TashilConnectedButtonGroup<String>(
             height: 40.0,
@@ -714,8 +947,14 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             items: [
               TashilConnectedButtonItem(value: 'all', label: _l10n.filterAll),
               TashilConnectedButtonItem(value: 'today', label: _l10n.today),
-              TashilConnectedButtonItem(value: 'this_week', label: _l10n.hrLeaveAdjPeriodWeek),
-              TashilConnectedButtonItem(value: 'this_month', label: _l10n.hrLeaveAdjPeriodMonth),
+              TashilConnectedButtonItem(
+                value: 'this_week',
+                label: _l10n.hrLeaveAdjPeriodWeek,
+              ),
+              TashilConnectedButtonItem(
+                value: 'this_month',
+                label: _l10n.hrLeaveAdjPeriodMonth,
+              ),
             ],
             onSelected: (val) => setState(() => _selectedPeriodFilter = val),
           ),
@@ -737,14 +976,20 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
   Widget _buildSearchTextField(ColorScheme colorScheme) {
     return TextField(
       controller: _searchController,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
+      style: Theme.of(
+        context,
+      ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface),
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
         hintText: _l10n.hrLeaveAdjSearchHint,
         hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
         ),
-        prefixIcon: Icon(Icons.search_rounded, size: 19, color: colorScheme.primary),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          size: 19,
+          color: colorScheme.primary,
+        ),
         suffixIcon: _searchQuery.isNotEmpty
             ? IconButton(
                 icon: const Icon(Icons.clear_rounded, size: 16),
@@ -787,7 +1032,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       key: const Key('hr_adjustments_delegate_filter'),
       avatar: Icon(Icons.person_rounded, size: 18, color: colorScheme.primary),
       label: Text(
-        name.isNotEmpty ? _l10n.hrLeaveAdjDelegateChip(name) : _l10n.hrLeaveAdjSelectedDelegate,
+        name.isNotEmpty
+            ? _l10n.hrLeaveAdjDelegateChip(name)
+            : _l10n.hrLeaveAdjSelectedDelegate,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -819,7 +1066,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             ? colorScheme.primary
             : colorScheme.onSurfaceVariant,
       ),
-      textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
+      textStyle: Theme.of(
+        context,
+      ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface),
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
         constraints: const BoxConstraints(maxHeight: 42),
@@ -841,7 +1090,10 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     );
   }
 
-  Widget _buildReasonSelector(Set<String> distinctReasons, ColorScheme colorScheme) {
+  Widget _buildReasonSelector(
+    Set<String> distinctReasons,
+    ColorScheme colorScheme,
+  ) {
     return Container(
       height: 40,
       decoration: BoxDecoration(
@@ -875,24 +1127,36 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               child: Row(
                 children: [
                   Icon(
-                    r == 'all' ? Icons.filter_alt_rounded : Icons.label_outline_rounded,
+                    r == 'all'
+                        ? Icons.filter_alt_rounded
+                        : Icons.label_outline_rounded,
                     size: 17,
-                    color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       r == 'all' ? _l10n.hrLeaveAdjAllReasons : r,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.onSurface,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (isSelected) ...[
                     const SizedBox(width: 6),
-                    Icon(Icons.check_rounded, size: 16, color: colorScheme.primary),
+                    Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
                   ],
                 ],
               ),
@@ -913,7 +1177,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _selectedReasonFilter == 'all' ? _l10n.hrLeaveAdjAllReasons : _selectedReasonFilter,
+                  _selectedReasonFilter == 'all'
+                      ? _l10n.hrLeaveAdjAllReasons
+                      : _selectedReasonFilter,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: _selectedReasonFilter != 'all'
@@ -937,7 +1203,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     );
   }
 
-  Widget _buildCountAndExportGroup(int recordCount, VoidCallback onExport, ColorScheme colorScheme) {
+  Widget _buildCountAndExportGroup(
+    int recordCount,
+    VoidCallback onExport,
+    ColorScheme colorScheme,
+  ) {
     return Container(
       height: 40,
       decoration: BoxDecoration(
@@ -958,7 +1228,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.receipt_long_rounded, size: 15, color: colorScheme.primary),
+                Icon(
+                  Icons.receipt_long_rounded,
+                  size: 15,
+                  color: colorScheme.primary,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   _l10n.hrLeaveAdjCount(recordCount),
@@ -1002,10 +1276,11 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                       const SizedBox(width: 4),
                       Text(
                         'CSV',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.primary,
+                            ),
                       ),
                     ],
                   ),
@@ -1019,20 +1294,27 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
   }
 
   // --- 3. Desktop Table ---
-  Widget _buildDesktopTable(List<AttendanceAdjustmentRecord> records, ColorScheme colorScheme) {
+  Widget _buildDesktopTable(
+    List<AttendanceAdjustmentRecord> records,
+    ColorScheme colorScheme,
+  ) {
     return Card(
       elevation: 0,
       color: colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
           const double minWidth = 1160.0;
           final bool needsScroll = constraints.maxWidth < minWidth;
-          final double tableWidth = needsScroll ? minWidth : constraints.maxWidth;
+          final double tableWidth = needsScroll
+              ? minWidth
+              : constraints.maxWidth;
 
           Widget tableContent = SizedBox(
             width: tableWidth,
@@ -1041,18 +1323,33 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               children: [
                 // Header
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
                   child: Row(
                     children: [
-                      _buildHeaderCell(_l10n.hrLeaveAdjColDelegateBranch, flex: 20),
-                      _buildHeaderCell(_l10n.hrLeaveAdjColSessionDate, flex: 13),
+                      _buildHeaderCell(
+                        _l10n.hrLeaveAdjColDelegateBranch,
+                        flex: 20,
+                      ),
+                      _buildHeaderCell(
+                        _l10n.hrLeaveAdjColSessionDate,
+                        flex: 13,
+                      ),
                       _buildHeaderCell(_l10n.hrLeaveAdjCheckInTime, flex: 15),
                       _buildHeaderCell(_l10n.hrLeaveAdjCheckOutTime, flex: 15),
                       _buildHeaderCell(_l10n.hrLeaveAdjColHoursDiff, flex: 14),
                       _buildHeaderCell(_l10n.hrLeaveAdjReason, flex: 15),
                       _buildHeaderCell(_l10n.hrLeaveAdjPerformedBy, flex: 16),
-                      _buildHeaderCell(_l10n.detailsAction, flex: 6, alignment: AlignmentDirectional.center),
+                      _buildHeaderCell(
+                        _l10n.detailsAction,
+                        flex: 6,
+                        alignment: AlignmentDirectional.center,
+                      ),
                     ],
                   ),
                 ),
@@ -1073,7 +1370,8 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                     final isHovered = _hoveredRowIndex == index;
 
                     // Resolve delegate photo URL
-                    final photoUrl = r.delegatePhotoUrl ??
+                    final photoUrl =
+                        r.delegatePhotoUrl ??
                         _delegatesByUid[r.delegateUID]?.personalPhotoUrl;
 
                     return MouseRegion(
@@ -1084,12 +1382,16 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                       child: AnimatedContainer(
                         duration: AppMotionDurations.short3,
                         curve: AppMotionCurves.standard,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                         color: isHovered
                             ? colorScheme.primary.withValues(alpha: 0.05)
                             : (isEven
-                                ? colorScheme.surface
-                                : colorScheme.surfaceContainerHighest.withValues(alpha: 0.15)),
+                                  ? colorScheme.surface
+                                  : colorScheme.surfaceContainerHighest
+                                        .withValues(alpha: 0.15)),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -1097,27 +1399,34 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 20,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     AppAvatar(
                                       imageUrl: photoUrl,
-                                      fallbackText: r.delegateName,
+                                      fallbackText: r.delegateNameText(_l10n),
                                       radius: 19,
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            r.delegateName,
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                            r.delegateNameText(_l10n),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           const SizedBox(height: 3),
@@ -1131,11 +1440,16 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                               const SizedBox(width: 4),
                                               Expanded(
                                                 child: Text(
-                                                  r.branchName,
-                                                  style: HrFont.labelSmallOf(context)?.copyWith(
-                                                    color: colorScheme.onSurfaceVariant,
-                                                  ),
-                                                  overflow: TextOverflow.ellipsis,
+                                                  r.branchText(_l10n),
+                                                  style:
+                                                      HrFont.labelSmallOf(
+                                                        context,
+                                                      )?.copyWith(
+                                                        color: colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                             ],
@@ -1152,7 +1466,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 13,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1160,9 +1476,12 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                   children: [
                                     Text(
                                       _df('EEEE').format(r.sessionDate),
-                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                     ),
                                     const SizedBox(height: 3),
                                     Row(
@@ -1171,17 +1490,23 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                         Icon(
                                           Icons.calendar_today_outlined,
                                           size: 11,
-                                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                          color: colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.7),
                                         ),
                                         const SizedBox(width: 4),
                                         // TAS-602: 12 on the web, so the cell may wrap
                                         // instead of overflowing its column.
                                         Flexible(
                                           child: Text(
-                                            DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate),
-                                            style: HrFont.labelSmallOf(context)?.copyWith(
-                                              color: colorScheme.onSurfaceVariant,
-                                            ),
+                                            DateFormat(
+                                              'yyyy/MM/dd',
+                                              'en',
+                                            ).format(r.sessionDate),
+                                            style: HrFont.labelSmallOf(context)
+                                                ?.copyWith(
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -1195,12 +1520,20 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 15,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: _buildTimeDiffCell(
-                                  orig: _df('hh:mm a').format(r.originalCheckInTime),
-                                  updated: _df('hh:mm a').format(r.newCheckInTime),
+                                  orig: _df(
+                                    'hh:mm a',
+                                  ).format(r.originalCheckInTime),
+                                  updated: _df(
+                                    'hh:mm a',
+                                  ).format(r.newCheckInTime),
                                   wasModified: r.wasCheckInModified,
-                                  activeColor: HrStatusColors.of(context).success,
+                                  activeColor: HrStatusColors.of(
+                                    context,
+                                  ).success,
                                   colorScheme: colorScheme,
                                 ),
                               ),
@@ -1210,15 +1543,23 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 15,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: _buildTimeDiffCell(
                                   orig: r.originalCheckOutTime != null
-                                      ? _df('hh:mm a').format(r.originalCheckOutTime!)
+                                      ? _df(
+                                          'hh:mm a',
+                                        ).format(r.originalCheckOutTime!)
                                       : _l10n.hrLeaveAdjNotRecorded,
                                   updated: r.newCheckOutTime != null
-                                      ? _df('hh:mm a').format(r.newCheckOutTime!)
+                                      ? _df(
+                                          'hh:mm a',
+                                        ).format(r.newCheckOutTime!)
                                       : _l10n.hrLeaveAdjNotRecorded,
-                                  wasModified: r.wasCheckOutModified || r.isNewCheckOutCreated,
+                                  wasModified:
+                                      r.wasCheckOutModified ||
+                                      r.isNewCheckOutCreated,
                                   activeColor: HrStatusColors.of(context).info,
                                   colorScheme: colorScheme,
                                 ),
@@ -1229,24 +1570,40 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 14,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: Align(
                                   alignment: AlignmentDirectional.centerStart,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: r.durationDiffMinutes > 0
-                                          ? HrStatusColors.of(context).successContainer
+                                          ? HrStatusColors.of(
+                                              context,
+                                            ).successContainer
                                           : r.durationDiffMinutes < 0
-                                              ? HrStatusColors.of(context).dangerContainer
-                                              : colorScheme.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(HrRadius.button),
+                                          ? HrStatusColors.of(
+                                              context,
+                                            ).dangerContainer
+                                          : colorScheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(
+                                        HrRadius.button,
+                                      ),
                                       border: Border.all(
                                         color: r.durationDiffMinutes > 0
-                                            ? HrStatusColors.of(context).successContainer
+                                            ? HrStatusColors.of(
+                                                context,
+                                              ).successContainer
                                             : r.durationDiffMinutes < 0
-                                                ? HrStatusColors.of(context).dangerContainer
-                                                : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                                            ? HrStatusColors.of(
+                                                context,
+                                              ).dangerContainer
+                                            : colorScheme.outlineVariant
+                                                  .withValues(alpha: 0.5),
                                         width: 1,
                                       ),
                                     ),
@@ -1257,27 +1614,39 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                           r.durationDiffMinutes > 0
                                               ? Icons.add_rounded
                                               : r.durationDiffMinutes < 0
-                                                  ? Icons.remove_rounded
-                                                  : Icons.horizontal_rule_rounded,
+                                              ? Icons.remove_rounded
+                                              : Icons.horizontal_rule_rounded,
                                           size: 13,
                                           color: r.durationDiffMinutes > 0
-                                              ? HrStatusColors.of(context).success
+                                              ? HrStatusColors.of(
+                                                  context,
+                                                ).success
                                               : r.durationDiffMinutes < 0
-                                                  ? HrStatusColors.of(context).danger
-                                                  : colorScheme.onSurfaceVariant,
+                                              ? HrStatusColors.of(
+                                                  context,
+                                                ).danger
+                                              : colorScheme.onSurfaceVariant,
                                         ),
                                         const SizedBox(width: 3),
                                         Flexible(
                                           child: Text(
                                             r.formattedDurationDiff(_l10n),
-                                            style: HrFont.labelSmallOf(context)?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color: r.durationDiffMinutes > 0
-                                                  ? HrStatusColors.of(context).success
-                                                  : r.durationDiffMinutes < 0
-                                                      ? HrStatusColors.of(context).danger
-                                                      : colorScheme.onSurfaceVariant,
-                                            ),
+                                            style: HrFont.labelSmallOf(context)
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color:
+                                                      r.durationDiffMinutes > 0
+                                                      ? HrStatusColors.of(
+                                                          context,
+                                                        ).success
+                                                      : r.durationDiffMinutes <
+                                                            0
+                                                      ? HrStatusColors.of(
+                                                          context,
+                                                        ).danger
+                                                      : colorScheme
+                                                            .onSurfaceVariant,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -1291,7 +1660,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 15,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
@@ -1299,7 +1670,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                       width: 3,
                                       height: 22,
                                       decoration: BoxDecoration(
-                                        color: colorScheme.primary.withValues(alpha: 0.4),
+                                        color: colorScheme.primary.withValues(
+                                          alpha: 0.4,
+                                        ),
                                         borderRadius: BorderRadius.circular(2),
                                       ),
                                     ),
@@ -1307,10 +1680,13 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                     Expanded(
                                       child: Text(
                                         r.reason,
-                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: colorScheme.onSurface,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              color: colorScheme.onSurface,
+                                            ),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -1324,7 +1700,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                             Expanded(
                               flex: 16,
                               child: Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 12),
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 12,
+                                ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -1333,7 +1711,8 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                       width: 28,
                                       height: 28,
                                       decoration: BoxDecoration(
-                                        color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                                        color: colorScheme.primaryContainer
+                                            .withValues(alpha: 0.5),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Icon(
@@ -1345,24 +1724,33 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            r.adjustedByName,
-                                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            r.adjustedByNameText(_l10n),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            _df('yyyy/MM/dd • hh:mm a').format(r.adjustedAt),
-                                            style: HrFont.labelSmallOf(context)?.copyWith(
-                                              color: colorScheme.onSurfaceVariant,
-                                            ),
+                                            _df(
+                                              'yyyy/MM/dd • hh:mm a',
+                                            ).format(r.adjustedAt),
+                                            style: HrFont.labelSmallOf(context)
+                                                ?.copyWith(
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -1466,7 +1854,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                 orig,
                 style: HrFont.labelSmallOf(context)?.copyWith(
                   decoration: TextDecoration.lineThrough,
-                  decorationColor: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                  decorationColor: colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.8,
+                  ),
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
                 ),
               ),
@@ -1521,7 +1911,10 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
   }
 
   // --- 4. Mobile List ---
-  Widget _buildMobileList(List<AttendanceAdjustmentRecord> records, ColorScheme colorScheme) {
+  Widget _buildMobileList(
+    List<AttendanceAdjustmentRecord> records,
+    ColorScheme colorScheme,
+  ) {
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -1529,8 +1922,12 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (ctx, index) {
         final r = records[index];
-        final sessionDateStr = fullDayDate(r.sessionDate, Localizations.localeOf(context).languageCode);
-        final photoUrl = r.delegatePhotoUrl ??
+        final sessionDateStr = fullDayDate(
+          r.sessionDate,
+          Localizations.localeOf(context).languageCode,
+        );
+        final photoUrl =
+            r.delegatePhotoUrl ??
             _delegatesByUid[r.delegateUID]?.personalPhotoUrl;
 
         return Card(
@@ -1538,7 +1935,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
           color: colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(HrRadius.card),
-            side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
+            side: BorderSide(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+            ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(HrRadius.card),
@@ -1552,7 +1951,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                     children: [
                       AppAvatar(
                         imageUrl: photoUrl,
-                        fallbackText: r.delegateName,
+                        fallbackText: r.delegateNameText(_l10n),
                         radius: 18,
                       ),
                       const SizedBox(width: 10),
@@ -1560,26 +1959,40 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(r.delegateName, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
-                            Text('${r.branchName} • $sessionDateStr', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text(
+                              r.delegateNameText(_l10n),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              '${r.branchText(_l10n)} • $sessionDateStr',
+                              style: HrFont.labelSmallOf(
+                                context,
+                              )?.copyWith(color: colorScheme.onSurfaceVariant),
+                            ),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: r.durationDiffMinutes > 0
                               ? HrStatusColors.of(context).successContainer
                               : r.durationDiffMinutes < 0
-                                  ? HrStatusColors.of(context).dangerContainer
-                                  : colorScheme.surfaceContainerHighest,
+                              ? HrStatusColors.of(context).dangerContainer
+                              : colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(HrRadius.button),
                           border: Border.all(
                             color: r.durationDiffMinutes > 0
                                 ? HrStatusColors.of(context).successContainer
                                 : r.durationDiffMinutes < 0
-                                    ? HrStatusColors.of(context).dangerContainer
-                                    : colorScheme.outlineVariant.withValues(alpha: 0.5),
+                                ? HrStatusColors.of(context).dangerContainer
+                                : colorScheme.outlineVariant.withValues(
+                                    alpha: 0.5,
+                                  ),
                           ),
                         ),
                         child: Row(
@@ -1589,14 +2002,14 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                               r.durationDiffMinutes > 0
                                   ? Icons.add_rounded
                                   : r.durationDiffMinutes < 0
-                                      ? Icons.remove_rounded
-                                      : Icons.horizontal_rule_rounded,
+                                  ? Icons.remove_rounded
+                                  : Icons.horizontal_rule_rounded,
                               size: 12,
                               color: r.durationDiffMinutes > 0
                                   ? HrStatusColors.of(context).success
                                   : r.durationDiffMinutes < 0
-                                      ? HrStatusColors.of(context).danger
-                                      : colorScheme.onSurfaceVariant,
+                                  ? HrStatusColors.of(context).danger
+                                  : colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: 3),
                             Text(
@@ -1606,8 +2019,8 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                 color: r.durationDiffMinutes > 0
                                     ? HrStatusColors.of(context).success
                                     : r.durationDiffMinutes < 0
-                                        ? HrStatusColors.of(context).danger
-                                        : colorScheme.onSurfaceVariant,
+                                    ? HrStatusColors.of(context).danger
+                                    : colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -1622,11 +2035,20 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_l10n.hrLeaveAdjNewCheckIn, style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text(
+                              _l10n.hrLeaveAdjNewCheckIn,
+                              style: HrFont.labelSmallOf(
+                                context,
+                              )?.copyWith(color: colorScheme.onSurfaceVariant),
+                            ),
                             const SizedBox(height: 2),
                             Text(
                               _df('hh:mm a').format(r.newCheckInTime),
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold, color: HrStatusColors.of(context).success),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: HrStatusColors.of(context).success,
+                                  ),
                             ),
                           ],
                         ),
@@ -1635,14 +2057,24 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(_l10n.hrLeaveAdjNewCheckOut, style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text(
+                              _l10n.hrLeaveAdjNewCheckOut,
+                              style: HrFont.labelSmallOf(
+                                context,
+                              )?.copyWith(color: colorScheme.onSurfaceVariant),
+                            ),
                             const SizedBox(height: 2),
                             Text(
-                              r.newCheckOutTime != null ? _df('hh:mm a').format(r.newCheckOutTime!) : _l10n.hrLeaveAdjNotRecorded,
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: r.newCheckOutTime != null ? HrStatusColors.of(context).info : colorScheme.error,
-                              ),
+                              r.newCheckOutTime != null
+                                  ? _df('hh:mm a').format(r.newCheckOutTime!)
+                                  : _l10n.hrLeaveAdjNotRecorded,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: r.newCheckOutTime != null
+                                        ? HrStatusColors.of(context).info
+                                        : colorScheme.error,
+                                  ),
                             ),
                           ],
                         ),
@@ -1656,7 +2088,9 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                       Expanded(
                         child: Text(
                           _l10n.hrLeaveReasonLine(r.reason),
-                          style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurface),
+                          style: HrFont.labelSmallOf(
+                            context,
+                          )?.copyWith(color: colorScheme.onSurface),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1665,11 +2099,17 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.admin_panel_settings_outlined, size: 13, color: colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 3),
                           Text(
-                            r.adjustedByName,
-                            style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
+                            r.adjustedByNameText(_l10n),
+                            style: HrFont.labelSmallOf(
+                              context,
+                            )?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -1691,22 +2131,33 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
       color: colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(48),
         child: Column(
           children: [
-            Icon(Icons.history_toggle_off_rounded, size: 56, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
+            Icon(
+              Icons.history_toggle_off_rounded,
+              size: 56,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+            ),
             const SizedBox(height: 16),
             Text(
               _l10n.hrLeaveAdjEmptyTitle,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold, color: colorScheme.onSurface),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               _l10n.hrLeaveAdjEmptyBody,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -1722,12 +2173,16 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.button)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HrRadius.button),
+        ),
         title: Row(
           children: [
             AppAvatar(
-              imageUrl: r.delegatePhotoUrl ?? _delegatesByUid[r.delegateUID]?.personalPhotoUrl,
-              fallbackText: r.delegateName,
+              imageUrl:
+                  r.delegatePhotoUrl ??
+                  _delegatesByUid[r.delegateUID]?.personalPhotoUrl,
+              fallbackText: r.delegateNameText(_l10n),
               radius: 22,
             ),
             const SizedBox(width: 12),
@@ -1736,11 +2191,18 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_l10n.hrLeaveAdjDetailsTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
+                  Text(
+                    _l10n.hrLeaveAdjDetailsTitle,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
-                    '${r.delegateName} • ${r.branchName}',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
+                    '${r.delegateNameText(_l10n)} • ${r.branchText(_l10n)}',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -1754,7 +2216,14 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildModalRow(Icons.calendar_today_rounded, _l10n.hrLeaveAdjSessionDate, fullDayDate(r.sessionDate, Localizations.localeOf(context).languageCode)),
+                _buildModalRow(
+                  Icons.calendar_today_rounded,
+                  _l10n.hrLeaveAdjSessionDate,
+                  fullDayDate(
+                    r.sessionDate,
+                    Localizations.localeOf(context).languageCode,
+                  ),
+                ),
                 const Divider(height: 16),
                 _buildModalRow(
                   Icons.login_rounded,
@@ -1777,25 +2246,45 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         ? _df('hh:mm a').format(r.newCheckOutTime!)
                         : _l10n.hrLeaveAdjNotRecorded,
                   ),
-                  valueColor: r.newCheckOutTime != null ? HrStatusColors.of(context).info : colorScheme.error,
+                  valueColor: r.newCheckOutTime != null
+                      ? HrStatusColors.of(context).info
+                      : colorScheme.error,
                 ),
                 const SizedBox(height: 6),
                 _buildModalRow(
                   Icons.timelapse_rounded,
                   _l10n.hrLeaveAdjWorkDiff,
                   r.formattedDurationDiff(_l10n),
-                  valueColor: r.durationDiffMinutes >= 0 ? HrStatusColors.of(context).success : HrStatusColors.of(context).danger,
+                  valueColor: r.durationDiffMinutes >= 0
+                      ? HrStatusColors.of(context).success
+                      : HrStatusColors.of(context).danger,
                 ),
                 const Divider(height: 16),
-                _buildModalRow(Icons.help_outline_rounded, _l10n.hrLeaveAdjReason, r.reason),
+                _buildModalRow(
+                  Icons.help_outline_rounded,
+                  _l10n.hrLeaveAdjReason,
+                  r.reason,
+                ),
                 if (r.notes != null && r.notes!.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  _buildModalRow(Icons.notes_rounded, _l10n.hrLeaveAdjNotes, r.notes!),
+                  _buildModalRow(
+                    Icons.notes_rounded,
+                    _l10n.hrLeaveAdjNotes,
+                    r.notes!,
+                  ),
                 ],
                 const Divider(height: 16),
-                _buildModalRow(Icons.person_pin_rounded, _l10n.hrLeaveAdjPerformedBy, '${r.adjustedByName} (${r.adjustedByRole})'),
+                _buildModalRow(
+                  Icons.person_pin_rounded,
+                  _l10n.hrLeaveAdjPerformedBy,
+                  '${r.adjustedByNameText(_l10n)} (${r.adjustedByRole})',
+                ),
                 const SizedBox(height: 6),
-                _buildModalRow(Icons.schedule_rounded, _l10n.hrLeaveAdjRecordedAt, _df('yyyy/MM/dd hh:mm:ss a').format(r.adjustedAt)),
+                _buildModalRow(
+                  Icons.schedule_rounded,
+                  _l10n.hrLeaveAdjRecordedAt,
+                  _df('yyyy/MM/dd hh:mm:ss a').format(r.adjustedAt),
+                ),
               ],
             ),
           ),
@@ -1810,7 +2299,12 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     );
   }
 
-  Widget _buildModalRow(IconData icon, String label, String value, {Color? valueColor}) {
+  Widget _buildModalRow(
+    IconData icon,
+    String label,
+    String value, {
+    Color? valueColor,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1819,7 +2313,12 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
         const SizedBox(width: 8),
         SizedBox(
           width: 130,
-          child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant)),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
         Expanded(
           child: Text(

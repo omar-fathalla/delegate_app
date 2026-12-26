@@ -12,7 +12,8 @@
  * Uses Application Default Credentials. Prints document paths and counts only.
  */
 
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 
 /**
  * True only for the exact legacy role string the app used to write.
@@ -40,7 +41,7 @@ function canonicalSuperAdminRole(role) {
 async function rewriteQuery(query, apply) {
   const snap = await query.get();
   let count = 0;
-  let batch = admin.firestore().batch();
+  let batch = getFirestore().batch();
   let pending = 0;
 
   for (const doc of snap.docs) {
@@ -52,7 +53,7 @@ async function rewriteQuery(query, apply) {
     pending += 1;
     if (pending === 400) {
       await batch.commit();
-      batch = admin.firestore().batch();
+      batch = getFirestore().batch();
       pending = 0;
     }
   }
@@ -65,10 +66,10 @@ async function rewriteQuery(query, apply) {
 
 async function main() {
   const apply = process.argv.includes("--apply");
-  if (admin.apps.length === 0) {
-    admin.initializeApp();
+  if (getApps().length === 0) {
+    initializeApp();
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const users = await rewriteQuery(
     db.collection("users").where("role", "==", "super_admin"),
     apply,

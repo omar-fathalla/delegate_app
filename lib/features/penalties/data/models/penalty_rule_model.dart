@@ -16,7 +16,9 @@ class PenaltyRuleModel extends PenaltyRuleEntity {
     super.createdBy,
   });
 
-  factory PenaltyRuleModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory PenaltyRuleModel.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final data = doc.data() ?? {};
 
     DateTime parseTimestamp(dynamic val) {

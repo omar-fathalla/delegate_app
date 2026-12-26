@@ -27,6 +27,8 @@
  */
 "use strict";
 
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore, Timestamp} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {PROD_PROJECTS, normalizeProject} = require("./p0-common");
@@ -84,13 +86,13 @@ function toJson(v) {
   return v;
 }
 
-function fromJson(admin, v) {
-  if (v && typeof v === "object" && !Array.isArray(v) && v.__ts) return admin.firestore.Timestamp.fromDate(new Date(v.__ts));
-  if (Array.isArray(v)) return v.map((x) => fromJson(admin, x));
+function fromJson(v) {
+  if (v && typeof v === "object" && !Array.isArray(v) && v.__ts) return Timestamp.fromDate(new Date(v.__ts));
+  if (Array.isArray(v)) return v.map((x) => fromJson(x));
   return v;
 }
 
-async function revert(admin, db, file) {
+async function revert(db, file) {
   const rb = JSON.parse(fs.readFileSync(file, "utf8"));
   const counts = {deleted: 0, restored: 0, skippedNotOurs: 0};
   let batch = db.batch();
@@ -112,7 +114,7 @@ async function revert(admin, db, file) {
       const patch = {};
       for (const f of w.fields) {
         const b = w.before ? w.before[f] : null;
-        patch[f] = b === null || b === undefined ? admin.firestore.FieldValue.delete() : fromJson(admin, b);
+        patch[f] = b === null || b === undefined ? FieldValue.delete() : fromJson(b);
       }
       batch.update(db.doc(w.path), patch);
       counts.restored++;
@@ -129,16 +131,15 @@ async function main() {
   const compiled = path.join(__dirname, "../lib/company_chain_autolink.js");
   if (!fs.existsSync(compiled)) throw new Error("Missing functions/lib — run npm run build in functions/ first.");
 
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) {
-    admin.initializeApp({
+  if (!getApps().length) {
+    initializeApp({
       projectId: project,
       serviceAccountId: project === "tashil-dev" ?
         "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com" : undefined,
     });
   }
-  const db = admin.firestore();
-  if (args.revert) return revert(admin, db, args.revert);
+  const db = getFirestore();
+  if (args.revert) return revert(db, args.revert);
   const lib = require("../lib/company_chain_autolink");
   const dryRun = !args.apply;
   const now = args.now || new Date();

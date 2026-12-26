@@ -22,7 +22,8 @@ class HRFieldPhotosScreen extends StatefulWidget {
 }
 
 class _HRFieldPhotosScreenState extends State<HRFieldPhotosScreen> {
-  final GlobalKey<HRPhotosTabState> _photosTabKey = GlobalKey<HRPhotosTabState>();
+  final GlobalKey<HRPhotosTabState> _photosTabKey =
+      GlobalKey<HRPhotosTabState>();
 
   @override
   Widget build(BuildContext context) {
@@ -83,10 +84,7 @@ class _HRFieldPhotosScreenState extends State<HRFieldPhotosScreen> {
               ],
             )
           : null,
-      body: HRPhotosTab(
-        key: _photosTabKey,
-        hrDelegate: widget.hrDelegate,
-      ),
+      body: HRPhotosTab(key: _photosTabKey, hrDelegate: widget.hrDelegate),
     );
   }
 }

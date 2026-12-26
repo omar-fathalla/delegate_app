@@ -11,9 +11,7 @@ void main() {
   Widget createWidgetUnderTest(MarketingSearchState state) {
     return MaterialApp(
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: SearchResultsSection(state: state),
-        ),
+        body: SingleChildScrollView(child: SearchResultsSection(state: state)),
       ),
     );
   }
@@ -43,16 +41,24 @@ void main() {
   testWidgets('renders loading state correctly', (tester) async {
     await initializeDateFormatting('en', null);
     setDisplaySize(tester);
-    await tester.pumpWidget(createWidgetUnderTest(const MarketingSearchLoading(searchType: 'company')));
+    await tester.pumpWidget(
+      createWidgetUnderTest(
+        const MarketingSearchLoading(searchType: 'company'),
+      ),
+    );
 
-    expect(find.byType(LoadingIndicator), findsOneWidget);
+    expect(find.byType(TashilLoadingIndicator), findsOneWidget);
     expect(find.text('جاري البحث...'), findsOneWidget);
   });
 
   testWidgets('renders empty state correctly for company', (tester) async {
     await initializeDateFormatting('en', null);
     setDisplaySize(tester);
-    await tester.pumpWidget(createWidgetUnderTest(const MarketingSearchEmpty(searchQuery: '123', searchType: 'company')));
+    await tester.pumpWidget(
+      createWidgetUnderTest(
+        const MarketingSearchEmpty(searchQuery: '123', searchType: 'company'),
+      ),
+    );
 
     expect(find.text('لا توجد شركات مطابقة'), findsOneWidget);
     expect(find.text('البحث: "123"'), findsOneWidget);
@@ -61,7 +67,11 @@ void main() {
   testWidgets('renders error state correctly', (tester) async {
     await initializeDateFormatting('en', null);
     setDisplaySize(tester);
-    await tester.pumpWidget(createWidgetUnderTest(const MarketingSearchError(message: 'Some error message')));
+    await tester.pumpWidget(
+      createWidgetUnderTest(
+        const MarketingSearchError(message: 'Some error message'),
+      ),
+    );
 
     expect(find.text('حدث خطأ'), findsOneWidget);
     expect(find.text('Some error message'), findsOneWidget);
@@ -85,7 +95,11 @@ void main() {
       ),
     ];
     setDisplaySize(tester);
-    await tester.pumpWidget(createWidgetUnderTest(CompanySearchSuccess(companies: companies, searchQuery: '123')));
+    await tester.pumpWidget(
+      createWidgetUnderTest(
+        CompanySearchSuccess(companies: companies, searchQuery: '123'),
+      ),
+    );
 
     expect(find.text('وُجد 1 شركة'), findsOneWidget);
     expect(find.byType(CompanyResultCard), findsOneWidget);

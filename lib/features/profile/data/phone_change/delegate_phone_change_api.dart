@@ -33,6 +33,8 @@ PhoneChangeFailure phoneChangeFailureFor(String? reason) {
       return PhoneChangeFailure.tooMany;
     case 'expired':
     case 'no_request':
+    // TAS-967: staff changed the number after the request; start again.
+    case 'profile_changed':
       return PhoneChangeFailure.expired;
     case 'phone_not_verified':
       return PhoneChangeFailure.notVerified;
@@ -50,20 +52,22 @@ class PhoneChangeException implements Exception {
   String toString() => 'PhoneChangeException($failure)';
 }
 
-typedef PhoneChangeCall = Future<Object?> Function(
-  String name,
-  Map<String, dynamic> data,
-);
+typedef PhoneChangeCall =
+    Future<Object?> Function(String name, Map<String, dynamic> data);
 
 class DelegatePhoneChangeApi {
-  DelegatePhoneChangeApi({PhoneChangeCall? call}) : _call = call ?? _defaultCall;
+  DelegatePhoneChangeApi({PhoneChangeCall? call})
+    : _call = call ?? _defaultCall;
 
   final PhoneChangeCall _call;
 
-  static Future<Object?> _defaultCall(String name, Map<String, dynamic> data) async {
-    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
-        .httpsCallable(name)
-        .call<Object?>(data);
+  static Future<Object?> _defaultCall(
+    String name,
+    Map<String, dynamic> data,
+  ) async {
+    final result = await FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable(name).call<Object?>(data);
     return result.data;
   }
 
@@ -112,7 +116,8 @@ class DelegatePhoneChangeApi {
   }) async {
     final data = await _run('confirmDelegatePhoneChange', {
       // TAS-1005: the probe user's ID token proves the new number.
-      if (probeIdToken != null && probeIdToken.isNotEmpty) 'probeIdToken': probeIdToken,
+      if (probeIdToken != null && probeIdToken.isNotEmpty)
+        'probeIdToken': probeIdToken,
       if (renewSession) 'renewSession': true,
     });
     final phone = data is Map ? data['phoneNumber'] : null;
@@ -123,12 +128,17 @@ class DelegatePhoneChangeApi {
     return PhoneChangeConfirmed(
       phoneNumber: phone,
       sessionToken: token is String && token.isNotEmpty ? token : null,
+      revoked: data is Map && data['revoked'] == true,
     );
   }
 }
 
 class PhoneChangeConfirmed {
-  const PhoneChangeConfirmed({required this.phoneNumber, this.sessionToken});
+  const PhoneChangeConfirmed({
+    required this.phoneNumber,
+    this.sessionToken,
+    this.revoked = false,
+  });
 
   /// The stored number (01xxxxxxxxx).
   final String phoneNumber;
@@ -136,4 +146,8 @@ class PhoneChangeConfirmed {
   /// A custom token for the same user with the new phones claim, or null
   /// when the server did not send one.
   final String? sessionToken;
+
+  /// TAS-1036: the server ended this user's other sessions; without the
+  /// session token this one ends too at its next refresh.
+  final bool revoked;
 }

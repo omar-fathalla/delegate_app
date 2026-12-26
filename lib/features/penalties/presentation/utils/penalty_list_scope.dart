@@ -13,7 +13,8 @@ PenaltyEvent penaltyListEventFor(
   final company = user.companyUID.trim();
   final org = user.organizationUID.trim();
   final isGlobal =
-      user.role == UserRole.superAdmin || user.role == UserRole.technicalSupport;
+      user.role == UserRole.superAdmin ||
+      user.role == UserRole.technicalSupport;
   if (isGlobal && !companyViewOnly) return const LoadAllPenaltiesEvent();
   if (company.isNotEmpty) return LoadCompanyPenaltiesEvent(company);
   if (org.isNotEmpty) return LoadCompanyPenaltiesEvent('', organizationId: org);

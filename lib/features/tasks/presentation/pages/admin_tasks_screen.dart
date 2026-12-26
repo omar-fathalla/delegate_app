@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
@@ -184,10 +185,7 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
             ),
             floatingActionButton: shellHosted ? null : fab,
           );
-          return ShellFab(
-            fab: shellHosted ? fab : null,
-            child: scaffold,
-          );
+          return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
         },
       ),
     );
@@ -568,12 +566,19 @@ class _TaskCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   _StatusSmallChip(status: task.status),
+                  if (task.hasChecklist) ...[
+                    const SizedBox(height: 4),
+                    TaskChecklistProgressLabel(
+                      key: ValueKey('task_checklist_progress_${task.uid}'),
+                      items: task.checklist,
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     DateFormat.Hm().format(task.createdAt),
-                    style: HrFont.labelSmallOf(context)?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
+                    style: HrFont.labelSmallOf(
+                      context,
+                    )?.copyWith(color: theme.colorScheme.outline),
                   ),
                 ],
               ),
@@ -640,10 +645,9 @@ class _StatusSmallChip extends StatelessWidget {
           const SizedBox(width: 2),
           Text(
             _getStatusLabel(context, status),
-            style: HrFont.labelSmallOf(context)?.copyWith(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
+            style: HrFont.labelSmallOf(
+              context,
+            )?.copyWith(color: color, fontWeight: FontWeight.bold),
           ),
         ],
       ),

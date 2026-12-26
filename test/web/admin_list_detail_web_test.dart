@@ -13,20 +13,44 @@ import 'web_golden.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 Delegate _d(String uid, String name) => Delegate(
-      uid: uid, firstName: name, middleName: '', lastName: '',
-      fullName: name, nationalityID: '', motherName: '', city: 'Cairo',
-      phoneNumber: '0100000000$uid', gender: DelegateGender.male,
-      position: DelegatePosition.supervisor, birthDate: DateTime(1990),
-      organizationUID: 'org', organizationName: 'energizer', companyUID: 'c',
-      companyName: 'energizer', status: DelegateStatus.active,
-      delegatePublicId: 'X$uid', allReceiptCodes: const [], createdAt: DateTime(2024),
-      createdBy: 't', hasPendingUpdate: false, isDeductedFromCompany: false,
-      isPrinted: false, isProfileComplete: true, numberOfDocuments: 0,
-      paymentAmount: 0, version: 1, documents: const [], role: UserRole.delegate,
-    );
+  uid: uid,
+  firstName: name,
+  middleName: '',
+  lastName: '',
+  fullName: name,
+  nationalityID: '',
+  motherName: '',
+  city: 'Cairo',
+  phoneNumber: '0100000000$uid',
+  gender: DelegateGender.male,
+  position: DelegatePosition.supervisor,
+  birthDate: DateTime(1990),
+  organizationUID: 'org',
+  organizationName: 'energizer',
+  companyUID: 'c',
+  companyName: 'energizer',
+  status: DelegateStatus.active,
+  delegatePublicId: 'X$uid',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2024),
+  createdBy: 't',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.delegate,
+);
 
 final _sup = _d('sup', 'مشرف تجريبي');
-final _people = [_d('1', 'أحمد علي'), _d('2', 'محمد حسن'), _d('3', 'سارة محمود')];
+final _people = [
+  _d('1', 'أحمد علي'),
+  _d('2', 'محمد حسن'),
+  _d('3', 'سارة محمود'),
+];
 
 /// Fake list that behaves like the shared tile: uses the selection scope.
 class _FakeDelegatesList extends StatelessWidget {
@@ -35,18 +59,23 @@ class _FakeDelegatesList extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AdminDelegateSelectionScope.maybeOf(context);
     final cs = Theme.of(context).colorScheme;
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      for (final p in _people)
-        Material(
-          key: ValueKey('tile_${p.uid}'),
-          color: scope?.selectedUid == p.uid ? cs.secondaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: ListTile(
-            title: Text(p.fullName, style: TextStyle(color: cs.onSurface)),
-            onTap: () => scope?.onSelect(p),
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        for (final p in _people)
+          Material(
+            key: ValueKey('tile_${p.uid}'),
+            color: scope?.selectedUid == p.uid
+                ? cs.secondaryContainer
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            child: ListTile(
+              title: Text(p.fullName, style: TextStyle(color: cs.onSurface)),
+              onTap: () => scope?.onSelect(p),
+            ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -55,63 +84,109 @@ Future<void> _fonts() async {
     ..addFont(rootBundle.load('assets/fonts/Cairo/Cairo-Regular.ttf'));
   await cairo.load();
   final mi = FontLoader('MaterialIcons')
-    ..addFont(Future.value(ByteData.sublistView(File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf').readAsBytesSync())));
+    ..addFont(
+      Future.value(
+        ByteData.sublistView(
+          File(
+            '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+          ).readAsBytesSync(),
+        ),
+      ),
+    );
   await mi.load();
-  final sym = FontLoader('packages/material_symbols_icons/MaterialSymbolsRounded')
-    ..addFont(rootBundle.load('packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf'));
+  final sym =
+      FontLoader(
+        'packages/material_symbols_icons/MaterialSymbolsRounded',
+      )..addFont(
+        rootBundle.load(
+          'packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf',
+        ),
+      );
   await sym.load();
 }
 
-Future<void> _pump(WidgetTester t, Size size, ThemeData theme, Widget home) async {
+Future<void> _pump(
+  WidgetTester t,
+  Size size,
+  ThemeData theme,
+  Widget home,
+) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
-  await t.pumpWidget(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: 'Cairo')),
-    localizationsDelegates: appLocalizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    locale: const Locale('ar'),
-    home: Scaffold(body: home),
-  ));
+  await t.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
+      ),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('ar'),
+      home: Scaffold(body: home),
+    ),
+  );
   await t.pumpAndSettle();
 }
 
 Widget _delegates() => AdminDelegatesListDetailWeb(
-      adminDelegate: _sup,
-      listOverride: const _FakeDelegatesList(),
-      detailBuilderOverride: (d) => Builder(builder: (c) => Center(
-            child: Text('تفاصيل ${d.fullName}',
-                style: TextStyle(color: Theme.of(c).colorScheme.onSurface, fontSize: 22)),
-          )),
-    );
+  adminDelegate: _sup,
+  listOverride: const _FakeDelegatesList(),
+  detailBuilderOverride: (d) => Builder(
+    builder: (c) => Center(
+      child: Text(
+        'تفاصيل ${d.fullName}',
+        style: TextStyle(
+          color: Theme.of(c).colorScheme.onSurface,
+          fontSize: 22,
+        ),
+      ),
+    ),
+  ),
+);
 
 int approved = 0, rejected = 0;
 
 Widget _requests() => HRRequestsListDetailWeb(
-      hrDelegate: _sup,
-      listBuilderOverride: (onSelect, selectedKey) => Builder(builder: (c) {
-        final cs = Theme.of(c).colorScheme;
-        return ListView(padding: const EdgeInsets.all(12), children: [
+  hrDelegate: _sup,
+  listBuilderOverride: (onSelect, selectedKey) => Builder(
+    builder: (c) {
+      final cs = Theme.of(c).colorScheme;
+      return ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
           for (final p in _people)
             Material(
-              color: selectedKey == 'k${p.uid}' ? cs.secondaryContainer : Colors.transparent,
+              color: selectedKey == 'k${p.uid}'
+                  ? cs.secondaryContainer
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
               child: ListTile(
-                title: Text('طلب إجازة - ${p.fullName}', style: TextStyle(color: cs.onSurface)),
-                onTap: () => onSelect(HRLeaveSelection(
-                  key: 'k${p.uid}',
-                  delegateName: p.fullName,
-                  isPending: true,
-                  approve: () async => approved++,
-                  reject: () async => rejected++,
-                  buildDetail: (ctx) => Text('إجازة اعتيادية · 2 يوم',
-                      style: TextStyle(color: Theme.of(ctx).colorScheme.onSurface)),
-                )),
+                title: Text(
+                  'طلب إجازة - ${p.fullName}',
+                  style: TextStyle(color: cs.onSurface),
+                ),
+                onTap: () => onSelect(
+                  HRLeaveSelection(
+                    key: 'k${p.uid}',
+                    delegateName: p.fullName,
+                    isPending: true,
+                    approve: () async => approved++,
+                    reject: () async => rejected++,
+                    buildDetail: (ctx) => Text(
+                      'إجازة اعتيادية · 2 يوم',
+                      style: TextStyle(
+                        color: Theme.of(ctx).colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-        ]);
-      }),
-    );
+        ],
+      );
+    },
+  ),
+);
 
 void main() {
   setUpAll(_fonts);
@@ -129,10 +204,14 @@ void main() {
 
   testWidgets('no scope => mobile path (maybeOf is null)', (t) async {
     AdminDelegateSelectionScope? s;
-    await t.pumpWidget(Builder(builder: (c) {
-      s = AdminDelegateSelectionScope.maybeOf(c);
-      return const SizedBox();
-    }));
+    await t.pumpWidget(
+      Builder(
+        builder: (c) {
+          s = AdminDelegateSelectionScope.maybeOf(c);
+          return const SizedBox();
+        },
+      ),
+    );
     expect(s, isNull);
   });
 
@@ -147,14 +226,20 @@ void main() {
     expect(find.text('تفاصيل محمد حسن'), findsOneWidget);
     final tile = t.widget<Material>(find.byKey(const ValueKey('tile_2')));
     expect(tile.color, AppTheme.lightTheme().colorScheme.secondaryContainer);
-    await expectWebGolden(find.byType(AdminDelegatesListDetailWeb), 'goldens/delegates_desktop_1280_light.png');
+    await expectWebGolden(
+      find.byType(AdminDelegatesListDetailWeb),
+      'goldens/delegates_desktop_1280_light.png',
+    );
   });
 
   testWidgets('delegates 1600 dark', (t) async {
     await _pump(t, const Size(1600, 900), AppTheme.darkTheme(), _delegates());
     await t.tap(find.text('أحمد علي'));
     await t.pumpAndSettle();
-    await expectWebGolden(find.byType(AdminDelegatesListDetailWeb), 'goldens/delegates_desktop_1600_dark.png');
+    await expectWebGolden(
+      find.byType(AdminDelegatesListDetailWeb),
+      'goldens/delegates_desktop_1600_dark.png',
+    );
   });
 
   testWidgets('requests 1280 light: approve/reject in header', (t) async {
@@ -165,7 +250,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(FilledButton), findsOneWidget);
     expect(find.byType(OutlinedButton), findsOneWidget);
-    await expectWebGolden(find.byType(HRRequestsListDetailWeb), 'goldens/requests_desktop_1280_light.png');
+    await expectWebGolden(
+      find.byType(HRRequestsListDetailWeb),
+      'goldens/requests_desktop_1280_light.png',
+    );
     await t.tap(find.text('اعتماد الإجازة'));
     await t.pumpAndSettle();
     expect(approved, 1);
@@ -181,6 +269,9 @@ void main() {
     await _pump(t, const Size(1600, 900), AppTheme.darkTheme(), _requests());
     await t.tap(find.text('طلب إجازة - محمد حسن'));
     await t.pumpAndSettle();
-    await expectWebGolden(find.byType(HRRequestsListDetailWeb), 'goldens/requests_desktop_1600_dark.png');
+    await expectWebGolden(
+      find.byType(HRRequestsListDetailWeb),
+      'goldens/requests_desktop_1600_dark.png',
+    );
   });
 }

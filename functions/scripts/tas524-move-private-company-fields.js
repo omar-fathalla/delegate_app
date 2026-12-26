@@ -41,6 +41,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const {parseArgs, assertTarget, PROD_PROJECTS} = require("./p0-common");
 
@@ -157,10 +159,8 @@ async function main() {
     throw new Error(`Backup file exists, refusing to overwrite: ${backup}`);
   }
 
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: project});
-  const db = admin.firestore();
-  const {FieldValue} = admin.firestore;
+  initializeApp({projectId: project});
+  const db = getFirestore();
 
   const companies = await db.collectionGroup("companies").get();
   const counts = {

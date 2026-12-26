@@ -57,8 +57,9 @@ void callbackDispatcher() {
       WidgetsFlutterBinding.ensureInitialized();
 
       return await Future.sync(() async {
-        await Firebase.initializeApp(options: AppEnv.firebaseOptions)
-            .timeout(const Duration(seconds: 8));
+        await Firebase.initializeApp(
+          options: AppEnv.firebaseOptions,
+        ).timeout(const Duration(seconds: 8));
         // TAS-16: App Check, monitoring only; never blocks the task.
         activateAppCheckMonitoring();
         await di.initBackgroundSync();
@@ -69,7 +70,9 @@ void callbackDispatcher() {
       }).timeout(
         kBackgroundTaskLimit,
         onTimeout: () {
-          debugPrint("Background sync exceeded 25s timeout - completing task to prevent ANR.");
+          debugPrint(
+            "Background sync exceeded 25s timeout - completing task to prevent ANR.",
+          );
           return false;
         },
       );
@@ -132,8 +135,9 @@ Future<void> bootstrapDelegateAppForPatrol() async {
   // cache; do it before anything reads Firestore in this run.
   // TAS-244: once per device, also drop a cache left by an older build.
   if (!kIsWeb) {
-    final cacheReset =
-        FirestoreCacheReset(prefs: results[1] as SharedPreferences);
+    final cacheReset = FirestoreCacheReset(
+      prefs: results[1] as SharedPreferences,
+    );
     await cacheReset.markLegacyCacheOnce();
     await cacheReset.runIfPending();
   }
@@ -283,18 +287,14 @@ void _scheduleBackgroundSync() {
   if (kIsWeb) return;
   Future.delayed(const Duration(seconds: 8), () {
     try {
-      Workmanager().initialize(
-        callbackDispatcher,
-      );
+      Workmanager().initialize(callbackDispatcher);
       Workmanager().registerPeriodicTask(
         "offlineSyncTask",
         "offlineSyncTask",
         frequency: const Duration(minutes: 15),
         initialDelay: const Duration(minutes: 2),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-        constraints: Constraints(
-          networkType: NetworkType.connected,
-        ),
+        constraints: Constraints(networkType: NetworkType.connected),
       );
     } catch (e) {
       debugPrint('Workmanager init error: $e');
@@ -363,7 +363,8 @@ class _MyAppState extends State<MyApp> {
                       child: child!,
                     )
                   : child!;
-              final shown = AppEnv.isDev
+              // TAS-1067: hidden in store-screenshot mode.
+              final shown = AppEnv.showDevUi
                   ? Banner(
                       message: 'DEV',
                       location: BannerLocation.topEnd,
@@ -388,11 +389,12 @@ class _MyAppState extends State<MyApp> {
                     final copy = state.delegate;
                     appRouter.go(homePathForRole(copy.role), extra: copy);
                     // Pushes follow the copy's id (a no-op when the same).
-                    di.sl<PushNotificationService>()
+                    di
+                        .sl<PushNotificationService>()
                         .initialize(copy.uid)
                         .catchError((Object e) {
-                      debugPrint('FCM Init Error: $e');
-                    });
+                          debugPrint('FCM Init Error: $e');
+                        });
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       final nav =
                           appRouter.routerDelegate.navigatorKey.currentContext;
@@ -409,7 +411,7 @@ class _MyAppState extends State<MyApp> {
                   if (state is AuthUnauthenticated && state.fromLogout) {
                     final path =
                         appRouter.routeInformationProvider.value.uri.path;
-                    if (path != '/login' && path != '/hr/login') {
+                    if (path != '/login') {
                       appRouter.go('/login');
                     }
                     // TAS-449: a hold that landed while the app was open.
@@ -417,7 +419,9 @@ class _MyAppState extends State<MyApp> {
                     if (kind != null) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         final nav = appRouter
-                            .routerDelegate.navigatorKey.currentContext;
+                            .routerDelegate
+                            .navigatorKey
+                            .currentContext;
                         if (nav != null && nav.mounted) {
                           showDelegateMessage(nav, kind, detail: state.detail);
                         }
@@ -427,7 +431,9 @@ class _MyAppState extends State<MyApp> {
                       final message = state.message!;
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         final nav = appRouter
-                            .routerDelegate.navigatorKey.currentContext;
+                            .routerDelegate
+                            .navigatorKey
+                            .currentContext;
                         if (nav == null || !nav.mounted) return;
                         showTashilSnackBar(nav, message);
                       });
@@ -440,7 +446,7 @@ class _MyAppState extends State<MyApp> {
                   }
                   final path =
                       appRouter.routeInformationProvider.value.uri.path;
-                  if (path != '/login' && path != '/hr/login') {
+                  if (path != '/login') {
                     appRouter.go('/login');
                   }
                   final message = state.message!;

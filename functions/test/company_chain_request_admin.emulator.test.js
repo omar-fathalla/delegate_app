@@ -5,6 +5,8 @@
  *
  *   npm run test:e2e:tas521-chain-admin
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -28,10 +30,9 @@ test("isApprovalTransition: pending -> approved only", () => {
 });
 
 test("applyChainRequestAdmin: admin created once, existing kept, skips stamped", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas521"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas521"});
   const {applyChainRequestAdmin} = require("../lib/company_chain_request_admin");
-  const db = admin.firestore();
+  const db = getFirestore();
   const company = (co = CO) => `organizations/${ORG}/companies/${co}`;
   const adminDoc = (co = CO, sup = SUP) => db.doc(`${company(co)}/admins/${sup}`).get();
   const reqDoc = (id) => db.doc(`company_chain_requests/${id}`);

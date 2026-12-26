@@ -9,6 +9,7 @@ import 'package:delegate_app/core/utils/google_maps_loader.dart';
 import '../../../../core/services/google_places_service.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class LocationPickResult {
   final LatLng location;
   final double radius;
@@ -317,7 +318,10 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
                         fontSize: 13.5,
                         color: colorScheme.onSurfaceVariant,
                       ),
-                      prefixIcon: Icon(Icons.search_rounded, color: colorScheme.primary),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: colorScheme.primary,
+                      ),
                       suffixIcon: _isFetchingSuggestions
                           ? Padding(
                               padding: const EdgeInsets.all(12),
@@ -331,43 +335,65 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
                               ),
                             )
                           : (_searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 20),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {
-                                      _showSuggestionsDropdown = false;
-                                      _placeSuggestions = [];
-                                    });
-                                  },
-                                )
-                              : null),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _showSuggestionsDropdown = false;
+                                        _placeSuggestions = [];
+                                      });
+                                    },
+                                  )
+                                : null),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: colorScheme.primary, width: 2),
+                        borderSide: BorderSide(
+                          color: colorScheme.primary,
+                          width: 2,
+                        ),
                       ),
                     ),
                     onChanged: _onSearchChanged,
                     onSubmitted: _handleSearchSubmit,
                   ),
                 ),
-                if (_showSuggestionsDropdown && _placeSuggestions.isNotEmpty) ...[
+                if (_showSuggestionsDropdown &&
+                    _placeSuggestions.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Card(
                     elevation: 8,
                     shadowColor: Colors.black.withValues(alpha: 0.3),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                      side: BorderSide(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.4,
+                        ),
+                      ),
                     ),
                     color: colorScheme.surface,
                     child: ConstrainedBox(
@@ -378,7 +404,9 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
                         itemCount: _placeSuggestions.length,
                         separatorBuilder: (context, index) => Divider(
                           height: 1,
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.2,
+                          ),
                         ),
                         itemBuilder: (ctx, i) {
                           final item = _placeSuggestions[i];
@@ -387,7 +415,9 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
                             leading: Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: colorScheme.primary.withValues(alpha: 0.12),
+                                color: colorScheme.primary.withValues(
+                                  alpha: 0.12,
+                                ),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
@@ -437,14 +467,16 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
                 _buildMapFloatingBtn(
                   icon: Icons.add_rounded,
                   tooltip: 'تكبير',
-                  onTap: () => _mapController?.animateCamera(CameraUpdate.zoomIn()),
+                  onTap: () =>
+                      _mapController?.animateCamera(CameraUpdate.zoomIn()),
                   colorScheme: colorScheme,
                 ),
                 const SizedBox(height: 8),
                 _buildMapFloatingBtn(
                   icon: Icons.remove_rounded,
                   tooltip: 'تصغير',
-                  onTap: () => _mapController?.animateCamera(CameraUpdate.zoomOut()),
+                  onTap: () =>
+                      _mapController?.animateCamera(CameraUpdate.zoomOut()),
                   colorScheme: colorScheme,
                 ),
                 const SizedBox(height: 12),
@@ -510,7 +542,8 @@ class _FullscreenMapPickerDialogState extends State<FullscreenMapPickerDialog> {
                               Text(
                                 _isResolvingAddress
                                     ? 'جاري استخراج العنوان...'
-                                    : (_resolvedAddress ?? 'موقع مخصص على الخريطة'),
+                                    : (_resolvedAddress ??
+                                          'موقع مخصص على الخريطة'),
                                 style: GoogleFonts.cairo(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 15,

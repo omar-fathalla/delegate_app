@@ -1,28 +1,33 @@
 import 'package:delegate_app/core/time/cairo_clock.dart';
 import 'package:delegate_app/core/time/company_clock.dart';
+import 'package:delegate_app/features/attendance/data/attendance_read_window.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/constants.dart';
 import '../models/delegate_tracking_session_model.dart';
 import '../../domain/entities/delegate_tracking_session.dart';
 import '../../domain/entities/tracking_breadcrumb.dart';
 import '../models/tracking_breadcrumb_model.dart';
+
 import 'package:delegate_app/core/security/delegate_identity.dart';
+
 import '../../domain/utils/shift_closed_on_server.dart';
 
 /// TAS-82: breadcrumbs are fetched newest-first (so `limit` keeps the most
 /// recent points) and drawn oldest-first; this flips a newest-first page.
 List<TrackingBreadcrumb> latestBreadcrumbsInOrder(
   List<TrackingBreadcrumb> newestFirst,
-) =>
-    newestFirst.reversed.toList(growable: false);
+) => newestFirst.reversed.toList(growable: false);
 
 /// TAS-752: one Live Tracking snapshot and whether it is a cache-only read
 /// (no server answer yet).
@@ -73,7 +78,9 @@ TrackingSessionSeed trackingSessionSeedFor(
     checkInTime.subtract(const Duration(minutes: 1)),
   );
   final open = docCheckOut == null || docCheckOut.isBefore(docCheckIn);
-  return sameOrNewer && open ? TrackingSessionSeed.keep : TrackingSessionSeed.refresh;
+  return sameOrNewer && open
+      ? TrackingSessionSeed.keep
+      : TrackingSessionSeed.refresh;
 }
 
 /// TAS-529: mark fake GPS when the doc has no flag, or the flag is from
@@ -107,8 +114,8 @@ class DelegateTrackingService {
   final FirebaseAuth? _auth;
 
   DelegateTrackingService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-      : _firestore = firestore ?? FirebaseFirestore.instance,
-        _auth = auth;
+    : _firestore = firestore ?? FirebaseFirestore.instance,
+      _auth = auth;
 
   String _writerUid(DelegateTrackingSession session) {
     try {
@@ -167,10 +174,9 @@ class DelegateTrackingService {
     String? companyId,
     String? organizationId,
   }) {
-    return _scopedTrackingQuery(companyId, organizationId)
-        .snapshots()
-        .map((snapshot) =>
-            _scopedSessions(snapshot, companyId, organizationId));
+    return _scopedTrackingQuery(companyId, organizationId).snapshots().map(
+      (snapshot) => _scopedSessions(snapshot, companyId, organizationId),
+    );
   }
 
   /// TAS-752: same sessions as [streamTrackingSessions], plus whether the
@@ -183,10 +189,12 @@ class DelegateTrackingService {
   }) {
     return _scopedTrackingQuery(companyId, organizationId)
         .snapshots(includeMetadataChanges: true)
-        .map((snapshot) => TrackingSessionsSnapshot(
-              sessions: _scopedSessions(snapshot, companyId, organizationId),
-              isFromCache: snapshot.metadata.isFromCache,
-            ));
+        .map(
+          (snapshot) => TrackingSessionsSnapshot(
+            sessions: _scopedSessions(snapshot, companyId, organizationId),
+            isFromCache: snapshot.metadata.isFromCache,
+          ),
+        );
   }
 
   Query<Map<String, dynamic>> _scopedTrackingQuery(
@@ -209,8 +217,11 @@ class DelegateTrackingService {
   ) {
     // TAS-48: staff screens show the server verdict when it exists.
     final sessions = snapshot.docs
-        .map((doc) =>
-            DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
+        .map(
+          (doc) => DelegateTrackingSessionModel.fromFirestore(
+            doc,
+          ).preferServerVerdict(),
+        )
         .toList();
     // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
     if (companyId != null && companyId.isNotEmpty) {
@@ -249,7 +260,9 @@ class DelegateTrackingService {
 
       // توثيق العملية في سجل الأمان
       await _logTrackingToggle({
-        'action': enabled ? 'enable_delegate_tracking' : 'disable_delegate_tracking',
+        'action': enabled
+            ? 'enable_delegate_tracking'
+            : 'disable_delegate_tracking',
         'type': 'geofence_tracking_toggle',
         'delegateId': delegateId,
         // TAS-732: the rules require the signed-in user here.
@@ -279,10 +292,13 @@ class DelegateTrackingService {
     Duration timeout = const Duration(seconds: 10),
   }) async {
     try {
-      await _trackingCollection.doc(delegateId).update({
-        'pingRequestedAt': FieldValue.serverTimestamp(),
-        'pingRequestedBy': _signedInUid() ?? requestedBy,
-      }).timeout(timeout);
+      await _trackingCollection
+          .doc(delegateId)
+          .update({
+            'pingRequestedAt': FieldValue.serverTimestamp(),
+            'pingRequestedBy': _signedInUid() ?? requestedBy,
+          })
+          .timeout(timeout);
       return PingRequestResult.sent;
     } catch (e) {
       debugPrint('ping request failed: $e');
@@ -344,7 +360,9 @@ class DelegateTrackingService {
       await batch.commit();
 
       await _logTrackingToggle({
-        'action': enabled ? 'bulk_enable_delegate_tracking' : 'bulk_disable_delegate_tracking',
+        'action': enabled
+            ? 'bulk_enable_delegate_tracking'
+            : 'bulk_disable_delegate_tracking',
         'type': 'geofence_tracking_bulk_toggle',
         'delegateCount': delegateIds.length,
         // TAS-732: the rules require the signed-in user here.
@@ -459,14 +477,18 @@ class DelegateTrackingService {
       // never writes the supervisor's switch or the fake-GPS flag of an
       // existing doc, so opening the screen cannot undo a pause or clear the
       // flag. A transaction so a delegate check-in in between is not lost.
-      final outcome = await _firestore.runTransaction<TrackingSessionSeed>((tx) async {
+      final outcome = await _firestore.runTransaction<TrackingSessionSeed>((
+        tx,
+      ) async {
         final snap = await tx.get(docRef);
         final existing = snap.data();
         final seed = trackingSessionSeedFor(existing, effectiveCheckIn);
         final existingAvatar = existing?['avatarUrl']?.toString();
         final effectiveAvatar = (avatarUrl != null && avatarUrl.isNotEmpty)
             ? avatarUrl
-            : (existingAvatar != null && existingAvatar.isNotEmpty ? existingAvatar : null);
+            : (existingAvatar != null && existingAvatar.isNotEmpty
+                  ? existingAvatar
+                  : null);
         final display = <String, dynamic>{
           'delegateName': delegateName,
           'delegatePhone': delegatePhone,
@@ -492,7 +514,9 @@ class DelegateTrackingService {
           branchLng: branchLng,
           geofenceRadius: geofenceRadius,
           isTrackingEnabled: true,
-          currentStatus: isInside ? TrackingStatus.insideZone : TrackingStatus.outsideZone,
+          currentStatus: isInside
+              ? TrackingStatus.insideZone
+              : TrackingStatus.outsideZone,
           currentDistanceMeters: distance,
           lastLatitude: currentLat,
           lastLongitude: currentLng,
@@ -537,21 +561,23 @@ class DelegateTrackingService {
             .doc(delegateId)
             .collection('breadcrumbs')
             .add({
-          'latitude': currentLat,
-          'longitude': currentLng,
-          'timestamp': FieldValue.serverTimestamp(),
-          'speed': speed ?? 0.0,
-          'batteryLevel': ?batteryLevel,
-          'distanceMeters': distance,
-          'isInside': isInside,
-        });
+              'latitude': currentLat,
+              'longitude': currentLng,
+              'timestamp': FieldValue.serverTimestamp(),
+              'speed': speed ?? 0.0,
+              'batteryLevel': ?batteryLevel,
+              'distanceMeters': distance,
+              'isInside': isInside,
+            });
       } catch (e, st) {
         debugPrint(
           'DelegateTrackingService: failed writing first breadcrumb: $e\n$st',
         );
       }
     } catch (e, st) {
-      debugPrint('DelegateTrackingService: error initializing session: $e\n$st');
+      debugPrint(
+        'DelegateTrackingService: error initializing session: $e\n$st',
+      );
     }
   }
 
@@ -653,7 +679,8 @@ class DelegateTrackingService {
     }
 
     // The status-only path (tracking turned off) never kept breadcrumbs.
-    final trackingEnabled = written?.trackingEnabled ?? cached.isTrackingEnabled;
+    final trackingEnabled =
+        written?.trackingEnabled ?? cached.isTrackingEnabled;
     if (!trackingEnabled) return;
 
     // TAS-773: on another shift's doc the distance would be to the wrong
@@ -671,7 +698,8 @@ class DelegateTrackingService {
         'batteryLevel': ?batteryLevel,
         if (!otherShift) 'distanceMeters': written?.distance ?? cachedDistance,
         if (!otherShift)
-          'isInside': written?.isInside ??
+          'isInside':
+              written?.isInside ??
               cachedDistance <= cached.geofenceRadius + 50.0,
         // TAS-364: the phone's own flag on every point (real detection: TAS-372).
         if (isMocked) 'isMocked': true,
@@ -750,7 +778,8 @@ class DelegateTrackingService {
       final elapsedSeconds = now.difference(firstExit).inSeconds;
 
       final bool gracePeriodExceeded = elapsedSeconds >= 180; // 3 دقائق
-      final bool shouldNotifyBreach = gracePeriodExceeded &&
+      final bool shouldNotifyBreach =
+          gracePeriodExceeded &&
           (session.lastBreachAt == null ||
               now.difference(session.lastBreachAt!).inMinutes >= 15);
 
@@ -774,7 +803,8 @@ class DelegateTrackingService {
           'batteryLevel': ?batteryLevel,
           'isMoving': ?isMoving,
           'lastUpdated': FieldValue.serverTimestamp(),
-          if (isFirstRecordedExit) 'firstExitedAt': FieldValue.serverTimestamp(),
+          if (isFirstRecordedExit)
+            'firstExitedAt': FieldValue.serverTimestamp(),
           if (shouldNotifyBreach) 'lastBreachAt': FieldValue.serverTimestamp(),
           'isOnline': true,
         },
@@ -782,7 +812,8 @@ class DelegateTrackingService {
     }
     // سيناريو 2: عودة المندوب لنطاق الفرع (إلغاء فترة السماح والإنذار)
     if (wasOutside || session.firstExitedAt != null) {
-      final bool hadConfirmedBreach = session.lastBreachAt != null && wasOutside;
+      final bool hadConfirmedBreach =
+          session.lastBreachAt != null && wasOutside;
       return _PointStatusWrite(
         session: session,
         distance: distance,
@@ -889,9 +920,13 @@ class DelegateTrackingService {
         .orderBy('timestamp', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) => latestBreadcrumbsInOrder(snap.docs
-            .map((doc) => TrackingBreadcrumbModel.fromFirestore(doc))
-            .toList()));
+        .map(
+          (snap) => latestBreadcrumbsInOrder(
+            snap.docs
+                .map((doc) => TrackingBreadcrumbModel.fromFirestore(doc))
+                .toList(),
+          ),
+        );
   }
 
   /// 4.2 جلب مسار تحرك المندوب لليوم
@@ -908,9 +943,11 @@ class DelegateTrackingService {
           .limit(limit)
           .get();
 
-      return latestBreadcrumbsInOrder(snap.docs
-          .map((doc) => TrackingBreadcrumbModel.fromFirestore(doc))
-          .toList());
+      return latestBreadcrumbsInOrder(
+        snap.docs
+            .map((doc) => TrackingBreadcrumbModel.fromFirestore(doc))
+            .toList(),
+      );
     } catch (e) {
       debugPrint('Error fetching breadcrumbs: $e');
       return [];
@@ -928,24 +965,69 @@ class DelegateTrackingService {
     try {
       final now = DateTime.now();
       final batch = _firestore.batch();
-      final crumbsRef =
-          _trackingCollection.doc(delegateId).collection('breadcrumbs');
+      final crumbsRef = _trackingCollection
+          .doc(delegateId)
+          .collection('breadcrumbs');
 
       // مسار تحرك واقعي مكون من 6 نقاط متتالية تنطلق من الفرع إلى الشارع الرئيسي
       final offsets = [
-        {'dLat': 0.0000, 'dLng': 0.0000, 'speed': 0.0, 'battery': 88, 'dist': 0.0, 'inside': true},
-        {'dLat': 0.0008, 'dLng': 0.0006, 'speed': 12.5, 'battery': 87, 'dist': 95.0, 'inside': true},
-        {'dLat': 0.0021, 'dLng': 0.0016, 'speed': 24.0, 'battery': 86, 'dist': 260.0, 'inside': false},
-        {'dLat': 0.0039, 'dLng': 0.0031, 'speed': 32.5, 'battery': 85, 'dist': 510.0, 'inside': false},
-        {'dLat': 0.0055, 'dLng': 0.0048, 'speed': 28.0, 'battery': 84, 'dist': 780.0, 'inside': false},
-        {'dLat': 0.0072, 'dLng': 0.0065, 'speed': 19.5, 'battery': 83, 'dist': 1120.0, 'inside': false},
+        {
+          'dLat': 0.0000,
+          'dLng': 0.0000,
+          'speed': 0.0,
+          'battery': 88,
+          'dist': 0.0,
+          'inside': true,
+        },
+        {
+          'dLat': 0.0008,
+          'dLng': 0.0006,
+          'speed': 12.5,
+          'battery': 87,
+          'dist': 95.0,
+          'inside': true,
+        },
+        {
+          'dLat': 0.0021,
+          'dLng': 0.0016,
+          'speed': 24.0,
+          'battery': 86,
+          'dist': 260.0,
+          'inside': false,
+        },
+        {
+          'dLat': 0.0039,
+          'dLng': 0.0031,
+          'speed': 32.5,
+          'battery': 85,
+          'dist': 510.0,
+          'inside': false,
+        },
+        {
+          'dLat': 0.0055,
+          'dLng': 0.0048,
+          'speed': 28.0,
+          'battery': 84,
+          'dist': 780.0,
+          'inside': false,
+        },
+        {
+          'dLat': 0.0072,
+          'dLng': 0.0065,
+          'speed': 19.5,
+          'battery': 83,
+          'dist': 1120.0,
+          'inside': false,
+        },
       ];
 
       for (int i = 0; i < offsets.length; i++) {
         final off = offsets[i];
         final pointLat = baseLat + (off['dLat'] as double);
         final pointLng = baseLng + (off['dLng'] as double);
-        final pointTime = now.subtract(Duration(minutes: (offsets.length - 1 - i) * 3));
+        final pointTime = now.subtract(
+          Duration(minutes: (offsets.length - 1 - i) * 3),
+        );
 
         final crumbDoc = crumbsRef.doc();
         batch.set(crumbDoc, {
@@ -1181,48 +1263,39 @@ class DelegateTrackingService {
       CairoClock.ensureInitialized();
       final nowUtc = DateTime.now().toUtc();
 
+      // جلب سجلات الحضور المعتمدة لليوم
+      // TAS-1122: only the last hours are read, never the whole history. No
+      // record has `companyUID` / `organizationUID` (0 on prod), so the old
+      // second query on them is gone too.
+      Query<Map<String, dynamic>> attendance = _firestore.collection(
+        kAttendanceCollection,
+      );
+      if (companyId != null && companyId.isNotEmpty) {
+        attendance = attendance.where('companyId', isEqualTo: companyId);
+      } else if (organizationId != null && organizationId.isNotEmpty) {
+        attendance = attendance.where(
+          'organizationId',
+          isEqualTo: organizationId,
+        );
+      }
+      final attendanceDocs = (await AttendanceReadWindow.today(
+        nowUtc,
+      ).applyTo(attendance).get()).docs;
+      if (attendanceDocs.isEmpty) return;
+
       // جلب الفروع للحصول على إحداثياتها ونصف قطر الزون
+      // Read fresh each time: a kept list would miss a branch moved meanwhile.
       final branchesSnap = await _firestore.collection('branches').get();
       final Map<String, Map<String, dynamic>> branchesByName = {};
       for (final doc in branchesSnap.docs) {
         final data = doc.data();
-        final name = (data['branchName'] ?? data['name'] ?? '').toString().trim().toLowerCase();
+        final name = (data['branchName'] ?? data['name'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
         if (name.isNotEmpty) {
           branchesByName[name] = {...data, 'id': doc.id};
         }
-      }
-
-      // جلب سجلات الحضور المعتمدة لليوم
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> attendanceDocs = [];
-      if (companyId != null && companyId.isNotEmpty) {
-        final snap = await _firestore
-            .collection(kAttendanceCollection)
-            .where('companyId', isEqualTo: companyId)
-            .get();
-        attendanceDocs = snap.docs;
-        if (attendanceDocs.isEmpty) {
-          final snapUid = await _firestore
-              .collection(kAttendanceCollection)
-              .where('companyUID', isEqualTo: companyId)
-              .get();
-          attendanceDocs = snapUid.docs;
-        }
-      } else if (organizationId != null && organizationId.isNotEmpty) {
-        final snap = await _firestore
-            .collection(kAttendanceCollection)
-            .where('organizationId', isEqualTo: organizationId)
-            .get();
-        attendanceDocs = snap.docs;
-        if (attendanceDocs.isEmpty) {
-          final snapOrgUid = await _firestore
-              .collection(kAttendanceCollection)
-              .where('organizationUID', isEqualTo: organizationId)
-              .get();
-          attendanceDocs = snapOrgUid.docs;
-        }
-      } else {
-        final snap = await _firestore.collection(kAttendanceCollection).get();
-        attendanceDocs = snap.docs;
       }
 
       // TAS-740: the zone of every company in these records, read once.
@@ -1239,7 +1312,9 @@ class DelegateTrackingService {
       for (final doc in attendanceDocs) {
         final data = doc.data();
         final type = (data['type'] ?? '').toString();
-        final delegateId = (data['delegateId'] ?? data['userId'] ?? '').toString().trim();
+        final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+            .toString()
+            .trim();
         if (delegateId.isEmpty) continue;
 
         DateTime? logTime;
@@ -1277,7 +1352,8 @@ class DelegateTrackingService {
             final existingTs = existing['timestamp'] is Timestamp
                 ? (existing['timestamp'] as Timestamp).toDate()
                 : null;
-            if (logTime != null && (existingTs == null || logTime.isAfter(existingTs))) {
+            if (logTime != null &&
+                (existingTs == null || logTime.isAfter(existingTs))) {
               latestCheckIns[delegateId] = data;
             }
           }
@@ -1296,33 +1372,43 @@ class DelegateTrackingService {
         double? currentLng;
         if (data['location'] is Map) {
           final loc = data['location'] as Map;
-          currentLat = (loc['latitude'] as num?)?.toDouble() ??
+          currentLat =
+              (loc['latitude'] as num?)?.toDouble() ??
               double.tryParse(loc['latitude']?.toString() ?? '');
-          currentLng = (loc['longitude'] as num?)?.toDouble() ??
+          currentLng =
+              (loc['longitude'] as num?)?.toDouble() ??
               double.tryParse(loc['longitude']?.toString() ?? '');
         }
-        currentLat ??= (data['latitude'] as num?)?.toDouble() ??
+        currentLat ??=
+            (data['latitude'] as num?)?.toDouble() ??
             double.tryParse(data['latitude']?.toString() ?? '');
-        currentLng ??= (data['longitude'] as num?)?.toDouble() ??
+        currentLng ??=
+            (data['longitude'] as num?)?.toDouble() ??
             double.tryParse(data['longitude']?.toString() ?? '');
 
-        final double branchLat = (branchData['latitude'] as num?)?.toDouble() ??
+        final double branchLat =
+            (branchData['latitude'] as num?)?.toDouble() ??
             double.tryParse(branchData['latitude']?.toString() ?? '') ??
             (currentLat ?? 0.0);
-        final double branchLng = (branchData['longitude'] as num?)?.toDouble() ??
+        final double branchLng =
+            (branchData['longitude'] as num?)?.toDouble() ??
             double.tryParse(branchData['longitude']?.toString() ?? '') ??
             (currentLng ?? 0.0);
         final double geofenceRadius =
             (branchData['geofenceRadius'] as num?)?.toDouble() ??
-                double.tryParse(branchData['geofenceRadius']?.toString() ?? '') ??
-                100.0;
+            double.tryParse(branchData['geofenceRadius']?.toString() ?? '') ??
+            100.0;
 
         currentLat ??= branchLat;
         currentLng ??= branchLng;
 
         // جلب بيانات المندوب للاسم ورقم الهاتف والصورة
-        String name = (data['delegateName'] ?? data['userName'] ?? '').toString().trim();
-        String phone = (data['delegatePhone'] ?? data['userPhone'] ?? '').toString().trim();
+        String name = (data['delegateName'] ?? data['userName'] ?? '')
+            .toString()
+            .trim();
+        String phone = (data['delegatePhone'] ?? data['userPhone'] ?? '')
+            .toString()
+            .trim();
         String avatarUrl = extractPhotoUrl(data);
 
         if (name.isEmpty || phone.isEmpty || avatarUrl.isEmpty) {
@@ -1342,12 +1428,20 @@ class DelegateTrackingService {
               if (nestedDelDoc.exists) {
                 final dData = nestedDelDoc.data() ?? {};
                 if (name.isEmpty) {
-                  final rawFull = (dData['fullName'] ?? dData['name'])?.toString().trim();
-                  final combined = '${dData['firstName'] ?? ''} ${dData['lastName'] ?? ''}'.trim();
-                  name = (rawFull != null && rawFull.isNotEmpty) ? rawFull : combined;
+                  final rawFull = (dData['fullName'] ?? dData['name'])
+                      ?.toString()
+                      .trim();
+                  final combined =
+                      '${dData['firstName'] ?? ''} ${dData['lastName'] ?? ''}'
+                          .trim();
+                  name = (rawFull != null && rawFull.isNotEmpty)
+                      ? rawFull
+                      : combined;
                 }
                 if (phone.isEmpty) {
-                  phone = (dData['phoneNumber'] ?? dData['phone'] ?? '').toString().trim();
+                  phone = (dData['phoneNumber'] ?? dData['phone'] ?? '')
+                      .toString()
+                      .trim();
                 }
                 if (avatarUrl.isEmpty) {
                   avatarUrl = extractPhotoUrl(dData);
@@ -1356,16 +1450,27 @@ class DelegateTrackingService {
             }
 
             if (name.isEmpty || phone.isEmpty || avatarUrl.isEmpty) {
-              final delDoc = await _firestore.collection('delegates').doc(delegateId).get();
+              final delDoc = await _firestore
+                  .collection('delegates')
+                  .doc(delegateId)
+                  .get();
               if (delDoc.exists) {
                 final dData = delDoc.data() ?? {};
                 if (name.isEmpty) {
-                  final rawFull = (dData['fullName'] ?? dData['name'])?.toString().trim();
-                  final combined = '${dData['firstName'] ?? ''} ${dData['lastName'] ?? ''}'.trim();
-                  name = (rawFull != null && rawFull.isNotEmpty) ? rawFull : combined;
+                  final rawFull = (dData['fullName'] ?? dData['name'])
+                      ?.toString()
+                      .trim();
+                  final combined =
+                      '${dData['firstName'] ?? ''} ${dData['lastName'] ?? ''}'
+                          .trim();
+                  name = (rawFull != null && rawFull.isNotEmpty)
+                      ? rawFull
+                      : combined;
                 }
                 if (phone.isEmpty) {
-                  phone = (dData['phoneNumber'] ?? dData['phone'] ?? '').toString().trim();
+                  phone = (dData['phoneNumber'] ?? dData['phone'] ?? '')
+                      .toString()
+                      .trim();
                 }
                 if (avatarUrl.isEmpty) {
                   avatarUrl = extractPhotoUrl(dData);
@@ -1380,13 +1485,24 @@ class DelegateTrackingService {
 
           if (name.isEmpty || phone.isEmpty || avatarUrl.isEmpty) {
             try {
-              final userDoc = await _firestore.collection('users').doc(delegateId).get();
+              final userDoc = await _firestore
+                  .collection('users')
+                  .doc(delegateId)
+                  .get();
               final userData = userDoc.data() ?? {};
               if (name.isEmpty) {
-                name = (userData['fullName'] ?? userData['name'] ?? userData['displayName'] ?? '').toString().trim();
+                name =
+                    (userData['fullName'] ??
+                            userData['name'] ??
+                            userData['displayName'] ??
+                            '')
+                        .toString()
+                        .trim();
               }
               if (phone.isEmpty) {
-                phone = (userData['phoneNumber'] ?? userData['phone'] ?? '').toString().trim();
+                phone = (userData['phoneNumber'] ?? userData['phone'] ?? '')
+                    .toString()
+                    .trim();
               }
               if (avatarUrl.isEmpty) {
                 avatarUrl = extractPhotoUrl(userData);
@@ -1409,7 +1525,8 @@ class DelegateTrackingService {
         final outTime = latestCheckOuts[delegateId];
         if (checkInTime != null) {
           if (outTime != null && outTime.isAfter(checkInTime)) continue;
-          if (nowUtc.difference(checkInTime.toUtc()) >= kAttendanceAutoCloseAfter) {
+          if (nowUtc.difference(checkInTime.toUtc()) >=
+              kAttendanceAutoCloseAfter) {
             continue;
           }
         }
@@ -1420,7 +1537,8 @@ class DelegateTrackingService {
           delegatePhone: phone,
           avatarUrl: avatarUrl.isNotEmpty ? avatarUrl : null,
           companyId: companyId ?? (data['companyId'] ?? '').toString(),
-          organizationId: organizationId ?? (data['organizationId'] ?? '').toString(),
+          organizationId:
+              organizationId ?? (data['organizationId'] ?? '').toString(),
           branchId: (branchData['id'] ?? '').toString(),
           branchName: branchName.isNotEmpty ? branchName : 'الفرع الميداني',
           branchLat: branchLat,
@@ -1440,16 +1558,17 @@ class DelegateTrackingService {
 
   /// أداة استخراج رابط الصورة الشخصية للمندوب بمرونة من وثائق فايرستور
   static String extractPhotoUrl(Map<String, dynamic> data) {
-    final direct = (data['avatarUrl'] ??
-            data['photoURL'] ??
-            data['photoUrl'] ??
-            data['profileImageUrl'] ??
-            data['personalPhotoURL'] ??
-            data['personalPhotoUrl'] ??
-            data['imageUrl'] ??
-            data['userPhoto'])
-        ?.toString()
-        .trim();
+    final direct =
+        (data['avatarUrl'] ??
+                data['photoURL'] ??
+                data['photoUrl'] ??
+                data['profileImageUrl'] ??
+                data['personalPhotoURL'] ??
+                data['personalPhotoUrl'] ??
+                data['imageUrl'] ??
+                data['userPhoto'])
+            ?.toString()
+            .trim();
     if (direct != null && direct.isNotEmpty && direct.startsWith('http')) {
       return direct;
     }
@@ -1505,24 +1624,24 @@ class _PointStatusWrite {
     this.elapsedSeconds = 0,
     this.returned = false,
     this.timeStr = '',
-  })  : shiftClosed = false,
-        otherShift = false;
+  }) : shiftClosed = false,
+       otherShift = false;
 
   /// Nothing written: the shift is closed on the server (TAS-714), or the
   /// doc holds another shift ([otherShift], TAS-773).
   _PointStatusWrite.shiftClosed({
     required this.trackingEnabled,
     this.otherShift = false,
-  })  : session = null,
-        fields = const {},
-        distance = null,
-        isInside = null,
-        breach = false,
-        breachMeters = 0,
-        elapsedSeconds = 0,
-        returned = false,
-        timeStr = '',
-        shiftClosed = true;
+  }) : session = null,
+       fields = const {},
+       distance = null,
+       isInside = null,
+       breach = false,
+       breachMeters = 0,
+       elapsedSeconds = 0,
+       returned = false,
+       timeStr = '',
+       shiftClosed = true;
 
   final DelegateTrackingSessionModel? session;
   final Map<String, dynamic> fields;
@@ -1577,10 +1696,14 @@ PingRequestResult pingRequestResultForError(Object error) {
 /// TAS-732: the caller's scope on a tracking-toggle audit log: the company
 /// for company staff, the organization for everyone scoped to one. Empty
 /// values are left out (a super admin logs without a scope).
-Map<String, String> trackingAuditScope(String companyUID, String organizationUID) => {
-      if (companyUID.trim().isNotEmpty) 'companyUID': companyUID.trim(),
-      if (organizationUID.trim().isNotEmpty) 'organizationUID': organizationUID.trim(),
-    };
+Map<String, String> trackingAuditScope(
+  String companyUID,
+  String organizationUID,
+) => {
+  if (companyUID.trim().isNotEmpty) 'companyUID': companyUID.trim(),
+  if (organizationUID.trim().isNotEmpty)
+    'organizationUID': organizationUID.trim(),
+};
 
 /// TAS-732: true when the rules refused the write (shown as «not allowed»
 /// instead of the generic retry message).

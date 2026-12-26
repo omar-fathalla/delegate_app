@@ -6,11 +6,7 @@ class LiveTrackingLoadError extends StatelessWidget {
   final Object? error;
   final VoidCallback onRetry;
 
-  const LiveTrackingLoadError({
-    super.key,
-    required this.onRetry,
-    this.error,
-  });
+  const LiveTrackingLoadError({super.key, required this.onRetry, this.error});
 
   @override
   Widget build(BuildContext context) {

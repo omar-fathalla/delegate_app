@@ -13,6 +13,7 @@ import 'package:delegate_app/features/marketing_search/presentation/widgets/dele
 import 'package:delegate_app/features/marketing_search/presentation/widgets/search_results_section.dart';
 
 class MockMarketingSearchBloc extends Mock implements MarketingSearchBloc {}
+
 class MockAuthLocalDataSource extends Mock implements AuthLocalDataSource {}
 
 void main() {
@@ -30,7 +31,9 @@ void main() {
 
     await getIt.reset();
     getIt.registerFactory<MarketingSearchBloc>(() => mockBloc);
-    getIt.registerLazySingleton<AuthLocalDataSource>(() => mockAuthLocalDataSource);
+    getIt.registerLazySingleton<AuthLocalDataSource>(
+      () => mockAuthLocalDataSource,
+    );
   });
 
   tearDown(() async {
@@ -39,13 +42,13 @@ void main() {
 
   Widget createWidgetUnderTest({String? orgUID}) {
     return MaterialApp(
-      home: Scaffold(
-        body: MarketingSearchScreen(organizationUID: orgUID),
-      ),
+      home: Scaffold(body: MarketingSearchScreen(organizationUID: orgUID)),
     );
   }
 
-  testWidgets('renders properly with organizationUID from parameter', (tester) async {
+  testWidgets('renders properly with organizationUID from parameter', (
+    tester,
+  ) async {
     await tester.pumpWidget(createWidgetUnderTest(orgUID: 'org_123'));
     await tester.pump();
 
@@ -63,55 +66,65 @@ void main() {
     expect(find.byType(FilledButton), findsOneWidget);
   });
 
-  testWidgets('renders properly with organizationUID from AuthLocalDataSource if not provided', (tester) async {
-    final tDelegate = DelegateModel(
-      uid: 'delegate_1',
-      firstName: 'Test',
-      lastName: 'Delegate',
-      phoneNumber: '123456789',
-      organizationUID: 'org_cached_123',
-      organizationName: 'Org Name',
-      middleName: 'Test',
-      fullName: 'Test Delegate',
-      nationalityID: '1234567890',
-      motherName: 'Mother',
-      city: 'City',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1990),
-      status: DelegateStatus.active,
-      delegatePublicId: 'pub_1',
-      allReceiptCodes: const [],
-      createdBy: 'admin',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      companyUID: 'company_1',
-      companyName: 'Company Name',
-      updatedAt: DateTime.now(),
-      createdAt: DateTime.now(),
-    );
-    when(() => mockAuthLocalDataSource.getCachedDelegateData()).thenReturn(tDelegate);
+  testWidgets(
+    'renders properly with organizationUID from AuthLocalDataSource if not provided',
+    (tester) async {
+      final tDelegate = DelegateModel(
+        uid: 'delegate_1',
+        firstName: 'Test',
+        lastName: 'Delegate',
+        phoneNumber: '123456789',
+        organizationUID: 'org_cached_123',
+        organizationName: 'Org Name',
+        middleName: 'Test',
+        fullName: 'Test Delegate',
+        nationalityID: '1234567890',
+        motherName: 'Mother',
+        city: 'City',
+        gender: DelegateGender.male,
+        position: DelegatePosition.promoter,
+        birthDate: DateTime(1990),
+        status: DelegateStatus.active,
+        delegatePublicId: 'pub_1',
+        allReceiptCodes: const [],
+        createdBy: 'admin',
+        hasPendingUpdate: false,
+        isDeductedFromCompany: false,
+        isPrinted: false,
+        isProfileComplete: true,
+        numberOfDocuments: 0,
+        paymentAmount: 0,
+        version: 1,
+        documents: const [],
+        companyUID: 'company_1',
+        companyName: 'Company Name',
+        updatedAt: DateTime.now(),
+        createdAt: DateTime.now(),
+      );
+      when(
+        () => mockAuthLocalDataSource.getCachedDelegateData(),
+      ).thenReturn(tDelegate);
 
-    await tester.pumpWidget(createWidgetUnderTest());
-    await tester.pump();
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pump();
 
-    expect(find.text('البحث'), findsWidgets);
-    expect(find.byType(CompanySearchSection), findsOneWidget);
-  });
+      expect(find.text('البحث'), findsWidgets);
+      expect(find.byType(CompanySearchSection), findsOneWidget);
+    },
+  );
 
-  testWidgets('shows error screen if organizationUID is null and not in cache', (tester) async {
-    when(() => mockAuthLocalDataSource.getCachedDelegateData()).thenReturn(null);
+  testWidgets(
+    'shows error screen if organizationUID is null and not in cache',
+    (tester) async {
+      when(
+        () => mockAuthLocalDataSource.getCachedDelegateData(),
+      ).thenReturn(null);
 
-    await tester.pumpWidget(createWidgetUnderTest());
-    await tester.pump();
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pump();
 
-    expect(find.text('لم يتم العثور على معرف المنظمة'), findsOneWidget);
-    expect(find.text('يرجى تسجيل الدخول مرة أخرى'), findsOneWidget);
-  });
+      expect(find.text('لم يتم العثور على معرف المنظمة'), findsOneWidget);
+      expect(find.text('يرجى تسجيل الدخول مرة أخرى'), findsOneWidget);
+    },
+  );
 }

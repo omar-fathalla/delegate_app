@@ -145,6 +145,8 @@ import 'package:delegate_app/features/photo_permission/domain/usecases/update_ph
 import 'package:delegate_app/features/photo_permission/domain/usecases/get_delegate_captured_photos.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/core/services/review_service.dart';
+import 'package:delegate_app/features/help_videos/data/help_videos_repository.dart';
+import 'package:delegate_app/features/help_videos/presentation/help_videos_cubit.dart';
 
 final sl = GetIt.instance;
 
@@ -164,6 +166,11 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     ),
   );
 
+  // ! Features - Help videos (TAS-1106): one listener for the session.
+  sl.registerLazySingleton(
+    () => HelpVideosCubit(HelpVideosRepository(firestore: sl(), prefs: sl())),
+  );
+
   // ! Features - Auth
   // Bloc
   sl.registerFactory(
@@ -180,10 +187,10 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       hasAuthUser: () async {
         final auth = sl<FirebaseAuth>();
         if (auth.currentUser != null) return true;
-        final user = await auth
-            .authStateChanges()
-            .first
-            .timeout(const Duration(seconds: 3), onTimeout: () => null);
+        final user = await auth.authStateChanges().first.timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => null,
+        );
         return user != null;
       },
       // TAS-1037: a revoked refresh token signs the saved session out at
@@ -193,6 +200,9 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       // TAS-1040: the live chain copy the session moved to is remembered
       // only when «تذكرني» saved one.
       refreshCachedDelegate: (d) => sl<RefreshCachedDelegate>()(d),
+      // TAS-946: the chain list stays on the device only for «تذكرني».
+      forgetUnsavedAllDelegates: () =>
+          sl<AuthLocalDataSource>().forgetUnsavedAllDelegates(),
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
@@ -363,10 +373,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
 
   // Repository
   sl.registerLazySingleton<AdminRepository>(
-    () => AdminRepositoryImpl(
-      remoteDataSource: sl(),
-      marketingDataSource: sl(),
-    ),
+    () =>
+        AdminRepositoryImpl(remoteDataSource: sl(), marketingDataSource: sl()),
   );
 
   // Company Repository
@@ -481,17 +489,13 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   // ! Features - Feedback
   initFeedbackDependencies();
 
-  // ! Role shells deferred on web (admin tools, private label, marketing
+  // ! Role shells deferred on web (admin tools, marketing
   // search): registered here on mobile, after loadLibrary() on web (TAS-528).
   registerRoleDependenciesEagerly();
 
   // ! Features - Marketing
-  sl.registerLazySingleton(
-    () => BranchPreferenceService(prefs: sl()),
-  );
-  sl.registerLazySingleton(
-    () => DelegateProfileCache(prefs: sl()),
-  );
+  sl.registerLazySingleton(() => BranchPreferenceService(prefs: sl()));
+  sl.registerLazySingleton(() => DelegateProfileCache(prefs: sl()));
   sl.registerFactory(
     () => MarketingBloc(
       getCompanies: sl(),
@@ -550,10 +554,7 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   );
 
   sl.registerLazySingleton<PenaltyRemoteDataSource>(
-    () => PenaltyRemoteDataSourceImpl(
-      firestore: sl(),
-      storage: sl(),
-    ),
+    () => PenaltyRemoteDataSourceImpl(firestore: sl(), storage: sl()),
   );
 
   // ! Features - Photo Permission
@@ -598,15 +599,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
 
   // Data source
   sl.registerLazySingleton<PhotoPermissionRemoteDataSource>(
-    () => PhotoPermissionRemoteDataSourceImpl(
-      firestore: sl(),
-      storage: sl(),
-    ),
+    () => PhotoPermissionRemoteDataSourceImpl(firestore: sl(), storage: sl()),
   );
   sl.registerLazySingleton<PhotoOfflineDataSource>(
     () => PhotoOfflineDataSource(),
   );
-  
+
   // Sync Manager
   sl.registerLazySingleton<SyncManager>(
     () => SyncManager(
@@ -649,7 +647,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   sl.registerLazySingleton<SubscriptionPromoConfig>(
     () => SubscriptionPromoConfig(firestore: sl()),
   );
-  SubscriptionCycleHelper.nowOverride = () => sl<TrustedTimeService>().now.toUtc();
+  SubscriptionCycleHelper.nowOverride = () =>
+      sl<TrustedTimeService>().now.toUtc();
   PromoClockBinding.onResumeRefresh = () async {
     await sl<TrustedTimeService>().syncServerTime();
     await sl<SubscriptionPromoConfig>().refresh();
@@ -658,8 +657,9 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   await sl<SubscriptionPromoConfig>().refresh();
   // TAS-745: the doc is readable only after sign-in; re-read it on each login.
   try {
-    sl<SubscriptionPromoConfig>()
-        .refreshOnSignIn(sl<FirebaseAuth>().authStateChanges());
+    sl<SubscriptionPromoConfig>().refreshOnSignIn(
+      sl<FirebaseAuth>().authStateChanges(),
+    );
   } catch (_) {
     // Demo mode without Firebase: keep the compiled fallback date.
   }
@@ -688,10 +688,7 @@ Future<void> initBackgroundSync() async {
   }
   if (!sl.isRegistered<PhotoPermissionRemoteDataSource>()) {
     sl.registerLazySingleton<PhotoPermissionRemoteDataSource>(
-      () => PhotoPermissionRemoteDataSourceImpl(
-        firestore: sl(),
-        storage: sl(),
-      ),
+      () => PhotoPermissionRemoteDataSourceImpl(firestore: sl(), storage: sl()),
     );
   }
   if (!sl.isRegistered<SyncManager>()) {

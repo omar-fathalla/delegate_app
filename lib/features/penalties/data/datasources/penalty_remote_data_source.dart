@@ -18,7 +18,10 @@ import 'package:delegate_app/features/penalties/domain/entities/standard_violati
 
 abstract class PenaltyRemoteDataSource {
   Future<void> createPenalty(PenaltyModel penalty);
-  Future<List<PenaltyModel>> getCompanyPenalties(String companyId, {String? organizationId});
+  Future<List<PenaltyModel>> getCompanyPenalties(
+    String companyId, {
+    String? organizationId,
+  });
   Future<List<PenaltyModel>> getDelegatePenalties({
     required String delegateId,
     String? companyId,
@@ -64,7 +67,10 @@ abstract class PenaltyRemoteDataSource {
   });
   Future<List<PenaltyRuleModel>> getPenaltyRules();
   Future<void> savePenaltyRule(PenaltyRuleModel rule);
-  Future<void> updatePenaltyRuleConfidentiality(String ruleId, bool isConfidential);
+  Future<void> updatePenaltyRuleConfidentiality(
+    String ruleId,
+    bool isConfidential,
+  );
   Future<void> deletePenaltyRule(String ruleId);
   Future<void> seedDefaultPenaltyRules();
 }
@@ -114,14 +120,19 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   /// server). A missing or unreadable config falls back to the penalty's own
   /// `currency`, else EGP. Notification text only: the 1000 limit is the
   /// same number in every currency.
-  Future<String> _currencyLabelAr(String companyId, String? penaltyCurrency) async {
+  Future<String> _currencyLabelAr(
+    String companyId,
+    String? penaltyCurrency,
+  ) async {
     final fallback = PayrollCurrency.fromCode(penaltyCurrency);
     final id = companyId.trim();
     if (id.isEmpty || id.contains('/')) return fallback.labelAr;
     try {
-      final code = (await firestore.collection('company_payroll_configs').doc(id).get())
-          .data()?['currency'];
-      if (code == null || code.toString().trim().isEmpty) return fallback.labelAr;
+      final code =
+          (await firestore.collection('company_payroll_configs').doc(id).get())
+              .data()?['currency'];
+      if (code == null || code.toString().trim().isEmpty)
+        return fallback.labelAr;
       return PayrollCurrency.fromCode(code).labelAr;
     } catch (_) {
       return fallback.labelAr;
@@ -136,12 +147,14 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       return _senderTenantCache!;
     }
     try {
-      final data = (await firestore.collection('users').doc(uid).get()).data() ??
+      final data =
+          (await firestore.collection('users').doc(uid).get()).data() ??
           const <String, dynamic>{};
       String pick(String a, String b) {
         final v = (data[a] ?? data[b] ?? '').toString().trim();
         return v == 'all' ? '' : v;
       }
+
       final org = pick('organizationUID', 'organizationId');
       final co = pick('companyUID', 'companyId');
       _senderTenantUid = uid;
@@ -167,11 +180,16 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       bool isConfidential = penalty.isConfidential;
       if (!isConfidential) {
         final confidentialTitles = await _getConfidentialRuleTitles();
-        final cleanTitle = penalty.title.replaceAll('(مخالفة مكررة)', '').trim().toLowerCase();
+        final cleanTitle = penalty.title
+            .replaceAll('(مخالفة مكررة)', '')
+            .trim()
+            .toLowerCase();
         final fullTitle = penalty.title.trim().toLowerCase();
         if (confidentialTitles.contains(cleanTitle) ||
             confidentialTitles.contains(fullTitle) ||
-            confidentialTitles.any((ct) => cleanTitle.contains(ct) || ct.contains(cleanTitle))) {
+            confidentialTitles.any(
+              (ct) => cleanTitle.contains(ct) || ct.contains(cleanTitle),
+            )) {
           isConfidential = true;
         }
       }
@@ -202,243 +220,9 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
       await docRef.set(finalPenalty.toJson());
 
-      // Comprehensive Notification Dispatching
-      try {
-        final fineStr = finalPenalty.fineAmount.toStringAsFixed(0);
-        final cur = await _currencyLabelAr(finalPenalty.companyId, finalPenalty.currency);
-        final branchStr = (finalPenalty.branchName != null && finalPenalty.branchName!.trim().isNotEmpty)
-            ? finalPenalty.branchName!
-            : 'الفرع المحدد';
-        final delegateStr = (finalPenalty.targetDelegateName != null && finalPenalty.targetDelegateName!.trim().isNotEmpty)
-            ? finalPenalty.targetDelegateName!
-            : 'المندوب';
-        final descStr = finalPenalty.incidentDescription.trim();
-
-        // TAS-365: the delegate's notification is written by the server
-        // (onPenaltyCreated / onPenaltyUpdated) when the penalty reaches
-        // ISSUED. A new penalty starts PENDING_BRANCHES_MARKETING, so the
-        // delegate is not told about a penalty that may still be rejected.
-
-        // -------------------------------------------------------------
-        // 2. Notifications to Company Supervisors & Company Admins (مشرفي ومسؤولي الشركة)
-        // -------------------------------------------------------------
-        final supTitle = 'مخالفة جديدة على مندوب بشركتكم (${finalPenalty.companyName})';
-        final supBody = 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بفرع ($branchStr).'
-            '${descStr.isNotEmpty ? "\nالتفاصيل: $descStr" : ""}';
-
-        final notifiedSupervisorUids = <String>{};
-
-        // A. Direct queries for supervisors of this company in `users` collection
-        try {
-          final compSupervisorsSnap1 = await firestore
-              .collection('users')
-              .where('companyUID', isEqualTo: finalPenalty.companyId)
-              .get();
-
-          for (final uDoc in compSupervisorsSnap1.docs) {
-            final uData = uDoc.data();
-            final role = uData['role']?.toString().toLowerCase() ?? '';
-            if (role.contains('supervisor') || role.contains('company') || role.contains('admin')) {
-              notifiedSupervisorUids.add(uDoc.id);
-              final phone = (uData['phoneNumber'] ?? uData['phone']) as String?;
-              await firestore.collection('notifications').add({
-                ...await _sender(),
-                'title': supTitle,
-                'body': supBody,
-                'type': 'penalty',
-                'penaltyId': docRef.id,
-                'companyId': finalPenalty.companyId,
-                'companyName': finalPenalty.companyName,
-                'branchId': finalPenalty.branchId,
-                'branchName': finalPenalty.branchName,
-                'targetDelegateId': finalPenalty.targetDelegateId,
-                'targetDelegateName': finalPenalty.targetDelegateName,
-                'fineAmount': finalPenalty.fineAmount,
-                'category': finalPenalty.category,
-                'incidentDescription': finalPenalty.incidentDescription,
-                'createdById': finalPenalty.createdById,
-                'createdByName': finalPenalty.createdByName,
-                'senderName': finalPenalty.createdByName,
-                'senderRole': 'supervisor',
-                'delegateUid': uDoc.id,
-                if (phone != null && phone.isNotEmpty) 'phoneNumber': phone,
-                'isRead': false,
-                'read': false,
-                'createdAt': FieldValue.serverTimestamp(),
-                'deletedBy': <String>[],
-              });
-            }
-          }
-
-          final compSupervisorsSnap2 = await firestore
-              .collection('users')
-              .where('companyId', isEqualTo: finalPenalty.companyId)
-              .get();
-
-          for (final uDoc in compSupervisorsSnap2.docs) {
-            if (notifiedSupervisorUids.contains(uDoc.id)) continue;
-            final uData = uDoc.data();
-            final role = uData['role']?.toString().toLowerCase() ?? '';
-            if (role.contains('supervisor') || role.contains('company') || role.contains('admin')) {
-              notifiedSupervisorUids.add(uDoc.id);
-              final phone = (uData['phoneNumber'] ?? uData['phone']) as String?;
-              await firestore.collection('notifications').add({
-                ...await _sender(),
-                'title': supTitle,
-                'body': supBody,
-                'type': 'penalty',
-                'penaltyId': docRef.id,
-                'companyId': finalPenalty.companyId,
-                'companyName': finalPenalty.companyName,
-                'branchId': finalPenalty.branchId,
-                'branchName': finalPenalty.branchName,
-                'targetDelegateId': finalPenalty.targetDelegateId,
-                'targetDelegateName': finalPenalty.targetDelegateName,
-                'fineAmount': finalPenalty.fineAmount,
-                'category': finalPenalty.category,
-                'incidentDescription': finalPenalty.incidentDescription,
-                'createdById': finalPenalty.createdById,
-                'createdByName': finalPenalty.createdByName,
-                'senderName': finalPenalty.createdByName,
-                'senderRole': 'supervisor',
-                'delegateUid': uDoc.id,
-                if (phone != null && phone.isNotEmpty) 'phoneNumber': phone,
-                'isRead': false,
-                'read': false,
-                'createdAt': FieldValue.serverTimestamp(),
-                'deletedBy': <String>[],
-              });
-            }
-          }
-        } catch (_) {}
-
-        // B. Company & Supervisor channel broadcast records
-        final supTargets = finalPenalty.isConfidential
-            ? [
-                'company_${finalPenalty.companyId}',
-                'supervisor_${finalPenalty.companyId}',
-              ]
-            : [
-                'company_${finalPenalty.companyId}',
-                'supervisor_${finalPenalty.companyId}',
-                'all_company_supervisors',
-              ];
-
-        for (final targetKey in supTargets) {
-          await firestore.collection('notifications').add({
-            ...await _sender(),
-            'title': supTitle,
-            'body': supBody,
-            'type': 'penalty',
-            'penaltyId': docRef.id,
-            'companyId': finalPenalty.companyId,
-            'companyName': finalPenalty.companyName,
-            'branchId': finalPenalty.branchId,
-            'branchName': finalPenalty.branchName,
-            'targetDelegateId': finalPenalty.targetDelegateId,
-            'targetDelegateName': finalPenalty.targetDelegateName,
-            'fineAmount': finalPenalty.fineAmount,
-            'category': finalPenalty.category,
-            'incidentDescription': finalPenalty.incidentDescription,
-            'createdById': finalPenalty.createdById,
-            'createdByName': finalPenalty.createdByName,
-            'senderName': finalPenalty.createdByName,
-            'senderRole': 'supervisor',
-            'delegateUid': targetKey,
-            'isRead': false,
-            'read': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'deletedBy': <String>[],
-          });
-        }
-
-        // -------------------------------------------------------------
-        // 3. Notifications to Branches Marketing Manager (المرحلة الأولى للاعتماد)
-        // -------------------------------------------------------------
-        final isDirect = finalPenalty.fineAmount <= 1000.0;
-        final bmmTitle = 'مخالفة جديدة قيد مراجعتك واعتمادك';
-        final bmmBody = isDirect
-            ? 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr). المخالفة ضمن صلاحية اعتمادك وإصدارك الفوري (≤ 1000 $cur).'
-            : 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr). المخالفة تتطلب مراجعتك وتمريرها للمدير العام (> 1000 $cur).';
-
-        if (!finalPenalty.isConfidential) {
-          for (final roleKey in ['branchesMarketingManager', 'branches_marketing', 'marketing']) {
-            await firestore.collection('notifications').add({
-              ...await _sender(),
-              'title': bmmTitle,
-              'body': bmmBody,
-              'type': 'penalty',
-              'penaltyId': docRef.id,
-              'companyId': finalPenalty.companyId,
-              'companyName': finalPenalty.companyName,
-              'branchId': finalPenalty.branchId,
-              'branchName': finalPenalty.branchName,
-              'targetDelegateId': finalPenalty.targetDelegateId,
-              'targetDelegateName': finalPenalty.targetDelegateName,
-              'fineAmount': finalPenalty.fineAmount,
-              'category': finalPenalty.category,
-              'incidentDescription': finalPenalty.incidentDescription,
-              'createdById': finalPenalty.createdById,
-              'createdByName': finalPenalty.createdByName,
-              'senderName': finalPenalty.createdByName,
-              'senderRole': 'supervisor',
-              'delegateUid': roleKey,
-              'isRead': false,
-              'read': false,
-              'createdAt': FieldValue.serverTimestamp(),
-              'deletedBy': <String>[],
-            });
-          }
-        }
-
-        // -------------------------------------------------------------
-        // 4. Notifications to General Management / Super Admin / Tech Support
-        // -------------------------------------------------------------
-        final gmTitle = finalPenalty.isConfidential
-            ? 'إشعار تسجيل مخالفة سرية على النظام'
-            : 'إشعار تسجيل مخالفة جديدة على النظام';
-        final gmBody = finalPenalty.isConfidential
-            ? 'تم تسجيل مخالفة سرية (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}).'
-            : 'تم تسجيل مخالفة (${finalPenalty.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${finalPenalty.companyName}) بفرع ($branchStr)، وهي الآن قيد المراجعة والاعتماد الأول من مدير تسويق الفروع.';
-
-        final adminRoleKeys = finalPenalty.isConfidential
-            ? ['organizationAdmin', 'super-admin', 'superAdmin', 'technicalSupport', 'technical_support']
-            : ['organizationAdmin', 'super-admin'];
-
-        for (final roleKey in adminRoleKeys) {
-          await firestore.collection('notifications').add({
-            ...await _sender(),
-            'title': gmTitle,
-            'body': gmBody,
-            'type': 'penalty',
-            'penaltyId': docRef.id,
-            'companyId': finalPenalty.companyId,
-            'companyName': finalPenalty.companyName,
-            'branchId': finalPenalty.branchId,
-            'branchName': finalPenalty.branchName,
-            'targetDelegateId': finalPenalty.targetDelegateId,
-            'targetDelegateName': finalPenalty.targetDelegateName,
-            'fineAmount': finalPenalty.fineAmount,
-            'category': finalPenalty.category,
-            'incidentDescription': finalPenalty.incidentDescription,
-            'createdById': finalPenalty.createdById,
-            'createdByName': finalPenalty.createdByName,
-            'senderName': finalPenalty.createdByName,
-            'senderRole': 'supervisor',
-            'delegateUid': roleKey,
-            'isRead': false,
-            'read': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'deletedBy': <String>[],
-          });
-        }
-
-        // TAS-229: the managers of this penalty's organization are notified
-        // by name on the server (onPenaltyCreated). Company staff cannot
-        // read those users here, and a second copy would duplicate them.
-      } catch (_) {
-        // Notification failure should not block penalty creation
-      }
+      // TAS-1138: no notification is written here. The server (onPenaltyCreated)
+      // tells the company's staff and the chain's managers by name, and the
+      // delegate when the penalty is ISSUED (TAS-229, TAS-365).
     } on FirebaseException catch (e) {
       throw ServerException(e.message ?? 'فشل في تسجيل الغرامة.');
     } catch (e) {
@@ -452,7 +236,8 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   Future<Set<String>> _getConfidentialRuleTitles() async {
     final now = DateTime.now();
     if (_lastConfidentialRulesFetch != null &&
-        now.difference(_lastConfidentialRulesFetch!) < const Duration(minutes: 2) &&
+        now.difference(_lastConfidentialRulesFetch!) <
+            const Duration(minutes: 2) &&
         _confidentialRuleTitlesCache.isNotEmpty) {
       return _confidentialRuleTitlesCache;
     }
@@ -483,11 +268,16 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     if (confidentialTitles.isEmpty) return list;
     return list.map((p) {
       if (p.isConfidential) return p;
-      final cleanTitle = p.title.replaceAll('(مخالفة مكررة)', '').trim().toLowerCase();
+      final cleanTitle = p.title
+          .replaceAll('(مخالفة مكررة)', '')
+          .trim()
+          .toLowerCase();
       final fullTitle = p.title.trim().toLowerCase();
       if (confidentialTitles.contains(cleanTitle) ||
           confidentialTitles.contains(fullTitle) ||
-          confidentialTitles.any((ct) => cleanTitle.contains(ct) || ct.contains(cleanTitle))) {
+          confidentialTitles.any(
+            (ct) => cleanTitle.contains(ct) || ct.contains(cleanTitle),
+          )) {
         return PenaltyModel(
           penaltyId: p.penaltyId,
           companyId: p.companyId,
@@ -524,7 +314,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   }
 
   @override
-  Future<List<PenaltyModel>> getCompanyPenalties(String companyId, {String? organizationId}) async {
+  Future<List<PenaltyModel>> getCompanyPenalties(
+    String companyId, {
+    String? organizationId,
+  }) async {
     try {
       Query<Map<String, dynamic>> query = _penaltiesRef;
       if (organizationId != null && organizationId.isNotEmpty) {
@@ -630,10 +423,8 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     required String companyId,
     String? phoneNumber,
   }) async {
-    final subjects = {
-      uid.trim(),
-      if (phoneNumber != null) phoneNumber.trim(),
-    }..remove('');
+    final subjects = {uid.trim(), if (phoneNumber != null) phoneNumber.trim()}
+      ..remove('');
     if (companyId.isEmpty || uid.trim().isEmpty) return [];
     try {
       final results = <String, PenaltyModel>{};
@@ -685,8 +476,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       }
     }
 
-    if (fullName != null && fullName.trim().isNotEmpty &&
-        p.targetDelegateName != null && p.targetDelegateName!.trim().isNotEmpty) {
+    if (fullName != null &&
+        fullName.trim().isNotEmpty &&
+        p.targetDelegateName != null &&
+        p.targetDelegateName!.trim().isNotEmpty) {
       final tName = p.targetDelegateName!.trim().toLowerCase();
       final fName = fullName.trim().toLowerCase();
       if (tName == fName) return true;
@@ -732,9 +525,11 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         updateData['rejectionReason'] = rejectionReason;
       }
 
-      if (status == PenaltyStatus.pendingGeneralManager && reviewerName != null) {
+      if (status == PenaltyStatus.pendingGeneralManager &&
+          reviewerName != null) {
         updateData['branchesMarketingApprovedBy'] = reviewerName;
-        updateData['branchesMarketingApprovedAt'] = FieldValue.serverTimestamp();
+        updateData['branchesMarketingApprovedAt'] =
+            FieldValue.serverTimestamp();
       } else if (status == PenaltyStatus.issued && reviewerName != null) {
         updateData['generalManagerApprovedBy'] = reviewerName;
         updateData['generalManagerApprovedAt'] = FieldValue.serverTimestamp();
@@ -750,22 +545,33 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           final statusLabel = pen.status.displayName;
           final fineStr = pen.fineAmount.toStringAsFixed(0);
           final cur = await _currencyLabelAr(pen.companyId, pen.currency);
-          final branchStr = (pen.branchName != null && pen.branchName!.trim().isNotEmpty) ? pen.branchName! : 'الفرع';
-          final delegateStr = (pen.targetDelegateName != null && pen.targetDelegateName!.trim().isNotEmpty) ? pen.targetDelegateName! : 'المندوب';
+          final branchStr =
+              (pen.branchName != null && pen.branchName!.trim().isNotEmpty)
+              ? pen.branchName!
+              : 'الفرع';
+          final delegateStr =
+              (pen.targetDelegateName != null &&
+                  pen.targetDelegateName!.trim().isNotEmpty)
+              ? pen.targetDelegateName!
+              : 'المندوب';
           final revName = reviewerName ?? 'المسؤول';
 
-          final revRole = (status == PenaltyStatus.issued ||
+          final revRole =
+              (status == PenaltyStatus.issued ||
                   status == PenaltyStatus.rejectedByGeneralManager)
               ? 'superAdmin'
               : 'branchesMarketingManager';
 
           String updateTitle = 'تحديث حالة المخالفة';
-          String updateBody = 'تم تحديث حالة مخالفة (${pen.title}) على المندوب ($delegateStr) بشركة (${pen.companyName}) إلى: $statusLabel.';
+          String updateBody =
+              'تم تحديث حالة مخالفة (${pen.title}) على المندوب ($delegateStr) بشركة (${pen.companyName}) إلى: $statusLabel.';
 
           if (status == PenaltyStatus.pendingGeneralManager) {
             // 1. Forwarded to General Manager (> 1000 in the company's currency)
-            final gmPendingTitle = 'مخالفة بانتظار اعتماد سيادتكم النهائي (> 1000 $cur)';
-            final gmPendingBody = 'قام مدير تسويق الفروع ($revName) بالموافقة على مخالفة (${pen.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr). المخالفة الآن بانتظار اعتماد سيادتكم النهائي.';
+            final gmPendingTitle =
+                'مخالفة بانتظار اعتماد سيادتكم النهائي (> 1000 $cur)';
+            final gmPendingBody =
+                'قام مدير تسويق الفروع ($revName) بالموافقة على مخالفة (${pen.title}) بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr). المخالفة الآن بانتظار اعتماد سيادتكم النهائي.';
 
             for (final r in ['organizationAdmin', 'super-admin']) {
               await firestore.collection('notifications').add({
@@ -792,18 +598,24 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             }
 
             updateTitle = 'تمرير المخالفة للاعتماد النهائي';
-            updateBody = 'تمت الموافقة المبدئية من تسويق الفروع ($revName) وتمرير المخالفة (${pen.title}) بمبلغ $fineStr $cur للاعتماد النهائي من المدير العام.';
+            updateBody =
+                'تمت الموافقة المبدئية من تسويق الفروع ($revName) وتمرير المخالفة (${pen.title}) بمبلغ $fineStr $cur للاعتماد النهائي من المدير العام.';
           } else if (status == PenaltyStatus.issued) {
             // 2. Officially Issued / Approved
             updateTitle = 'اعتماد وصدور غرامة رسمية';
-            updateBody = 'تم اعتماد الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr) من قبل ($revName).';
+            updateBody =
+                'تم اعتماد الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr) من قبل ($revName).';
 
             // Also inform Branches Marketing Manager if approved by GM
-            for (final r in ['branchesMarketingManager', 'branches_marketing']) {
+            for (final r in [
+              'branchesMarketingManager',
+              'branches_marketing',
+            ]) {
               await firestore.collection('notifications').add({
                 ...await _sender(),
                 'title': 'اعتماد نهائي للغرامة',
-                'body': 'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}).',
+                'body':
+                    'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}).',
                 'type': 'penalty',
                 'penaltyId': penaltyId,
                 'companyId': pen.companyId,
@@ -824,10 +636,13 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             }
           } else if (status == PenaltyStatus.deducted) {
             updateTitle = 'خصم قيمة المخالفة';
-            updateBody = 'تم خصم قيمة المخالفة ($fineStr $cur) للمندوب ($delegateStr) من مستحقات شركة (${pen.companyName}).';
-          } else if (status == PenaltyStatus.rejectedByBranchesMarketing || status == PenaltyStatus.rejectedByGeneralManager) {
+            updateBody =
+                'تم خصم قيمة المخالفة ($fineStr $cur) للمندوب ($delegateStr) من مستحقات شركة (${pen.companyName}).';
+          } else if (status == PenaltyStatus.rejectedByBranchesMarketing ||
+              status == PenaltyStatus.rejectedByGeneralManager) {
             updateTitle = 'رفض وإلغاء الغرامة';
-            updateBody = 'تم رفض وإلغاء المخالفة (${pen.title}) على المندوب ($delegateStr) من قبل ($revName).'
+            updateBody =
+                'تم رفض وإلغاء المخالفة (${pen.title}) على المندوب ($delegateStr) من قبل ($revName).'
                 '${rejectionReason != null && rejectionReason.isNotEmpty ? "\nسبب الرفض: $rejectionReason" : ""}';
           }
 
@@ -890,13 +705,15 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
         'decision': ?decision,
       };
-      final call = respondCallable ??
-          (Map<String, dynamic> p) async => (await FirebaseFunctions.instanceFor(
+      final call =
+          respondCallable ??
+          (Map<String, dynamic> p) async =>
+              (await FirebaseFunctions.instanceFor(
                 region: 'us-central1',
-              ).httpsCallable('respondToPenalty').call(p))
-                  .data;
+              ).httpsCallable('respondToPenalty').call(p)).data;
       final data = await call(payload);
-      if (data is Map && data['status'] is String) return data['status'] as String;
+      if (data is Map && data['status'] is String)
+        return data['status'] as String;
       return '';
     } on FirebaseFunctionsException catch (e) {
       throw ServerException(e.message ?? 'تعذر إرسال الرد على الجزاء.');
@@ -910,10 +727,9 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   @override
   Future<void> updatePenalty(PenaltyModel penalty) async {
     try {
-      await _penaltiesRef.doc(penalty.penaltyId).set(
-            penalty.toJson(),
-            SetOptions(merge: true),
-          );
+      await _penaltiesRef
+          .doc(penalty.penaltyId)
+          .set(penalty.toJson(), SetOptions(merge: true));
     } on FirebaseException catch (e) {
       throw ServerException(e.message ?? 'فشل في تعديل بيانات المخالفة.');
     } catch (_) {
@@ -937,8 +753,8 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       final fileType = (ext == 'pdf')
           ? 'PDF'
           : (ext == 'doc' || ext == 'docx')
-              ? 'DOC'
-              : 'IMAGE';
+          ? 'DOC'
+          : 'IMAGE';
 
       final ref = storage
           .ref()
@@ -991,30 +807,38 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       }
 
       // Fallback if empty
-      return officialViolationsSchedule.map((v) => PenaltyRuleModel(
-        id: 'standard_${v.id}',
-        title: v.title,
-        defaultFine: v.defaultFine,
-        repeatedFine: v.repeatedFine,
-        isConfidential: false,
-        category: v.category,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        createdBy: 'system_default',
-      )).toList();
+      return officialViolationsSchedule
+          .map(
+            (v) => PenaltyRuleModel(
+              id: 'standard_${v.id}',
+              title: v.title,
+              defaultFine: v.defaultFine,
+              repeatedFine: v.repeatedFine,
+              isConfidential: false,
+              category: v.category,
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+              createdBy: 'system_default',
+            ),
+          )
+          .toList();
     } catch (e) {
       // Offline / fallback from official schedule
-      return officialViolationsSchedule.map((v) => PenaltyRuleModel(
-        id: 'standard_${v.id}',
-        title: v.title,
-        defaultFine: v.defaultFine,
-        repeatedFine: v.repeatedFine,
-        isConfidential: false,
-        category: v.category,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        createdBy: 'system_default',
-      )).toList();
+      return officialViolationsSchedule
+          .map(
+            (v) => PenaltyRuleModel(
+              id: 'standard_${v.id}',
+              title: v.title,
+              defaultFine: v.defaultFine,
+              repeatedFine: v.repeatedFine,
+              isConfidential: false,
+              category: v.category,
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+              createdBy: 'system_default',
+            ),
+          )
+          .toList();
     }
   }
 
@@ -1043,7 +867,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
   }
 
   @override
-  Future<void> updatePenaltyRuleConfidentiality(String ruleId, bool isConfidential) async {
+  Future<void> updatePenaltyRuleConfidentiality(
+    String ruleId,
+    bool isConfidential,
+  ) async {
     try {
       final ruleDoc = await _penaltyRulesRef.doc(ruleId).get();
       final ruleData = ruleDoc.data();
@@ -1057,7 +884,10 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
 
       // Synchronize all existing penalties matching this rule's title
       if (ruleTitle != null && ruleTitle.trim().isNotEmpty) {
-        final penaltiesSnap = await penaltiesWithTitle(firestore, ruleTitle).get();
+        final penaltiesSnap = await penaltiesWithTitle(
+          firestore,
+          ruleTitle,
+        ).get();
         await commitInChunks(firestore, penaltiesSnap.docs, (b, doc) {
           b.update(doc.reference, {
             'isConfidential': isConfidential,

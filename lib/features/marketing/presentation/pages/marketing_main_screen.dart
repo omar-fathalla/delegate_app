@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
@@ -23,7 +24,6 @@ import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_blo
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/company_penalties_settings_page.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
-import 'package:delegate_app/features/private_label/presentation/pages/private_label_hub_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
 class MarketingMainScreen extends StatefulWidget {
@@ -42,8 +42,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
   /// every build). A tab's FAB («إضافة فرع» on the branches tab, «إنشاء
   /// مهمة» on the promoter's tasks tab) is drawn on this shell's Scaffold,
   /// so a snackbar that stays until closed (TAS-593) floats above it instead
-  /// of covering it. Both role layouts have 4 tabs.
-  static const _tabCount = 4;
+  /// of covering it. Both role layouts have 3 tabs.
+  static const _tabCount = 3;
   final List<ShellFabSlot> _fabSlots = List.generate(
     _tabCount,
     (_) => ShellFabSlot(),
@@ -115,12 +115,6 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           ),
         );
         break;
-      case 'private_label':
-      case 'private_label_report':
-      case 'private_label_audit':
-      case 'private_label_catalog':
-        setState(() => _currentIndex = 3);
-        break;
       case 'logout':
         _showLogoutDialog(context);
         break;
@@ -160,16 +154,12 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
               child: MarketingPermissionsScreen(marketingDelegate: delegate),
             ),
             AdminTasksScreen(adminDelegate: delegate),
-            PrivateLabelHubScreen(
-              delegate: delegate,
-              onNavigateTab: (tabIndex) {
-                setState(() => _currentIndex = tabIndex);
-              },
-            ),
           ]
         : [
             MarketingHomeScreen(
               delegate: delegate,
+              // Reloads when the branches changed in the other tab (TAS-1133).
+              isActive: _currentIndex == 0,
               onNavigateTab: (tabIndex) {
                 setState(() => _currentIndex = tabIndex);
               },
@@ -183,12 +173,6 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             BlocProvider(
               create: (_) => di.sl<PhotoPermissionBloc>(),
               child: MarketingPermissionsScreen(marketingDelegate: delegate),
-            ),
-            PrivateLabelHubScreen(
-              delegate: delegate,
-              onNavigateTab: (tabIndex) {
-                setState(() => _currentIndex = tabIndex);
-              },
             ),
           ];
 
@@ -208,12 +192,12 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         child: Row(
           children: [
             Icon(icon, size: 20, color: color),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 13.5,
+                // TAS-958: menu text role from the theme, not fontSize.
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: color,
                 ),
@@ -279,7 +263,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           buildPopupItem(
             value: 'profile',
             icon: Icons.person_rounded,
-            title: 'الملف الشخصي',
+            title: l10n.profile,
           ),
           buildPopupItem(
             value: 'search',
@@ -290,7 +274,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             buildPopupItem(
               value: 'photo_report',
               icon: Icons.collections_rounded,
-              title: 'تقارير الصور الميدانية',
+              title: l10n.marketingMenuFieldPhotoReports,
             ),
           if (!isPromotionOnly)
             buildPopupItem(
@@ -303,7 +287,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             buildPopupItem(
               value: 'penalties',
               icon: Icons.gavel_rounded,
-              title: 'المخالفات والغرامات',
+              title: l10n.adminPenaltiesTitle,
               color: colorScheme.error,
             ),
           buildPopupItem(
@@ -369,11 +353,6 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
                     selectedIcon: const Icon(Icons.task_alt_rounded),
                     label: l10n.tasks,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.sell_outlined),
-                    selectedIcon: Icon(Icons.sell_rounded),
-                    label: 'Private Label',
-                  ),
                 ]
               : [
                   NavigationDestination(
@@ -391,11 +370,6 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
                     selectedIcon: const Icon(Icons.photo_library_rounded),
                     label: l10n.marketingPhotoPermissionsNavLabel,
                     tooltip: l10n.marketingPhotoPermissionsTab,
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.sell_outlined),
-                    selectedIcon: Icon(Icons.sell_rounded),
-                    label: 'Private Label',
                   ),
                 ],
         ),

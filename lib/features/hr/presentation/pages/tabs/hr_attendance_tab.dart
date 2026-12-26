@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/attendance/data/attendance_read_window.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
@@ -282,8 +283,26 @@ class HRAttendanceViewData {
   final List<HRAttendanceRecord> allRecords;
   final Map<String, Branch> branchesByName;
 
+  /// TAS-974: the day [allRecords] were loaded for. It lags [selectedDate]
+  /// while a new day loads; null before the first load.
+  final DateTime? recordsDay;
+
   /// Reloads delegates, branches and attendance and clears [errorMessage].
   final Future<void> Function()? onReload;
+
+  /// [allRecords] of the selected chain and branch: what the status counts
+  /// are made of (TAS-1130).
+  final List<HRAttendanceRecord> scopedRecords;
+
+  /// The tab's own exports and record actions, for a view that shows them
+  /// (the company supervisor's «سجل الحضور», TAS-1130).
+  final VoidCallback? onExportDaily;
+  final VoidCallback? onExportMonthly;
+  final ValueChanged<HRAttendanceRecord>? onSecurityDetails;
+  final ValueChanged<HRAttendanceRecord>? onInspectGeofence;
+  final ValueChanged<HRAttendanceRecord>? onOpenMap;
+  final ValueChanged<HRAttendanceRecord>? onCall;
+  final ValueChanged<HRAttendanceRecord>? onWhatsApp;
 
   const HRAttendanceViewData({
     required this.isLoading,
@@ -305,7 +324,16 @@ class HRAttendanceViewData {
     required this.onRefresh,
     this.allRecords = const [],
     this.branchesByName = const {},
+    this.recordsDay,
     this.onReload,
+    this.scopedRecords = const [],
+    this.onExportDaily,
+    this.onExportMonthly,
+    this.onSecurityDetails,
+    this.onInspectGeofence,
+    this.onOpenMap,
+    this.onCall,
+    this.onWhatsApp,
   });
 }
 
@@ -715,9 +743,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     }
 
     // Query attendance logs for this company or chain
-    final query = FirebaseFirestore.instance
-        .collection(kAttendanceCollection)
-        .where(plan.attendanceField, isEqualTo: plan.value);
+    // TAS-1124: only the days logsForDay looks at, not the whole history.
+    final query = AttendanceReadWindow.day(day).applyTo(
+      FirebaseFirestore.instance
+          .collection(kAttendanceCollection)
+          .where(plan.attendanceField, isEqualTo: plan.value),
+    );
 
     final snapshot = await query.get();
     if (stale()) return null;
@@ -1126,6 +1157,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     isLoading: _isLoading,
     errorMessage: _errorText,
     selectedDate: _selectedDate,
+    recordsDay: _recordsDay,
     isToday: _isSameDay(_selectedDate, DateTime.now()),
     statusFilter: _statusFilter,
     selectedChain: _selectedChain,
@@ -1156,7 +1188,32 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     allRecords: _records,
     branchesByName: _branchesByName,
     onReload: _loadInitialData,
+    scopedRecords: _scopedRecords,
+    onExportDaily: _exportDailyToExcel,
+    onExportMonthly: _exportMonthlyConsolidatedToExcel,
+    onSecurityDetails: (r) => _showTrustScoreDialog(context, r),
+    onInspectGeofence: (r) => _showGeofenceInspectionDialog(context, r),
+    onOpenMap: (r) => _openGoogleMaps(r.latitude!, r.longitude!),
+    onCall: (r) => _callPhone(r.delegate.phoneNumber),
+    onWhatsApp: (r) => _openWhatsApp(r.delegate.phoneNumber),
   );
+
+  /// The records of the selected chain and branch, for the status counts.
+  List<HRAttendanceRecord> get _scopedRecords => _records.where((record) {
+    if (_selectedChain != 'all') {
+      final matchesOrg =
+          record.delegate.organizationName == _selectedChain ||
+          record.delegate.allOrganizationNames.contains(_selectedChain);
+      final branchObj =
+          _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
+      final matchesBranchOrg = branchObj?.organizationName == _selectedChain;
+      if (!matchesOrg && !matchesBranchOrg) return false;
+    }
+    if (_selectedBranch != 'all' && record.branchName != _selectedBranch) {
+      return false;
+    }
+    return true;
+  }).toList();
 
   List<HRAttendanceRecord> get _filteredRecords {
     final query = _searchController.text.trim().toLowerCase();
@@ -1332,9 +1389,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final monthEnd = nextMonth.subtract(const Duration(seconds: 1));
 
       // جلب جميع سجلات الحضور الخاصة بشركة الـ HR خلال الشهر
-      final query = await FirebaseFirestore.instance
-          .collection(kAttendanceCollection)
-          .where('companyId', isEqualTo: widget.hrDelegate.companyUID)
+      final query = await AttendanceReadWindow.month(monthStart)
+          .applyTo(
+            FirebaseFirestore.instance
+                .collection(kAttendanceCollection)
+                .where('companyId', isEqualTo: widget.hrDelegate.companyUID),
+          )
           .get();
 
       // خريطة تجميع إحصائيات كل مندوب
@@ -2305,21 +2365,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     final isDesktop = screenWidth >= 1050;
 
     // Base records scoped to selected Chain and Branch for the KPI counts
-    final baseRecords = _records.where((record) {
-      if (_selectedChain != 'all') {
-        final matchesOrg =
-            record.delegate.organizationName == _selectedChain ||
-            record.delegate.allOrganizationNames.contains(_selectedChain);
-        final branchObj =
-            _branchesByName[(record.branchName ?? '').trim().toLowerCase()];
-        final matchesBranchOrg = branchObj?.organizationName == _selectedChain;
-        if (!matchesOrg && !matchesBranchOrg) return false;
-      }
-      if (_selectedBranch != 'all' && record.branchName != _selectedBranch) {
-        return false;
-      }
-      return true;
-    }).toList();
+    final baseRecords = _scopedRecords;
 
     final totalCount = baseRecords.length;
     final presentCount = baseRecords.where((r) => r.isPresent).length;
@@ -3635,7 +3681,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         // Approved 21 Nov 2026: a normal check-out is calm (info), not a
         // warning. Auto check-out stays a warning.
         statusColor = HrStatusColors.of(context).info;
-        statusText = _l10n.hrAttCheckedOutToday;
+        // TAS-1078: «انصرف اليوم» only when the open day is today.
+        statusText = hrAttendanceStatus(
+          record,
+          _l10n,
+          _isSameDay(_selectedDate, DateTime.now()),
+        ).label;
         statusIcon = Icons.timelapse_rounded;
       }
     } else if (record.isOnLeave) {
@@ -4070,9 +4121,12 @@ List<HrTableColumn> hrAttendanceTableColumnsOf(AppLocalizations l10n) => [
 /// Status chip label, tone and icon for an attendance record.
 ///
 /// [l10n] gives the language (TAS-731); without it the label stays Arabic.
+/// [isToday] is false when the open day is not today: a normal check-out then
+/// reads «انصرف» instead of «انصرف اليوم» (TAS-1078).
 ({String label, HrStatusTone tone, IconData icon}) hrAttendanceStatus(
   HRAttendanceRecord record, [
   AppLocalizations? l10n,
+  bool isToday = true,
 ]) {
   if (record.isPresent) {
     return (
@@ -4089,7 +4143,9 @@ List<HrTableColumn> hrAttendanceTableColumnsOf(AppLocalizations l10n) => [
             icon: Icons.auto_mode_rounded,
           )
         : (
-            label: l10n?.hrAttCheckedOutToday ?? 'انصرف اليوم',
+            label: isToday
+                ? (l10n?.hrAttCheckedOutToday ?? 'انصرف اليوم')
+                : (l10n?.hrAttDeparted ?? 'انصرف'),
             tone: HrStatusTone.info,
             icon: Icons.timelapse_rounded,
           );
@@ -4154,7 +4210,13 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final colorScheme = widget.colorScheme;
     final statusColors = HrStatusColors.of(context);
     final isPresent = record.isPresent;
-    final status = hrAttendanceStatus(record, l10n);
+    final now = DateTime.now();
+    final sel = widget.selectedDate;
+    final status = hrAttendanceStatus(
+      record,
+      l10n,
+      sel.year == now.year && sel.month == now.month && sel.day == now.day,
+    );
     final hasLocation = record.latitude != null && record.longitude != null;
 
     final checkInStr = record.checkInTime != null

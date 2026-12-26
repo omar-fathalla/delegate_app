@@ -27,7 +27,9 @@
  * Production: only after the users rules from dev (self-update cannot change
  * role/organizationUID/companyUID) are live, and after the backfill.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {Auth, getAuth, UserRecord} from "firebase-admin/auth";
+import {Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   Data,
@@ -39,19 +41,19 @@ import {
   stripStaffClaims,
 } from "./staff_claims_sync_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 export type SyncResult = "noop" | "granted" | "revoked" | "unverified";
 
 /** Applies one users/{uid} write to the Auth claims. Returns what it did. */
 export async function applyStaffClaimSync(
-  db: admin.firestore.Firestore,
-  auth: admin.auth.Auth,
+  db: Firestore,
+  auth: Auth,
   uid: string,
   before: Data,
   after: Data,
 ): Promise<{result: SyncResult; reason: string}> {
-  let user: admin.auth.UserRecord;
+  let user: UserRecord;
   try {
     user = await auth.getUser(uid);
   } catch (e) {
@@ -92,7 +94,7 @@ export const syncStaffClaimsOnUserWrite = functions
     const before = change.before.exists ? change.before.data() : null;
     const after = change.after.exists ? change.after.data() : null;
     try {
-      const r = await applyStaffClaimSync(admin.firestore(), admin.auth(), uid, before, after);
+      const r = await applyStaffClaimSync(getFirestore(), getAuth(), uid, before, after);
       if (r.result !== "noop") {
         functions.logger.info("staff claims sync", {event: "staff_claims_sync", uid, ...r});
       }

@@ -43,10 +43,12 @@ void main() {
 
   group('getPermissions', () {
     test('should return list of PhotoPermission when successful', () async {
-      when(() => mockRemoteDataSource.getPermissions(
-            organizationUID: any(named: 'organizationUID'),
-            companyUID: any(named: 'companyUID'),
-          )).thenAnswer((_) async => tModels);
+      when(
+        () => mockRemoteDataSource.getPermissions(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+        ),
+      ).thenAnswer((_) async => tModels);
 
       final result = await repository.getPermissions(
         organizationUID: 'org_uid',
@@ -54,17 +56,21 @@ void main() {
       );
 
       expect(result, Right<Failure, List<PhotoPermission>>(tEntities));
-      verify(() => mockRemoteDataSource.getPermissions(
-            organizationUID: 'org_uid',
-            companyUID: 'company_uid',
-          )).called(1);
+      verify(
+        () => mockRemoteDataSource.getPermissions(
+          organizationUID: 'org_uid',
+          companyUID: 'company_uid',
+        ),
+      ).called(1);
     });
 
     test('should return Left(ServerFailure) on exception', () async {
-      when(() => mockRemoteDataSource.getPermissions(
-            organizationUID: any(named: 'organizationUID'),
-            companyUID: any(named: 'companyUID'),
-          )).thenThrow(Exception());
+      when(
+        () => mockRemoteDataSource.getPermissions(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+        ),
+      ).thenThrow(Exception());
 
       final result = await repository.getPermissions(
         organizationUID: 'org_uid',
@@ -72,24 +78,30 @@ void main() {
       );
 
       expect(
-          result,
-          equals(const Left<Failure, List<PhotoPermission>>(
-              ServerFailure('حدث خطأ غير متوقع أثناء جلب الأذونات.'))));
+        result,
+        equals(
+          const Left<Failure, List<PhotoPermission>>(
+            ServerFailure('حدث خطأ غير متوقع أثناء جلب الأذونات.'),
+          ),
+        ),
+      );
     });
   });
 
   group('requestPermission', () {
     test('should return PhotoPermission when successful', () async {
-      when(() => mockRemoteDataSource.requestPermission(
-            organizationUID: any(named: 'organizationUID'),
-            companyUID: any(named: 'companyUID'),
-            companyName: any(named: 'companyName'),
-            branchIds: any(named: 'branchIds'),
-            branchNames: any(named: 'branchNames'),
-            startDate: any(named: 'startDate'),
-            endDate: any(named: 'endDate'),
-            requestedBy: any(named: 'requestedBy'),
-          )).thenAnswer((_) async => tModel);
+      when(
+        () => mockRemoteDataSource.requestPermission(
+          organizationUID: any(named: 'organizationUID'),
+          companyUID: any(named: 'companyUID'),
+          companyName: any(named: 'companyName'),
+          branchIds: any(named: 'branchIds'),
+          branchNames: any(named: 'branchNames'),
+          startDate: any(named: 'startDate'),
+          endDate: any(named: 'endDate'),
+          requestedBy: any(named: 'requestedBy'),
+        ),
+      ).thenAnswer((_) async => tModel);
 
       final result = await repository.requestPermission(
         organizationUID: 'org_uid',

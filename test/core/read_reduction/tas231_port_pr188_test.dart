@@ -44,8 +44,9 @@ Widget _host(int index, List<String> mounts, {required bool lazy}) =>
 
 void main() {
   group('M3FadeThroughIndexedStack lazy tabs', () {
-    testWidgets('lazy: only visited tabs mount, and stay mounted',
-        (tester) async {
+    testWidgets('lazy: only visited tabs mount, and stay mounted', (
+      tester,
+    ) async {
       final mounts = <String>[];
       await tester.pumpWidget(_host(0, mounts, lazy: true));
       expect(mounts, ['a']);
@@ -121,20 +122,24 @@ void main() {
         .doc(companyId)
         .delete();
 
-    test('a reload reuses the name instead of reading the company doc again',
-        () async {
-      expect(await companyNameOnReload(), 'Test Co');
-      // If the second reload read the company doc, the name would be gone.
-      await removeCompanyDoc();
-      expect(await companyNameOnReload(), 'Test Co');
-    });
+    test(
+      'a reload reuses the name instead of reading the company doc again',
+      () async {
+        expect(await companyNameOnReload(), 'Test Co');
+        // If the second reload read the company doc, the name would be gone.
+        await removeCompanyDoc();
+        expect(await companyNameOnReload(), 'Test Co');
+      },
+    );
 
-    test('control: without the memo the second reload reads the doc again',
-        () async {
-      expect(await companyNameOnReload(), 'Test Co');
-      await removeCompanyDoc();
-      MarketingRemoteDataSourceImpl.debugClearCompanyNameCache();
-      expect(await companyNameOnReload(), isNot('Test Co'));
-    });
+    test(
+      'control: without the memo the second reload reads the doc again',
+      () async {
+        expect(await companyNameOnReload(), 'Test Co');
+        await removeCompanyDoc();
+        MarketingRemoteDataSourceImpl.debugClearCompanyNameCache();
+        expect(await companyNameOnReload(), isNot('Test Co'));
+      },
+    );
   });
 }

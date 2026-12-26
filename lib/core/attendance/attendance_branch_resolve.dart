@@ -5,10 +5,7 @@ class ResolvedBranchDocument {
   final String documentId;
   final Map<String, dynamic> data;
 
-  const ResolvedBranchDocument({
-    required this.documentId,
-    required this.data,
-  });
+  const ResolvedBranchDocument({required this.documentId, required this.data});
 }
 
 /// Reads branch coordinates from Firestore branch documents (nested or legacy top-level).
@@ -53,9 +50,10 @@ Branch? lookupBranchForAttendanceLog({
 
   final branchName =
       (log['branchName'] ?? fallbackBranchName)?.toString().trim() ?? '';
-  final org = (log['branchOrganizationUID'] ?? log['organizationId'])
-      ?.toString()
-      .trim() ??
+  final org =
+      (log['branchOrganizationUID'] ?? log['organizationId'])
+          ?.toString()
+          .trim() ??
       '';
   if (org.isNotEmpty && branchName.isNotEmpty) {
     final scoped =

@@ -2,8 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/hr/domain/payroll_penalty_policy.dart';
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
+import 'package:delegate_app/features/hr/domain/weekly_day_off.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
@@ -35,6 +37,9 @@ class DelegatePayrollItem {
   PayrollCalculationMode calculationMode;
   int monthTargetWorkingDays;
 
+  /// TAS-1116: the delegate's weekly day off.
+  WeeklyDayOff weeklyDayOff;
+
   // الجزاءات
   double penaltiesDeductions;
   List<Map<String, dynamic>> appliedPenalties;
@@ -53,6 +58,7 @@ class DelegatePayrollItem {
     this.customHourlyRate,
     this.calculationMode = PayrollCalculationMode.monthlyWithDeductions,
     this.monthTargetWorkingDays = 26,
+    this.weeklyDayOff = WeeklyDayOff.friday,
     this.penaltiesDeductions = 0.0,
     List<Map<String, dynamic>>? appliedPenalties,
   }) : appliedPenalties = appliedPenalties ?? [];
@@ -148,7 +154,8 @@ class DelegatePayrollItem {
 abstract final class DelegatePayrollCalculator {
   /// Default company policy when `company_payroll_configs/{companyId}` is
   /// missing or unreadable (same values the HR screen always used).
-  static CompanyPayrollConfig defaultConfig(String companyUID) => CompanyPayrollConfig(
+  static CompanyPayrollConfig defaultConfig(String companyUID) =>
+      CompanyPayrollConfig(
         companyUID: companyUID,
         calculationMode: PayrollCalculationMode.monthlyWithDeductions,
         defaultDailyShiftHours: 9.0,
@@ -156,29 +163,46 @@ abstract final class DelegatePayrollCalculator {
         defaultMonthlyWorkingDays: 26,
       );
 
-  static DateTime monthStart(DateTime month) => DateTime(month.year, month.month, 1, 0, 0, 0);
+  static DateTime monthStart(DateTime month) =>
+      DateTime(month.year, month.month, 1, 0, 0, 0);
 
-  static DateTime monthEnd(DateTime month) =>
-      DateTime(month.year, month.month + 1, 1).subtract(const Duration(seconds: 1));
+  static DateTime monthEnd(DateTime month) => DateTime(
+    month.year,
+    month.month + 1,
+    1,
+  ).subtract(const Duration(seconds: 1));
 
-  /// Working days of [month] up to today (Fridays off), capped by the
-  /// company's monthly working days. A future month has none.
+  /// Working days of [month] up to today without the weekly day off
+  /// ([dayOff], Friday by default), capped by the company's monthly working
+  /// days. A future month has none. [attendedDays] (local midnights, any
+  /// month) is needed for a flexible day off only.
   static int elapsedWorkingDays({
     required DateTime month,
     required DateTime now,
     required CompanyPayrollConfig config,
+    WeeklyDayOff dayOff = WeeklyDayOff.friday,
+    Set<DateTime> attendedDays = const {},
   }) {
     final isCurrentMonth = month.year == now.year && month.month == now.month;
-    final isFutureMonth = DateTime(month.year, month.month).isAfter(DateTime(now.year, now.month));
+    final isFutureMonth = DateTime(
+      month.year,
+      month.month,
+    ).isAfter(DateTime(now.year, now.month));
     if (isFutureMonth) return 0;
     final nextMonth = DateTime(month.year, month.month + 1, 1);
-    final lastDayToEvaluate = isCurrentMonth ? now.day : nextMonth.subtract(const Duration(days: 1)).day;
-    var days = 0;
-    for (var day = 1; day <= lastDayToEvaluate; day++) {
-      // الجمعة عطلة أسبوعية رسمية لا تحتسب يوم عمل مطلوب للغياب
-      if (DateTime(month.year, month.month, day).weekday != DateTime.friday) days++;
-    }
-    return days > config.defaultMonthlyWorkingDays ? config.defaultMonthlyWorkingDays : days;
+    final lastDayToEvaluate = isCurrentMonth
+        ? now.day
+        : nextMonth.subtract(const Duration(days: 1)).day;
+    final days =
+        lastDayToEvaluate -
+        dayOff.daysOffInMonth(
+          month,
+          lastDay: lastDayToEvaluate,
+          attendedDays: attendedDays,
+        );
+    return days > config.defaultMonthlyWorkingDays
+        ? config.defaultMonthlyWorkingDays
+        : days;
   }
 
   /// The date that decides which month a penalty is deducted in.
@@ -215,11 +239,25 @@ abstract final class DelegatePayrollCalculator {
     return out;
   }
 
+  static Set<DateTime> _checkInDays(Iterable<Map<String, dynamic>> attendance) {
+    final days = <DateTime>{};
+    for (final log in attendance) {
+      final ts = log['timestamp'];
+      if (log['type'] != 'check_in' || ts is! Timestamp) continue;
+      final t = ts.toDate();
+      days.add(DateTime(t.year, t.month, t.day));
+    }
+    return days;
+  }
+
   /// Computes one delegate's month.
   ///
   /// [wallet]: the delegate's `user_wallets` doc data, or `{}`. [attendance],
   /// [leaves], [penalties]: this delegate's docs (any month; filtered here).
-  /// Only `approved` leaves count.
+  /// A flexible day off also reads the attendance of the whole week the month
+  /// starts in, so [attendance] must reach six days before it (TAS-1116).
+  /// Only `approved` leaves count. [zone]: the company's zone, for the leave
+  /// dates; the device's when null.
   static DelegatePayrollItem compute({
     required Delegate delegate,
     required CompanyPayrollConfig config,
@@ -229,12 +267,22 @@ abstract final class DelegatePayrollCalculator {
     required Iterable<Map<String, dynamic>> penalties,
     required DateTime month,
     required DateTime now,
+    String? zone,
   }) {
     final start = monthStart(month);
     final end = monthEnd(month);
-    final elapsed = elapsedWorkingDays(month: month, now: now, config: config);
+    final dayOff = WeeklyDayOff.fromWallet(wallet);
+    final elapsed = elapsedWorkingDays(
+      month: month,
+      now: now,
+      config: config,
+      dayOff: dayOff,
+      attendedDays: dayOff.isFlexible ? _checkInDays(attendance) : const {},
+    );
 
-    final shiftHours = (wallet['dailyShiftHours'] as num?)?.toDouble() ?? config.defaultDailyShiftHours;
+    final shiftHours =
+        (wallet['dailyShiftHours'] as num?)?.toDouble() ??
+        config.defaultDailyShiftHours;
 
     // Attendance grouped by day.
     final byDay = <String, List<Map<String, dynamic>>>{};
@@ -252,7 +300,9 @@ abstract final class DelegatePayrollCalculator {
     final sessionsByDay = <String, List<AttendanceSession>>{};
     if (ruleStart != null) {
       for (final s in pairAttendanceSessions(attendance)) {
-        sessionsByDay.putIfAbsent(dayKey.format(s.checkInTime), () => []).add(s);
+        sessionsByDay
+            .putIfAbsent(dayKey.format(s.checkInTime), () => [])
+            .add(s);
       }
     }
 
@@ -261,8 +311,11 @@ abstract final class DelegatePayrollCalculator {
     var forgottenDays = 0;
     for (final entry in byDay.entries) {
       final logs = entry.value;
-      final daySessions = sessionsByDay[entry.key] ?? const <AttendanceSession>[];
-      if (ruleStart != null && daySessions.isNotEmpty && !daySessions.first.checkInTime.isBefore(ruleStart)) {
+      final daySessions =
+          sessionsByDay[entry.key] ?? const <AttendanceSession>[];
+      if (ruleStart != null &&
+          daySessions.isNotEmpty &&
+          !daySessions.first.checkInTime.isBefore(ruleStart)) {
         // From the rule date: drop the forgotten sessions HR has not fixed,
         // then pay the old span (first check-in → last check-out) of the paid
         // ones only, capped by the shift. A day with one fixed and one
@@ -325,28 +378,29 @@ abstract final class DelegatePayrollCalculator {
 
     // Leaves: annual is paid within the yearly balance; sick / emergency /
     // unpaid are unpaid; late / early leave and hourly requests do not count.
+    // TAS-1114: only the days of this month that have come, as [elapsed] does.
     var unpaidThisMonth = 0;
     var annualThisMonth = 0;
     var annualEarlierThisYear = 0;
     final yearStart = DateTime(start.year);
+    final dayBeforeMonth = DateTime(start.year, start.month, 0);
+    final lastDay = LeaveDays.lastElapsedDay(month, now);
     for (final leave in leaves) {
       if (leave['status'] != 'approved') continue;
-      final days = (leave['daysCount'] as num?)?.toInt() ?? 1;
-      final sTs = leave['startDate'];
-      final sDate = sTs is Timestamp ? sTs.toDate() : null;
-      final inMonth = sDate == null || !(sDate.isBefore(start) || sDate.isAfter(end));
       final category = PayrollDayRules.categorize(leave);
       if (category == PayrollLeaveCategory.notALeaveDay) continue;
+      final days = LeaveDays.between(leave, start, lastDay, zone: zone);
       if (category == PayrollLeaveCategory.annual) {
-        if (inMonth) {
-          annualThisMonth += days;
-        } else if (!sDate.isBefore(yearStart) && sDate.isBefore(start)) {
-          annualEarlierThisYear += days;
-        }
-        continue;
+        annualThisMonth += days;
+        annualEarlierThisYear += LeaveDays.between(
+          leave,
+          yearStart,
+          dayBeforeMonth,
+          zone: zone,
+        );
+      } else {
+        unpaidThisMonth += days;
       }
-      if (!inMonth) continue;
-      unpaidThisMonth += days;
     }
 
     final paidAnnualDays = PayrollDayRules.paidAnnualLeaveDays(
@@ -354,19 +408,26 @@ abstract final class DelegatePayrollCalculator {
       annualQuota: delegate.annualLeaveQuota,
       usedEarlierThisYear: annualEarlierThisYear,
       requestedThisMonth: annualThisMonth,
+    ).clamp(0, elapsed);
+    final unpaidLeaveDays = unpaidThisMonth.clamp(
+      0,
+      (elapsed - attendedDays - paidAnnualDays).clamp(0, elapsed),
     );
-    final unpaidLeaveDays =
-        unpaidThisMonth.clamp(0, (elapsed - attendedDays - paidAnnualDays).clamp(0, elapsed));
-    final absent = (elapsed - attendedDays - paidAnnualDays - unpaidLeaveDays).clamp(0, elapsed);
+    final absent = (elapsed - attendedDays - paidAnnualDays - unpaidLeaveDays)
+        .clamp(0, elapsed);
 
     // Salary: wallet override first (monthlyAllocation, then baseSalary),
     // then the company default.
     final alloc = (wallet['monthlyAllocation'] as num?)?.toDouble() ?? 0.0;
     final base = (wallet['baseSalary'] as num?)?.toDouble() ?? 0.0;
-    final baseSalary = alloc > 0 ? alloc : (base > 0 ? base : config.defaultMonthlyBaseSalary);
+    final baseSalary = alloc > 0
+        ? alloc
+        : (base > 0 ? base : config.defaultMonthlyBaseSalary);
     final customRate = (wallet['customHourlyRate'] as num?)?.toDouble();
     final modeCode = wallet['payrollCalculationMode']?.toString();
-    final mode = modeCode != null ? PayrollCalculationModeExt.fromCode(modeCode) : config.calculationMode;
+    final mode = modeCode != null
+        ? PayrollCalculationModeExt.fromCode(modeCode)
+        : config.calculationMode;
 
     final applied = deductiblePenalties(penalties, month);
     var totalPenalties = 0.0;
@@ -388,6 +449,7 @@ abstract final class DelegatePayrollCalculator {
       customHourlyRate: customRate,
       calculationMode: mode,
       monthTargetWorkingDays: config.defaultMonthlyWorkingDays,
+      weeklyDayOff: dayOff,
       penaltiesDeductions: totalPenalties,
       appliedPenalties: applied,
     );

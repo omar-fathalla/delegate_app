@@ -36,10 +36,7 @@ void main() {
   testWidgets('rows are at least 64px', (tester) async {
     await tester.pumpWidget(
       _wrap(
-        const HrTableRow(
-          columns: cols,
-          cells: [Text('أحمد'), Text('نشط')],
-        ),
+        const HrTableRow(columns: cols, cells: [Text('أحمد'), Text('نشط')]),
       ),
     );
     expect(

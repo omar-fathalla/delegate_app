@@ -7,11 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('ENV defaults to dev, so a build without the define never hits prod (TAS-78)', () {
-    expect(AppEnv.name, 'dev');
-    expect(AppEnv.isDev, isTrue);
-    expect(AppEnv.expectedProjectId, 'tashil-dev');
-  });
+  test(
+    'ENV defaults to dev, so a build without the define never hits prod (TAS-78)',
+    () {
+      expect(AppEnv.name, 'dev');
+      expect(AppEnv.isDev, isTrue);
+      expect(AppEnv.expectedProjectId, 'tashil-dev');
+    },
+  );
 
   test('GIT_SHA is a compile-time fromEnvironment string', () {
     expect(AppEnv.gitSha, isA<String>());
@@ -161,6 +164,36 @@ void main() {
 
     test('the running tests have no flavor', () {
       expect(() => AppEnv.verifyFlavor(appFlavor), returnsNormally);
+    });
+  });
+
+  group('TAS-1067 store-screenshot mode', () {
+    test('developer UI only on dev outside store-screenshot mode', () {
+      expect(AppEnv.showDevUiFor(isDev: true, storeScreenshots: false), isTrue);
+      expect(AppEnv.showDevUiFor(isDev: true, storeScreenshots: true), isFalse);
+      expect(
+        AppEnv.showDevUiFor(isDev: false, storeScreenshots: false),
+        isFalse,
+      );
+      expect(
+        AppEnv.showDevUiFor(isDev: false, storeScreenshots: true),
+        isFalse,
+      );
+    });
+
+    test('the compile-time flag feeds showDevUi', () {
+      // Run once plain and once with --dart-define=STORE_SCREENSHOTS=true.
+      expect(
+        AppEnv.showDevUi,
+        AppEnv.showDevUiFor(
+          isDev: AppEnv.isDev,
+          storeScreenshots: AppEnv.storeScreenshots,
+        ),
+      );
+      expect(
+        AppEnv.storeScreenshots,
+        const bool.fromEnvironment('STORE_SCREENSHOTS'),
+      );
     });
   });
 }

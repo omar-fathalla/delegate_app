@@ -1,4 +1,5 @@
-import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart' show storedPhotoPath;
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_service.dart'
+    show storedPhotoPath;
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'dart:async';
 
@@ -63,14 +64,15 @@ abstract class MarketingRemoteDataSource {
   /// [onFirstPaint] is invoked once attendance logs (+ local profile caches) are ready,
   /// before any network profile enrichment. The returned Future completes with the
   /// fully enriched map (or the first-paint map if nothing was missing).
-  Future<Map<String, List<Map<String, dynamic>>>> getTodayAttendanceForBranches({
+  Future<Map<String, List<Map<String, dynamic>>>>
+  getTodayAttendanceForBranches({
     required List<String> branchNames,
     required String organizationId,
     DateTime? date,
-    void Function(Map<String, List<Map<String, dynamic>>> partial)? onFirstPaint,
+    void Function(Map<String, List<Map<String, dynamic>>> partial)?
+    onFirstPaint,
   });
 }
-
 
 /// Whether a delegate still needs a network profile fetch after denorm/cache.
 ///
@@ -80,8 +82,7 @@ abstract class MarketingRemoteDataSource {
 bool marketingNeedsNetworkEnrichment({
   required bool hasName,
   required bool hasPhone,
-}) =>
-    !hasName || !hasPhone;
+}) => !hasName || !hasPhone;
 
 /// TAS-570: page size of the company-scoped attendance query (and the
 /// listener's limit).
@@ -102,7 +103,6 @@ bool companyAttendanceChangeTouchesFavorites(
   }
   return false;
 }
-
 
 class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   final FirebaseFirestore firestore;
@@ -134,7 +134,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   /// TAS-335: the favorites' branch ids (from the session branch catalog) and
   /// name terms, grouped into `branchId in … OR branchName in …` chunks. If
   /// the catalog can't be loaded, the plan falls back to names only.
-  Future<BranchAttendancePlan> _branchAttendancePlan(List<String> branchNames) async {
+  Future<BranchAttendancePlan> _branchAttendancePlan(
+    List<String> branchNames,
+  ) async {
     var catalog = const <({String id, String name})>[];
     try {
       final docs = await BranchesSessionCache.load(firestore);
@@ -142,7 +144,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         for (final d in docs)
           (
             id: d.id,
-            name: (d.data()['branchName'] as String?) ??
+            name:
+                (d.data()['branchName'] as String?) ??
                 (d.data()['name'] as String?) ??
                 (d.data()['title'] as String?) ??
                 '',
@@ -168,7 +171,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     final seen = <String>{};
     final result = <DelegateModel>[];
     for (final d in list) {
-      final key = d.uid.isNotEmpty ? '${d.companyUID}_${d.uid}' : '${d.companyUID}_${d.phoneNumber}';
+      final key = d.uid.isNotEmpty
+          ? '${d.companyUID}_${d.uid}'
+          : '${d.companyUID}_${d.phoneNumber}';
       if (seen.add(key)) {
         result.add(d);
       }
@@ -246,7 +251,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       final scoped = _scope;
       if (scoped != null) {
         if (lastDocument != null) {
-          return {'companies': const [], 'hasMore': false, 'lastDocument': null};
+          return {
+            'companies': const [],
+            'hasMore': false,
+            'lastDocument': null,
+          };
         }
         final own = await firestore
             .collection('organizations')
@@ -345,7 +354,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             .collection('delegates')
             .getResilient(forceServer: true);
         return _deduplicateDelegates(
-          snapshot.docs.map((doc) => DelegateModel.fromJson(doc.data(), doc.id)),
+          snapshot.docs.map(
+            (doc) => DelegateModel.fromJson(doc.data(), doc.id),
+          ),
         );
       } else {
         // If companyUID is null, fetch all delegates in the organization
@@ -355,7 +366,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             .where('organizationUID', isEqualTo: organizationUID)
             .getResilient(forceServer: true);
         return _deduplicateDelegates(
-          snapshot.docs.map((doc) => DelegateModel.fromJson(doc.data(), doc.id)),
+          snapshot.docs.map(
+            (doc) => DelegateModel.fromJson(doc.data(), doc.id),
+          ),
         );
       }
     } on FirebaseException catch (e) {
@@ -375,14 +388,14 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     companyUID = target.companyUID;
     final Query<Map<String, dynamic>> query = companyUID != null
         ? firestore
-            .collection('organizations')
-            .doc(organizationUID)
-            .collection('companies')
-            .doc(companyUID)
-            .collection('delegates')
+              .collection('organizations')
+              .doc(organizationUID)
+              .collection('companies')
+              .doc(companyUID)
+              .collection('delegates')
         : firestore
-            .collectionGroup('delegates')
-            .where('organizationUID', isEqualTo: organizationUID);
+              .collectionGroup('delegates')
+              .where('organizationUID', isEqualTo: organizationUID);
 
     return query.streamResilient(includeMetadataChanges: true).map((snapshot) {
       return _deduplicateDelegates(
@@ -402,7 +415,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       final list = docs
           .map((doc) {
             final data = doc.data();
-            final name = (data['branchName'] as String?) ??
+            final name =
+                (data['branchName'] as String?) ??
                 (data['name'] as String?) ??
                 (data['title'] as String?) ??
                 '';
@@ -410,15 +424,19 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
               'id': doc.id,
               'branchName': name,
               'name': name,
-              if (data['organizationUID'] != null) 'organizationUID': data['organizationUID'],
+              if (data['organizationUID'] != null)
+                'organizationUID': data['organizationUID'],
               if (data['latitude'] != null) 'latitude': data['latitude'],
               if (data['longitude'] != null) 'longitude': data['longitude'],
             };
           })
           .where((b) => (b['branchName'] as String).isNotEmpty)
           .toList();
-      list.sort((a, b) =>
-          (a['branchName'] as String? ?? '').compareTo(b['branchName'] as String? ?? ''));
+      list.sort(
+        (a, b) => (a['branchName'] as String? ?? '').compareTo(
+          b['branchName'] as String? ?? '',
+        ),
+      );
       return list;
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في جلب الفروع.');
@@ -460,29 +478,39 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       if (cancelled) return;
       void listenChunk(Filter filter, Filter? fallback) {
         var first = true;
-        subs.add(firestore
-            .collection(kAttendanceCollection)
-            .where('organizationId', isEqualTo: orgId)
-            .where(filter)
-            .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-            .where('timestamp', isLessThan: Timestamp.fromDate(end))
-            .limit(2000)
-            .snapshots()
-            .listen((snap) {
-          if (first) {
-            first = false;
-            return;
-          }
-          if (snap.metadata.hasPendingWrites) return;
-          if (snap.docChanges.isEmpty) return;
-          if (!controller.isClosed) controller.add(null);
-        }, onError: (Object e) {
-          debugPrint('watchTodayAttendanceChanges: $e');
-          // branchId index not built yet: listen by name only.
-          if (fallback != null && !cancelled && isMissingIndexError(e)) {
-            listenChunk(fallback, null);
-          }
-        }));
+        subs.add(
+          firestore
+              .collection(kAttendanceCollection)
+              .where('organizationId', isEqualTo: orgId)
+              .where(filter)
+              .where(
+                'timestamp',
+                isGreaterThanOrEqualTo: Timestamp.fromDate(start),
+              )
+              .where('timestamp', isLessThan: Timestamp.fromDate(end))
+              .limit(2000)
+              .snapshots()
+              .listen(
+                (snap) {
+                  if (first) {
+                    first = false;
+                    return;
+                  }
+                  if (snap.metadata.hasPendingWrites) return;
+                  if (snap.docChanges.isEmpty) return;
+                  if (!controller.isClosed) controller.add(null);
+                },
+                onError: (Object e) {
+                  debugPrint('watchTodayAttendanceChanges: $e');
+                  // branchId index not built yet: listen by name only.
+                  if (fallback != null &&
+                      !cancelled &&
+                      isMissingIndexError(e)) {
+                    listenChunk(fallback, null);
+                  }
+                },
+              ),
+        );
       }
 
       final scope = _scope;
@@ -492,38 +520,52 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         // branch reloads the screen.
         var first = true;
         var limitLogged = false;
-        subs.add(firestore
-            .collection(kAttendanceCollection)
-            .where('organizationId', isEqualTo: orgId)
-            .where('companyId', isEqualTo: scope)
-            .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-            .where('timestamp', isLessThan: Timestamp.fromDate(end))
-            .limit(kCompanyAttendancePageSize)
-            .snapshots()
-            .listen((snap) {
-          if (!limitLogged && snap.size >= kCompanyAttendancePageSize) {
-            limitLogged = true;
-            debugPrint(
-              'watchTodayAttendanceChanges (company): day at the '
-              '$kCompanyAttendancePageSize limit, later changes may be missed',
-            );
-          }
-          if (first) {
-            first = false;
-            return;
-          }
-          if (snap.metadata.hasPendingWrites) return;
-          if (!companyAttendanceChangeTouchesFavorites(snap.docChanges, plan)) {
-            return;
-          }
-          if (!controller.isClosed) controller.add(null);
-        }, onError: (Object e) {
-          debugPrint('watchTodayAttendanceChanges (company): $e');
-        }));
+        subs.add(
+          firestore
+              .collection(kAttendanceCollection)
+              .where('organizationId', isEqualTo: orgId)
+              .where('companyId', isEqualTo: scope)
+              .where(
+                'timestamp',
+                isGreaterThanOrEqualTo: Timestamp.fromDate(start),
+              )
+              .where('timestamp', isLessThan: Timestamp.fromDate(end))
+              .limit(kCompanyAttendancePageSize)
+              .snapshots()
+              .listen(
+                (snap) {
+                  if (!limitLogged && snap.size >= kCompanyAttendancePageSize) {
+                    limitLogged = true;
+                    debugPrint(
+                      'watchTodayAttendanceChanges (company): day at the '
+                      '$kCompanyAttendancePageSize limit, later changes may be missed',
+                    );
+                  }
+                  if (first) {
+                    first = false;
+                    return;
+                  }
+                  if (snap.metadata.hasPendingWrites) return;
+                  if (!companyAttendanceChangeTouchesFavorites(
+                    snap.docChanges,
+                    plan,
+                  )) {
+                    return;
+                  }
+                  if (!controller.isClosed) controller.add(null);
+                },
+                onError: (Object e) {
+                  debugPrint('watchTodayAttendanceChanges (company): $e');
+                },
+              ),
+        );
         return;
       }
       for (final chunk in plan.chunks) {
-        listenChunk(chunk.filter, chunk.branchIds.isEmpty ? null : chunk.namesOnlyFilter);
+        listenChunk(
+          chunk.filter,
+          chunk.branchIds.isEmpty ? null : chunk.namesOnlyFilter,
+        );
       }
     };
     controller.onCancel = () async {
@@ -539,7 +581,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   /// TAS-570: one company's attendance for one day, paged by `timestamp` on
   /// the (organizationId, companyId, timestamp) index. Stops after
   /// [kCompanyAttendanceMaxPages] pages and logs it, so a cut is visible.
-  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _companyDayAttendance({
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  _companyDayAttendance({
     required String orgId,
     required String companyId,
     required Timestamp start,
@@ -570,17 +613,23 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   }
 
   @override
-  Future<Map<String, List<Map<String, dynamic>>>> getTodayAttendanceForBranches({
+  Future<Map<String, List<Map<String, dynamic>>>>
+  getTodayAttendanceForBranches({
     required List<String> branchNames,
     required String organizationId,
     DateTime? date,
-    void Function(Map<String, List<Map<String, dynamic>>> partial)? onFirstPaint,
+    void Function(Map<String, List<Map<String, dynamic>>> partial)?
+    onFirstPaint,
   }) async {
     if (branchNames.isEmpty) return {};
 
     try {
       final targetDate = date ?? DateTime.now();
-      final todayStart = DateTime(targetDate.year, targetDate.month, targetDate.day);
+      final todayStart = DateTime(
+        targetDate.year,
+        targetDate.month,
+        targetDate.day,
+      );
       final todayEnd = todayStart.add(const Duration(days: 1));
 
       // ── Step 1: جلب سجلات الحضور مع تطبيع أسماء الفروع والاستعلام الموثوق ──
@@ -601,14 +650,15 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
       final List<QueryDocumentSnapshot<Map<String, dynamic>>> todayDocs = [];
       final attSw = Stopwatch()..start();
-      Future<QuerySnapshot<Map<String, dynamic>>> runChunk(Filter filter) => firestore
-          .collection(kAttendanceCollection)
-          .where('organizationId', isEqualTo: queryOrgId)
-          .where(filter)
-          .where('timestamp', isGreaterThanOrEqualTo: todayStartTs)
-          .where('timestamp', isLessThan: todayEndTs)
-          .limit(todayAttendanceQueryLimit)
-          .getResilient(forceServer: true);
+      Future<QuerySnapshot<Map<String, dynamic>>> runChunk(Filter filter) =>
+          firestore
+              .collection(kAttendanceCollection)
+              .where('organizationId', isEqualTo: queryOrgId)
+              .where(filter)
+              .where('timestamp', isGreaterThanOrEqualTo: todayStartTs)
+              .where('timestamp', isLessThan: todayEndTs)
+              .limit(todayAttendanceQueryLimit)
+              .getResilient(forceServer: true);
       final scope = _scope;
       if (scope != null) {
         // TAS-570: a company-bound account may read its own company's logs
@@ -617,13 +667,15 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         // whole. Query the company's day on the existing
         // (organizationId, companyId, timestamp) index and match the
         // favorites in the app (plan.favoriteFor below).
-        todayDocs.addAll(await _companyDayAttendance(
-          orgId: queryOrgId,
-          companyId: scope,
-          start: todayStartTs,
-          end: todayEndTs,
-          pageSize: todayAttendanceQueryLimit,
-        ));
+        todayDocs.addAll(
+          await _companyDayAttendance(
+            orgId: queryOrgId,
+            companyId: scope,
+            start: todayStartTs,
+            end: todayEndTs,
+            pageSize: todayAttendanceQueryLimit,
+          ),
+        );
       } else {
         for (final chunk in branchChunks) {
           try {
@@ -659,13 +711,13 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       for (final doc in todayDocs) {
         final data = doc.data();
         final type = data['type'] as String? ?? '';
-        final branch = plan.favoriteFor(data) ?? (data['branchName'] as String? ?? '');
+        final branch =
+            plan.favoriteFor(data) ?? (data['branchName'] as String? ?? '');
         if (!checkInsByBranch.containsKey(branch)) continue;
 
         if (type == 'check_in') {
-          final delegateId = data['delegateId'] as String? ??
-              data['userId'] as String? ??
-              '';
+          final delegateId =
+              data['delegateId'] as String? ?? data['userId'] as String? ?? '';
           if (delegateId.isEmpty) continue;
 
           allDelegateIds.add(delegateId);
@@ -673,14 +725,16 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
           final ts = data['timestamp'] as Timestamp?;
           final delegateNameInLog =
               data['delegateName'] ?? data['fullName'] ?? data['userName'];
-          final orgIdInLog = data['organizationId'] as String? ??
+          final orgIdInLog =
+              data['organizationId'] as String? ??
               data['organizationUID'] as String? ??
               data['orgId'] as String? ??
               data['orgUID'] as String?;
           final companyNameInLog = data['companyName'];
           final companyIdInLog = data['companyId'] ?? data['companyUID'];
           final phoneInLog = data['phoneNumber'] ?? data['phone'];
-          final photoInLog = data['personalPhotoURL'] ??
+          final photoInLog =
+              data['personalPhotoURL'] ??
               data['personalPhotoUrl'] ??
               data['photoURL'] ??
               data['imageUrl'];
@@ -707,13 +761,18 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             };
           } else {
             final existingTs = existing['checkInTime'] as Timestamp?;
-            if (ts != null && (existingTs == null || ts.compareTo(existingTs) > 0)) {
+            if (ts != null &&
+                (existingTs == null || ts.compareTo(existingTs) > 0)) {
               existing['checkInTime'] = ts;
               existing['checkInDocId'] = doc.id;
-              if (delegateNameInLog != null) existing['delegateNameInLog'] = delegateNameInLog;
-              if (companyNameInLog != null) existing['companyNameInLog'] = companyNameInLog;
-              if (companyIdInLog != null) existing['companyIdInLog'] = companyIdInLog;
-              if (orgIdInLog != null) existing['organizationIdInLog'] = orgIdInLog;
+              if (delegateNameInLog != null)
+                existing['delegateNameInLog'] = delegateNameInLog;
+              if (companyNameInLog != null)
+                existing['companyNameInLog'] = companyNameInLog;
+              if (companyIdInLog != null)
+                existing['companyIdInLog'] = companyIdInLog;
+              if (orgIdInLog != null)
+                existing['organizationIdInLog'] = orgIdInLog;
               if (phoneInLog != null) existing['phoneInLog'] = phoneInLog;
               if (photoInLog != null) existing['photoInLog'] = photoInLog;
               if (stampedOut != null) existing['checkOutTime'] = stampedOut;
@@ -730,10 +789,10 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         final type = data['type'] as String? ?? '';
         if (type != 'check_out') continue;
 
-        final branch = plan.favoriteFor(data) ?? (data['branchName'] as String? ?? '');
-        final delegateId = data['delegateId'] as String? ??
-            data['userId'] as String? ??
-            '';
+        final branch =
+            plan.favoriteFor(data) ?? (data['branchName'] as String? ?? '');
+        final delegateId =
+            data['delegateId'] as String? ?? data['userId'] as String? ?? '';
         final ts = data['timestamp'] as Timestamp?;
         final relatedId = data['relatedCheckInId'] as String?;
 
@@ -741,12 +800,14 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
           if (record == null) return;
           if (relatedId != null && relatedId != record['checkInDocId']) return;
           final existingOut = record['checkOutTime'] as Timestamp?;
-          if (ts != null && (existingOut == null || ts.compareTo(existingOut) > 0)) {
+          if (ts != null &&
+              (existingOut == null || ts.compareTo(existingOut) > 0)) {
             record['checkOutTime'] = ts;
           }
         }
 
-        final sameBranch = branch.isNotEmpty && checkInsByBranch.containsKey(branch)
+        final sameBranch =
+            branch.isNotEmpty && checkInsByBranch.containsKey(branch)
             ? checkInsByBranch[branch]![delegateId]
             : null;
         if (scope == null || delegateId.isEmpty) {
@@ -800,7 +861,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         const checkoutWhereInChunkSize = 15;
         const checkoutConcurrency = 4;
         final checkoutChunks = <List<String>>[];
-        for (var i = 0; i < uniqueMissing.length; i += checkoutWhereInChunkSize) {
+        for (
+          var i = 0;
+          i < uniqueMissing.length;
+          i += checkoutWhereInChunkSize
+        ) {
           checkoutChunks.add(
             uniqueMissing.sublist(
               i,
@@ -837,7 +902,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
               for (final branch in branchNames) {
                 final record = checkInsByBranch[branch]?[delegateId];
                 if (record != null) {
-                  if (relatedId == null || relatedId == record['checkInDocId']) {
+                  if (relatedId == null ||
+                      relatedId == record['checkInDocId']) {
                     final existingOut = record['checkOutTime'] as Timestamp?;
                     if (existingOut == null || ts.compareTo(existingOut) > 0) {
                       record['checkOutTime'] = ts;
@@ -862,8 +928,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       coSw.stop();
       if (RealTestMetrics.enabled) {
         RealTestMetrics.checkoutFallbackMs = coSw.elapsedMilliseconds;
-        RealTestMetrics.checkoutMissingDelegates =
-            missingCheckOutDelegateIds.toSet().length;
+        RealTestMetrics.checkoutMissingDelegates = missingCheckOutDelegateIds
+            .toSet()
+            .length;
         RealTestMetrics.checkoutChunks = coChunks;
         RealTestMetrics.uniqueDelegates = allDelegateIds.length;
         RealTestMetrics.markT1();
@@ -898,8 +965,10 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             final record = Map<String, dynamic>.from(rawCheckIn);
             var delegateData = delegateLookup[delegateId];
 
-            final logName = (rawCheckIn['delegateNameInLog'] as String?)?.trim();
-            final logCompany = (rawCheckIn['companyNameInLog'] as String?)?.trim();
+            final logName = (rawCheckIn['delegateNameInLog'] as String?)
+                ?.trim();
+            final logCompany = (rawCheckIn['companyNameInLog'] as String?)
+                ?.trim();
             final logCompanyId = rawCheckIn['companyIdInLog'] as String?;
             final logPhone = (rawCheckIn['phoneInLog'] as String?)?.trim();
             final logPhoto = rawCheckIn['photoInLog'];
@@ -911,8 +980,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
               final first = delegateData['firstName'] as String? ?? '';
               final middle = delegateData['middleName'] as String? ?? '';
               final last = delegateData['lastName'] as String? ?? '';
-              final combined =
-                  '$first $middle $last'.replaceAll(RegExp(r'\s+'), ' ').trim();
+              final combined = '$first $middle $last'
+                  .replaceAll(RegExp(r'\s+'), ' ')
+                  .trim();
               if (fn != null && fn.trim().isNotEmpty) {
                 resolvedFullName = fn.trim();
               } else if (combined.isNotEmpty) {
@@ -928,7 +998,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
             }
 
             String resolvedCompanyName = '';
-            final profileCompany = (delegateData?['companyName'] as String?)?.trim();
+            final profileCompany = (delegateData?['companyName'] as String?)
+                ?.trim();
             if (profileCompany != null && profileCompany.isNotEmpty) {
               resolvedCompanyName = profileCompany;
             } else if (logCompanyId != null &&
@@ -944,19 +1015,20 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
               }
             }
 
-            final photoUrl = _extractPersonalPhoto(delegateData) ??
+            final photoUrl =
+                _extractPersonalPhoto(delegateData) ??
                 (logPhoto is String && logPhoto.trim().isNotEmpty
                     ? logPhoto.trim()
                     : null) ??
-                _extractPersonalPhoto({
-                  'personalPhotoURL': logPhoto,
-                });
+                _extractPersonalPhoto({'personalPhotoURL': logPhoto});
 
-            final effectiveRecordOrg = delegateData?['organizationUID'] ??
+            final effectiveRecordOrg =
+                delegateData?['organizationUID'] ??
                 rawCheckIn['organizationIdInLog'] ??
                 defaultOrgId;
 
-            final profilePhone = (delegateData?['phoneNumber'] as String?)?.trim();
+            final profilePhone = (delegateData?['phoneNumber'] as String?)
+                ?.trim();
             final phone = (profilePhone != null && profilePhone.isNotEmpty)
                 ? profilePhone
                 : (logPhone ?? '');
@@ -970,7 +1042,9 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
             delegateData ??= {
               'uid': delegateId,
-              'fullName': displayName.isNotEmpty ? displayName : (logName ?? ''),
+              'fullName': displayName.isNotEmpty
+                  ? displayName
+                  : (logName ?? ''),
               'phoneNumber': phone,
               'companyName': resolvedCompanyName,
               'companyUID': logCompanyId ?? '',
@@ -994,9 +1068,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
               ..remove('supervisorPhone')
               ..remove('supervisorName');
             // Photo optional — incomplete only when name/phone/company missing.
-            record['profileIncomplete'] = !hasName ||
-                phone.isEmpty ||
-                resolvedCompanyName.isEmpty;
+            record['profileIncomplete'] =
+                !hasName || phone.isEmpty || resolvedCompanyName.isEmpty;
             branchRecords.add(record);
           }
 
@@ -1042,7 +1115,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
 
       // Fetch company names for ids not yet cached (parallel, cheap).
       final companyIdsStillNeeded = allCompanyIdsToFetch
-          .where((id) => !companyNameCache.containsKey(id) || companyNameCache[id]!.isEmpty)
+          .where(
+            (id) =>
+                !companyNameCache.containsKey(id) ||
+                companyNameCache[id]!.isEmpty,
+          )
           .toList();
       final compSw = Stopwatch()..start();
       await _fillCompanyNameCache(
@@ -1062,9 +1139,11 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         final cached = delegateLookup[delegateId];
         final logName = (raw['delegateNameInLog'] as String?)?.trim() ?? '';
         final logPhone = (raw['phoneInLog'] as String?)?.trim() ?? '';
-        final hasName = (cached?['fullName'] as String?)?.trim().isNotEmpty == true ||
+        final hasName =
+            (cached?['fullName'] as String?)?.trim().isNotEmpty == true ||
             logName.isNotEmpty;
-        final hasPhone = (cached?['phoneNumber'] as String?)?.trim().isNotEmpty == true ||
+        final hasPhone =
+            (cached?['phoneNumber'] as String?)?.trim().isNotEmpty == true ||
             logPhone.isNotEmpty;
         // Photo is optional: absence is known-empty, not a reason to hit the network.
         return marketingNeedsNetworkEnrichment(
@@ -1113,132 +1192,145 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
               : i + batchSize;
           final batch = missingIds.sublist(i, end);
 
-          await Future.wait(batch.map((delegateId) async {
-            try {
-              String? companyId;
-              String? orgId;
-              for (final branch in branchNames) {
-                final rec = checkInsByBranch[branch]?[delegateId];
-                if (rec != null) {
-                  final c = rec['companyIdInLog'] as String?;
-                  if (c != null && c.isNotEmpty) companyId = c;
-                  final o = rec['organizationIdInLog'] as String?;
-                  if (o != null && o.isNotEmpty) orgId = o;
-                  if (companyId != null && orgId != null) break;
+          await Future.wait(
+            batch.map((delegateId) async {
+              try {
+                String? companyId;
+                String? orgId;
+                for (final branch in branchNames) {
+                  final rec = checkInsByBranch[branch]?[delegateId];
+                  if (rec != null) {
+                    final c = rec['companyIdInLog'] as String?;
+                    if (c != null && c.isNotEmpty) companyId = c;
+                    final o = rec['organizationIdInLog'] as String?;
+                    if (o != null && o.isNotEmpty) orgId = o;
+                    if (companyId != null && orgId != null) break;
+                  }
                 }
-              }
-              final effectiveOrgId =
-                  (orgId != null && orgId.isNotEmpty) ? orgId : defaultOrgId;
+                final effectiveOrgId = (orgId != null && orgId.isNotEmpty)
+                    ? orgId
+                    : defaultOrgId;
 
-              Map<String, dynamic>? resolved;
+                Map<String, dynamic>? resolved;
 
-              // Fire candidate paths in PARALLEL (not serial 1→2→3).
-              final futures = <Future<DocumentSnapshot<Map<String, dynamic>>>>[];
-              DocumentReference<Map<String, dynamic>>? companyRef;
-              if (companyId != null &&
-                  companyId.isNotEmpty &&
-                  effectiveOrgId.isNotEmpty) {
-                companyRef = firestore
-                    .collection('organizations')
-                    .doc(effectiveOrgId)
-                    .collection('companies')
-                    .doc(companyId)
-                    .collection('delegates')
-                    .doc(delegateId);
-                futures.add(companyRef.get());
-              }
-              futures.add(firestore.collection('users').doc(delegateId).get());
-              futures.add(
-                firestore.collection('delegates').doc(delegateId).get(),
-              );
-
-              final snaps = await Future.wait(futures);
-              DocumentSnapshot<Map<String, dynamic>>? companySnap;
-              DocumentSnapshot<Map<String, dynamic>>? userSnap;
-              DocumentSnapshot<Map<String, dynamic>>? rootSnap;
-              var idx = 0;
-              if (companyRef != null) {
-                companySnap = snaps[idx++];
-              }
-              userSnap = snaps[idx++];
-              rootSnap = snaps[idx++];
-
-              if (companySnap != null &&
-                  companySnap.exists &&
-                  companySnap.data() != null) {
-                final dData = Map<String, dynamic>.from(companySnap.data()!);
-                dData['uid'] = companySnap.id;
-                dData['companyUID'] = companyId;
-                dData['organizationUID'] = effectiveOrgId;
-                resolved = dData;
-              } else if (userSnap.exists && userSnap.data() != null) {
-                final uData = Map<String, dynamic>.from(userSnap.data()!);
-                final userCompId = uData['companyUID'] as String? ??
-                    uData['companyId'] as String?;
-                final userOrgId = uData['organizationUID'] as String? ??
-                    uData['orgUID'] as String? ??
-                    effectiveOrgId;
-                // If users doc points at a company path we have not tried, fetch once.
-                if (userCompId != null &&
-                    userCompId.isNotEmpty &&
-                    userOrgId.isNotEmpty &&
-                    userCompId != companyId) {
-                  try {
-                    final nested = await firestore
-                        .collection('organizations')
-                        .doc(userOrgId)
-                        .collection('companies')
-                        .doc(userCompId)
-                        .collection('delegates')
-                        .doc(delegateId)
-                        .get();
-                    if (nested.exists && nested.data() != null) {
-                      final dData = Map<String, dynamic>.from(nested.data()!);
-                      dData['uid'] = nested.id;
-                      dData['companyUID'] = userCompId;
-                      dData['organizationUID'] = userOrgId;
-                      resolved = dData;
-                    }
-                  } catch (_) {}
+                // Fire candidate paths in PARALLEL (not serial 1→2→3).
+                final futures =
+                    <Future<DocumentSnapshot<Map<String, dynamic>>>>[];
+                DocumentReference<Map<String, dynamic>>? companyRef;
+                if (companyId != null &&
+                    companyId.isNotEmpty &&
+                    effectiveOrgId.isNotEmpty) {
+                  companyRef = firestore
+                      .collection('organizations')
+                      .doc(effectiveOrgId)
+                      .collection('companies')
+                      .doc(companyId)
+                      .collection('delegates')
+                      .doc(delegateId);
+                  futures.add(companyRef.get());
                 }
-                resolved ??= {'uid': userSnap.id, ...uData};
-              } else if (rootSnap.exists && rootSnap.data() != null) {
-                resolved = {'uid': rootSnap.id, ...rootSnap.data()!};
-              }
-
-              if (resolved != null) {
-                delegateLookup[delegateId] = resolved;
-                // Persist immutable display fields (+ company with TTL).
-                final fn = resolved['fullName'] as String? ??
-                    resolved['name'] as String?;
-                final first = resolved['firstName'] as String? ?? '';
-                final middle = resolved['middleName'] as String? ?? '';
-                final last = resolved['lastName'] as String? ?? '';
-                final combined =
-                    '$first $middle $last'.replaceAll(RegExp(r'\s+'), ' ').trim();
-                final name = (fn != null && fn.trim().isNotEmpty)
-                    ? fn.trim()
-                    : combined;
-                final phone = (resolved['phoneNumber'] as String?) ??
-                    (resolved['phone'] as String?) ??
-                    '';
-                final photo = _extractPersonalPhoto(resolved);
-                final cName = (resolved['companyName'] as String?) ??
-                    companyNameCache[resolved['companyUID']] ??
-                    '';
-                profileCache?.putFromMaps(
-                  delegateId: delegateId,
-                  fullName: name,
-                  phoneNumber: phone,
-                  personalPhotoURL: photo,
-                  companyName: cName,
-                  companyUID: resolved['companyUID'] as String? ?? companyId,
-                  organizationUID:
-                      resolved['organizationUID'] as String? ?? effectiveOrgId,
+                futures.add(
+                  firestore.collection('users').doc(delegateId).get(),
                 );
-              }
-            } catch (_) {}
-          }));
+                futures.add(
+                  firestore.collection('delegates').doc(delegateId).get(),
+                );
+
+                final snaps = await Future.wait(futures);
+                DocumentSnapshot<Map<String, dynamic>>? companySnap;
+                DocumentSnapshot<Map<String, dynamic>>? userSnap;
+                DocumentSnapshot<Map<String, dynamic>>? rootSnap;
+                var idx = 0;
+                if (companyRef != null) {
+                  companySnap = snaps[idx++];
+                }
+                userSnap = snaps[idx++];
+                rootSnap = snaps[idx++];
+
+                if (companySnap != null &&
+                    companySnap.exists &&
+                    companySnap.data() != null) {
+                  final dData = Map<String, dynamic>.from(companySnap.data()!);
+                  dData['uid'] = companySnap.id;
+                  dData['companyUID'] = companyId;
+                  dData['organizationUID'] = effectiveOrgId;
+                  resolved = dData;
+                } else if (userSnap.exists && userSnap.data() != null) {
+                  final uData = Map<String, dynamic>.from(userSnap.data()!);
+                  final userCompId =
+                      uData['companyUID'] as String? ??
+                      uData['companyId'] as String?;
+                  final userOrgId =
+                      uData['organizationUID'] as String? ??
+                      uData['orgUID'] as String? ??
+                      effectiveOrgId;
+                  // If users doc points at a company path we have not tried, fetch once.
+                  if (userCompId != null &&
+                      userCompId.isNotEmpty &&
+                      userOrgId.isNotEmpty &&
+                      userCompId != companyId) {
+                    try {
+                      final nested = await firestore
+                          .collection('organizations')
+                          .doc(userOrgId)
+                          .collection('companies')
+                          .doc(userCompId)
+                          .collection('delegates')
+                          .doc(delegateId)
+                          .get();
+                      if (nested.exists && nested.data() != null) {
+                        final dData = Map<String, dynamic>.from(nested.data()!);
+                        dData['uid'] = nested.id;
+                        dData['companyUID'] = userCompId;
+                        dData['organizationUID'] = userOrgId;
+                        resolved = dData;
+                      }
+                    } catch (_) {}
+                  }
+                  resolved ??= {'uid': userSnap.id, ...uData};
+                } else if (rootSnap.exists && rootSnap.data() != null) {
+                  resolved = {'uid': rootSnap.id, ...rootSnap.data()!};
+                }
+
+                if (resolved != null) {
+                  delegateLookup[delegateId] = resolved;
+                  // Persist immutable display fields (+ company with TTL).
+                  final fn =
+                      resolved['fullName'] as String? ??
+                      resolved['name'] as String?;
+                  final first = resolved['firstName'] as String? ?? '';
+                  final middle = resolved['middleName'] as String? ?? '';
+                  final last = resolved['lastName'] as String? ?? '';
+                  final combined = '$first $middle $last'
+                      .replaceAll(RegExp(r'\s+'), ' ')
+                      .trim();
+                  final name = (fn != null && fn.trim().isNotEmpty)
+                      ? fn.trim()
+                      : combined;
+                  final phone =
+                      (resolved['phoneNumber'] as String?) ??
+                      (resolved['phone'] as String?) ??
+                      '';
+                  final photo = _extractPersonalPhoto(resolved);
+                  final cName =
+                      (resolved['companyName'] as String?) ??
+                      companyNameCache[resolved['companyUID']] ??
+                      '';
+                  profileCache?.putFromMaps(
+                    delegateId: delegateId,
+                    fullName: name,
+                    phoneNumber: phone,
+                    personalPhotoURL: photo,
+                    companyName: cName,
+                    companyUID: resolved['companyUID'] as String? ?? companyId,
+                    organizationUID:
+                        resolved['organizationUID'] as String? ??
+                        effectiveOrgId,
+                  );
+                }
+              } catch (_) {}
+            }),
+          );
         }
 
         // Refresh company names for any newly discovered company UIDs.
@@ -1247,7 +1339,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
           final cid = dData['companyUID'] as String?;
           if (cid != null &&
               cid.isNotEmpty &&
-              (companyNameCache[cid] == null || companyNameCache[cid]!.isEmpty)) {
+              (companyNameCache[cid] == null ||
+                  companyNameCache[cid]!.isEmpty)) {
             extraCompanyIds.add(cid);
           }
         }
@@ -1286,7 +1379,6 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
       throw ServerFailure('خطأ غير متوقع: $e\n$st');
     }
   }
-
 
   /// Session memo of company display names (TAS-231, from PR #188).
   /// The branch screen reloads on every live attendance change, and each
@@ -1339,9 +1431,12 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     required Map<String, String> companyNameCache,
   }) async {
     final needed = companyIds
-        .where((id) =>
-            id.isNotEmpty &&
-            (!companyNameCache.containsKey(id) || companyNameCache[id]!.isEmpty))
+        .where(
+          (id) =>
+              id.isNotEmpty &&
+              (!companyNameCache.containsKey(id) ||
+                  companyNameCache[id]!.isEmpty),
+        )
         .toSet()
         .toList();
     if (needed.isEmpty) return;
@@ -1378,25 +1473,29 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
         }
       } catch (_) {
         // Fallback: individual gets if whereIn unsupported/fails.
-        await Future.wait(chunk.map((compId) async {
-          try {
-            final compDoc = await firestore
-                .collection('organizations')
-                .doc(organizationId)
-                .collection('companies')
-                .doc(compId)
-                .get();
-            companyNameCache[compId] = (compDoc.data()?['name'] as String?) ?? '';
-          } catch (_) {
-            companyNameCache[compId] = '';
-          }
-        }));
+        await Future.wait(
+          chunk.map((compId) async {
+            try {
+              final compDoc = await firestore
+                  .collection('organizations')
+                  .doc(organizationId)
+                  .collection('companies')
+                  .doc(compId)
+                  .get();
+              companyNameCache[compId] =
+                  (compDoc.data()?['name'] as String?) ?? '';
+            } catch (_) {
+              companyNameCache[compId] = '';
+            }
+          }),
+        );
       }
     }
 
     for (var i = 0; i < chunks.length; i += concurrency) {
-      final end =
-          (i + concurrency > chunks.length) ? chunks.length : i + concurrency;
+      final end = (i + concurrency > chunks.length)
+          ? chunks.length
+          : i + concurrency;
       await Future.wait(chunks.sublist(i, end).map(fetchChunk));
     }
   }
@@ -1432,13 +1531,19 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     if (docs is List) {
       for (final doc in docs) {
         if (doc is Map) {
-          final key = doc['documentKey']?.toString().toLowerCase().replaceAll('_', '');
-          final url = doc['documentURL']?.toString() ??
+          final key = doc['documentKey']?.toString().toLowerCase().replaceAll(
+            '_',
+            '',
+          );
+          final url =
+              doc['documentURL']?.toString() ??
               doc['documentUrl']?.toString() ??
               doc['url']?.toString() ??
               doc['photoURL']?.toString() ??
               doc['photoUrl']?.toString();
-          if ((key == 'personalphoto' || key == 'photo' || key == 'profilephoto') &&
+          if ((key == 'personalphoto' ||
+                  key == 'photo' ||
+                  key == 'profilephoto') &&
               url != null &&
               url.trim().isNotEmpty) {
             return url.trim();
@@ -1454,7 +1559,8 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
     // 3. من كائن personalPhoto
     final photoObj = data['personalPhoto'];
     if (photoObj is Map) {
-      final url = photoObj['documentURL']?.toString() ??
+      final url =
+          photoObj['documentURL']?.toString() ??
           photoObj['documentUrl']?.toString() ??
           photoObj['url']?.toString();
       if (url != null && url.trim().isNotEmpty) {
@@ -1466,11 +1572,6 @@ class MarketingRemoteDataSourceImpl implements MarketingRemoteDataSource {
   }
 }
 
-
-
-
-
-
 /// Fathalla Market default when the marketing user has no organization.
 String attendanceQueryOrgId(String organizationId) {
   final id = organizationId.trim();
@@ -1480,8 +1581,8 @@ String attendanceQueryOrgId(String organizationId) {
 /// Branch name spellings sent to `whereIn` (hamza, taa marbuta, alef maqsura
 /// variants), so no attendance record is missed.
 Set<String> branchQueryTerms(List<String> branchNames) => {
-      for (final b in branchNames) ...branchNameSpellings(b),
-    };
+  for (final b in branchNames) ...branchNameSpellings(b),
+};
 
 /// Firestore caps (filter clauses * whereIn size) at 100. With
 /// organizationId + branchName + timestamp>= + timestamp< (=4), max whereIn

@@ -9,7 +9,10 @@ DelegateModel _d(String uid, String phone) =>
 
 void main() {
   test('same uid: the session copy (new phone) wins', () {
-    final r = profileDelegateFor(_d('d1', '01000092802'), _d('d1', '01000092801'));
+    final r = profileDelegateFor(
+      _d('d1', '01000092802'),
+      _d('d1', '01000092801'),
+    );
     expect(r?.phoneNumber, '01000092801');
   });
   test('another chain copy or no session keeps the passed delegate', () {

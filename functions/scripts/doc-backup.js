@@ -11,14 +11,14 @@
  */
 const fs = require("fs");
 const path = require("path");
-const admin = require("firebase-admin");
+const {GeoPoint, Timestamp} = require("firebase-admin/firestore");
 const {PROD_PROJECTS} = require("./p0-common");
 
 const TAGS = ["_ts", "_geo", "_ref", "_bytes"];
 
 /** @param {unknown} v @return {unknown} */
 function toJson(v) {
-  const fsx = admin.firestore;
+  const fsx = require("firebase-admin/firestore");
   if (v instanceof fsx.Timestamp) return {_ts: v.toDate().toISOString()};
   if (v instanceof fsx.GeoPoint) return {_geo: [v.latitude, v.longitude]};
   if (v instanceof fsx.DocumentReference) return {_ref: v.path};
@@ -45,8 +45,8 @@ function fromJson(v, db) {
     const keys = Object.keys(v);
     if (keys.length === 1) {
       const [k] = keys; const x = v[k];
-      if (k === "_ts") return admin.firestore.Timestamp.fromDate(new Date(x));
-      if (k === "_geo") return new admin.firestore.GeoPoint(x[0], x[1]);
+      if (k === "_ts") return Timestamp.fromDate(new Date(x));
+      if (k === "_geo") return new GeoPoint(x[0], x[1]);
       if (k === "_ref") return db.doc(x);
       if (k === "_bytes") return Buffer.from(x, "base64");
     }

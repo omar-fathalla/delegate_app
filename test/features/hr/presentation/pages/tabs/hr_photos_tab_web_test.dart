@@ -11,6 +11,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
@@ -274,15 +275,14 @@ void main() {
       (800.0, 1.5),
       (1024.0, 1.0),
       (1024.0, 2.0),
+      (360.0, 1.0),
       (360.0, 1.3),
       (360.0, 2.0),
+      (500.0, 2.0),
     ]) {
       for (final locale in const [Locale('ar'), Locale('en')]) {
-        // The photos view on a narrow phone with large text is TAS-970.
-        for (final view in [
-          if (width >= 768) HrPhotosView.photos,
-          HrPhotosView.permissions,
-        ]) {
+        // TAS-970: the photos view on a narrow phone with large text too.
+        for (final view in HrPhotosView.values) {
           testWidgets('app header fits: ${width.toInt()}px x$scale '
               '${locale.languageCode} ${view.name}', (tester) async {
             await pumpPage(
@@ -303,6 +303,51 @@ void main() {
             expect(tester.takeException(), isNull);
           });
         }
+      }
+    }
+
+    // TAS-970 / TAS-1013: on a phone or a narrow tablet (content below
+    // 768dp) with large text the branch filter is never squeezed: it keeps
+    // at least 160dp next to the buttons or takes its own full line, and
+    // its label shows.
+    for (final (width, scale) in const [
+      (360.0, 1.3),
+      (360.0, 2.0),
+      (500.0, 2.0),
+      (700.0, 2.0),
+    ]) {
+      for (final locale in const [Locale('ar'), Locale('en')]) {
+        testWidgets('branch filter keeps its room: ${width.toInt()}px x$scale '
+            '${locale.languageCode}', (tester) async {
+          await pumpPage(
+            tester,
+            web: false,
+            size: Size(width, 900),
+            locale: locale,
+            textScale: scale,
+          );
+          states.add(const CapturedPhotosLoaded(photos: []));
+          await tester.pump();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+
+          final l10n = lookupAppLocalizations(locale);
+          final filter = find.byTooltip(l10n.hrTabsFilterByBranch);
+          expect(filter, findsOneWidget);
+          final box = tester.getRect(filter);
+          expect(box.width, greaterThanOrEqualTo(160));
+          final line = tester.getRect(
+            find.byKey(const ValueKey('hr_photos_app_branch_line')),
+          );
+          expect(box.left, greaterThanOrEqualTo(line.left - 0.5));
+          expect(box.right, lessThanOrEqualTo(line.right + 0.5));
+          final label = find.descendant(
+            of: filter,
+            matching: find.text(l10n.hrTabsAllBranches),
+          );
+          expect(label, findsOneWidget);
+          expect(tester.getSize(label).width, greaterThan(0));
+        });
       }
     }
 
@@ -732,11 +777,235 @@ void main() {
       }
     }
 
+    // TAS-972: the rules let the requester cancel its own pending request
+    // only, so «cancel» shows on the HR's own pending request and not on one
+    // requested by someone else (older requests before TAS-910).
+    testWidgets(
+      'cancel shows only on the HR\'s own pending request (TAS-972)',
+      (tester) async {
+        await pumpPage(
+          tester,
+          initialView: HrPhotosView.permissions,
+          size: const Size(1440, 1600),
+          locale: const Locale('en'),
+        );
+        final other = PhotoPermission(
+          uid: 'p-pending-other',
+          organizationUID: 'seed-fake-org',
+          companyUID: 'seed-fake-co-alpha',
+          companyName: 'Fake Co',
+          branchIds: const ['b0'],
+          branchNames: const ['Fake Branch'],
+          startDate: today,
+          endDate: today.add(const Duration(days: 30)),
+          status: 'pending',
+          requestedBy: 'seed-fake-someone-else',
+          createdAt: today,
+          updatedAt: today,
+          isSupervisorEnabled: true,
+        );
+        states.add(PhotoPermissionsLoaded(permissions: [other]));
+        await tester.pump();
+        await tester.pump();
+        final l10nNow = AppLocalizations.of(
+          tester.element(find.byType(HRPhotosTab)),
+        )!;
+        expect(find.text(l10nNow.hrTabsCancelRequest), findsNothing);
+
+        states.add(
+          PhotoPermissionsLoaded(
+            permissions: [perm('p-pending', 'pending', 1)],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(l10nNow.hrTabsCancelRequest), findsOneWidget);
+      },
+    );
+
+    // TAS-1065: a failed cancel is a snackbar in the app language over the
+    // list, not an error view that replaces it; a done cancel says the
+    // request was cancelled.
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets(
+        'a failed cancel keeps the list, snackbar in ${locale.languageCode} '
+        '(TAS-1065)',
+        (tester) async {
+          await pumpPage(
+            tester,
+            initialView: HrPhotosView.permissions,
+            size: const Size(1440, 1600),
+            locale: locale,
+          );
+          states.add(
+            PhotoPermissionsLoaded(
+              permissions: [perm('p-pending', 'pending', 1)],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(HRPhotosTab)),
+          )!;
+          await tester.tap(find.text(l10n.hrTabsCancelRequest));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.hrTabsConfirmCancel));
+          await tester.pumpAndSettle();
+          verify(
+            () =>
+                photoBloc.add(any(that: isA<DeletePhotoPermissionRequested>())),
+          ).called(1);
+
+          states.add(
+            const PhotoPermissionActionFailure(
+              message: 'فشل في حذف إذن التصوير.',
+              action: PhotoPermissionActionResult.permissionDeleted,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(l10n.ppActionRequestCancelFailed), findsOneWidget);
+          expect(find.text('فشل في حذف إذن التصوير.'), findsNothing);
+          // The list is still there, no error view with «retry».
+          expect(find.text(l10n.hrTabsCancelRequest), findsOneWidget);
+          expect(find.text(l10n.retry), findsNothing);
+          if (locale.languageCode == 'en') {
+            final arabic = RegExp('[\u0600-\u06FF]');
+            expect(arabic.hasMatch(l10n.ppActionRequestCancelFailed), isFalse);
+          }
+
+          states.add(
+            const PhotoPermissionActionSuccess(
+              result: PhotoPermissionActionResult.permissionDeleted,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(l10n.ppActionRequestCanceled), findsOneWidget);
+          expect(find.text(l10n.ppActionPermissionDeleted), findsNothing);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     test('same column count as the old 550px grid', () {
       expect(permissionGridColumns(800), 2);
       expect(permissionGridColumns(1100), 2);
       expect(permissionGridColumns(1440), 3);
       expect(permissionGridColumns(2000), 4);
+    });
+  });
+
+  // TAS-978: a request refused offline is a snackbar over the list in the
+  // app language: no spinner, no error view; already-exists still reloads.
+  group('request offline keeps the list (TAS-978)', () {
+    PhotoPermission perm() {
+      final now = DateTime.now();
+      return PhotoPermission(
+        uid: 'p1',
+        organizationUID: 'seed-fake-org',
+        companyUID: 'seed-fake-co-alpha',
+        companyName: 'Fake Co Alpha',
+        branchIds: const ['b1'],
+        branchNames: const ['Fake Branch'],
+        startDate: now,
+        endDate: now.add(const Duration(days: 30)),
+        status: 'pending',
+        requestedBy: 'seed-fake-hr',
+        createdAt: now,
+        updatedAt: now,
+        isSupervisorEnabled: false,
+      );
+    }
+
+    Future<void> pumpList(WidgetTester tester, Locale locale) async {
+      await pumpPage(
+        tester,
+        initialView: HrPhotosView.permissions,
+        size: const Size(2600, 1400),
+        locale: locale,
+      );
+      states.add(PhotoPermissionsLoaded(permissions: [perm()]));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+    }
+
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets('${locale.languageCode}: network failure, list stays', (
+        tester,
+      ) async {
+        await pumpList(tester, locale);
+        final l10n = lookupAppLocalizations(locale);
+
+        states.add(PhotoPermissionRequestInProgress());
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+
+        states.add(
+          const PhotoPermissionActionFailure(
+            message:
+                'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+            action: PhotoPermissionActionResult.requested,
+            unreachable: ServerUnreachableReason.network,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text(l10n.retry), findsNothing);
+        expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        final snack = find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(l10n.serverUnreachableNetwork),
+        );
+        expect(snack, findsOneWidget);
+        // Only the snackbar shows the text (no error view repeating it).
+        expect(find.text(l10n.serverUnreachableNetwork), findsOneWidget);
+        if (locale.languageCode == 'en') {
+          expect(
+            RegExp('[\u0600-\u06FF]').hasMatch(l10n.serverUnreachableNetwork),
+            isFalse,
+          );
+        } else {
+          expect(
+            l10n.serverUnreachableNetwork,
+            'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+          );
+        }
+      });
+    }
+
+    testWidgets('already exists: snackbar and a reload of the list', (
+      tester,
+    ) async {
+      await pumpList(tester, const Locale('ar'));
+      clearInteractions(photoBloc);
+      states.add(PhotoPermissionRequestInProgress());
+      states.add(
+        const PhotoPermissionError(
+          message: kPhotoPermissionExistsCode,
+          alreadyExists: true,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('ar'));
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(l10n.hrTabsPhotoPermissionExists),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+      verify(
+        () => photoBloc.add(any(that: isA<LoadPermissionsRequested>())),
+      ).called(1);
     });
   });
 }

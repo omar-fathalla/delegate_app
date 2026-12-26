@@ -29,23 +29,23 @@ void main() {
     companyUID: 'comp1',
   );
 
-  test(
-    'should get dashboard summary via repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.getDashboardSummary(any(), any()))
-          .thenAnswer((_) async => const Right(tDashboardSummary));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, const Right(tDashboardSummary));
-      verify(() => mockAdminRepository.getDashboardSummary(
-            tParams.organizationUID,
-            tParams.companyUID,
-          )).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should get dashboard summary via repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.getDashboardSummary(any(), any()),
+    ).thenAnswer((_) async => const Right(tDashboardSummary));
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, const Right(tDashboardSummary));
+    verify(
+      () => mockAdminRepository.getDashboardSummary(
+        tParams.organizationUID,
+        tParams.companyUID,
+      ),
+    ).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

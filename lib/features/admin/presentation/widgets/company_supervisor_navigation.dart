@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_policy.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,11 +28,11 @@ class SupervisorMenuEntry {
   final int? badge;
 
   TashilDestination get destination => TashilDestination(
-        icon: icon,
-        selectedIcon: selectedIcon,
-        label: label,
-        badge: badge,
-      );
+    icon: icon,
+    selectedIcon: selectedIcon,
+    label: label,
+    badge: badge,
+  );
 }
 
 /// Company supervisor = [UserRole.admin] only (TAS-657). Not
@@ -43,10 +44,12 @@ int? _badge(int count) => count > 0 ? count : null;
 
 /// The bottom tabs of the company supervisor, also the rail's primary
 /// destinations. The leave requests count sits on «الطلبات» (TAS-657: the
-/// rail no longer repeats the requests screen as a menu entry).
+/// rail no longer repeats the requests screen as a menu entry), and since
+/// TAS-1129 the pending subscription requests, the other tab of that screen.
 List<TashilDestination> companySupervisorTabs(
   AppLocalizations l10n, {
   int pendingLeaves = 0,
+  int pendingSubscriptions = 0,
 }) {
   return [
     TashilDestination(
@@ -62,20 +65,24 @@ List<TashilDestination> companySupervisorTabs(
     TashilDestination(
       icon: Icons.event_available_outlined,
       selectedIcon: Icons.event_available_rounded,
-      label: l10n.attendance,
+      label: l10n.supervisorAttendanceLog,
     ),
     TashilDestination(
       icon: Icons.inbox_outlined,
       selectedIcon: Icons.inbox_rounded,
       label: l10n.hrShellNavRequests,
-      badge: _badge(pendingLeaves),
+      badge: _badge(pendingLeaves + pendingSubscriptions),
     ),
   ];
 }
 
 /// The company supervisor's menu as rail destinations, same values and
 /// conditions as the old popup for [UserRole.admin], minus the two screens
-/// that are already bottom tabs (attendance log, leave requests).
+/// that are already bottom tabs (attendance log, leave requests). TAS-1129:
+/// the subscription requests are a tab of «الطلبات», and the security audit a
+/// tab of «طلبات فك وربط الأجهزة», so neither has its own entry. TAS-1130:
+/// nor do the photo permissions (a tab of «نظام الصور») and the attendance
+/// adjustments (a tab of «سجل الحضور»).
 ///
 /// Order (AGENTS.md menu rule): profile and the role's features first,
 /// «نظام الغرامات والمخالفات» right above «تسجيل الخروج», settings last.
@@ -83,6 +90,7 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
   required Delegate delegate,
   required AppLocalizations l10n,
   int pendingUnbinds = 0,
+  int newHelpVideos = 0,
 }) {
   final canRenew = canCreateSubscriptionRenewal(
     role: delegate.role,
@@ -96,10 +104,11 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       label: l10n.profile,
     ),
     SupervisorMenuEntry(
-      value: 'delegate_subscriptions',
-      icon: Icons.how_to_reg_outlined,
-      selectedIcon: Icons.how_to_reg_rounded,
-      label: l10n.hrShellSubscriptionsTitle,
+      value: 'help_videos',
+      icon: Icons.smart_display_outlined,
+      selectedIcon: Icons.smart_display_rounded,
+      label: l10n.helpVideosTitle,
+      badge: _badge(newHelpVideos),
     ),
     if (canRenew) ...[
       SupervisorMenuEntry(
@@ -142,22 +151,10 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
         label: l10n.hrShellBranchReportsTitle,
       ),
     SupervisorMenuEntry(
-      value: 'anti_fraud',
-      icon: Icons.security_outlined,
-      selectedIcon: Icons.security_rounded,
-      label: l10n.hrShellFraudTitle,
-    ),
-    SupervisorMenuEntry(
       value: 'field_photos',
       icon: Icons.photo_library_outlined,
       selectedIcon: Icons.photo_library_rounded,
-      label: l10n.hrShellPhotosTitle,
-    ),
-    SupervisorMenuEntry(
-      value: 'attendance_adjustments',
-      icon: Icons.history_edu_outlined,
-      selectedIcon: Icons.history_edu_rounded,
-      label: l10n.hrShellAdjustmentsTitle,
+      label: l10n.supervisorPhotosTitle,
     ),
     SupervisorMenuEntry(
       value: 'tasks',
@@ -165,18 +162,13 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       selectedIcon: Icons.task_alt_rounded,
       label: l10n.tasks,
     ),
-    SupervisorMenuEntry(
-      value: 'supervisor_photo_permissions',
-      icon: Icons.collections_outlined,
-      selectedIcon: Icons.collections_rounded,
-      label: l10n.photoPermissions2,
-    ),
-    SupervisorMenuEntry(
-      value: 'penalty_rules_catalog',
-      icon: Icons.menu_book_outlined,
-      selectedIcon: Icons.menu_book_rounded,
-      label: l10n.hrShellPenaltyCatalogTitle,
-    ),
+    if (canViewPenaltyCatalog(delegate.role))
+      SupervisorMenuEntry(
+        value: 'penalty_rules_catalog',
+        icon: Icons.menu_book_outlined,
+        selectedIcon: Icons.menu_book_rounded,
+        label: l10n.hrShellPenaltyCatalogTitle,
+      ),
     // TAS-600 / TAS-387: plain destinations, not errors.
     SupervisorMenuEntry(
       value: 'penalties_management',

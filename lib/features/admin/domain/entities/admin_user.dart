@@ -85,5 +85,3 @@ class AdminUser extends Equatable {
     isActive,
   ];
 }
-
-

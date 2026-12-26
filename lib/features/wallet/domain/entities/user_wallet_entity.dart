@@ -104,23 +104,23 @@ class UserWalletEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        userId,
-        userName,
-        userPhone,
-        userRole,
-        companyName,
-        companyUID,
-        currentBalance,
-        totalAllocated,
-        totalPaid,
-        monthlyAllocation,
-        isWalletEnabled,
-        isInternalOnly,
-        notes,
-        lastPeriodKey,
-        updatedAt,
-        updatedBy,
-      ];
+    userId,
+    userName,
+    userPhone,
+    userRole,
+    companyName,
+    companyUID,
+    currentBalance,
+    totalAllocated,
+    totalPaid,
+    monthlyAllocation,
+    isWalletEnabled,
+    isInternalOnly,
+    notes,
+    lastPeriodKey,
+    updatedAt,
+    updatedBy,
+  ];
 }
 
 class WalletTransactionEntity extends Equatable {
@@ -152,16 +152,16 @@ class WalletTransactionEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        userId,
-        type,
-        amount,
-        balanceBefore,
-        balanceAfter,
-        periodKey,
-        notes,
-        createdBy,
-        createdByName,
-        createdAt,
-      ];
+    id,
+    userId,
+    type,
+    amount,
+    balanceBefore,
+    balanceAfter,
+    periodKey,
+    notes,
+    createdBy,
+    createdByName,
+    createdAt,
+  ];
 }

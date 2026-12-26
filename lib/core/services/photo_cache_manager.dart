@@ -59,7 +59,9 @@ class PhotoCacheManager {
 
   /// Resolves local image files across iOS/Android sandbox path rotations
   static Future<File?> resolveLocalPhotoFile(String storedPath) async {
-    if (storedPath.isEmpty || storedPath.startsWith('http://') || storedPath.startsWith('https://')) {
+    if (storedPath.isEmpty ||
+        storedPath.startsWith('http://') ||
+        storedPath.startsWith('https://')) {
       return null;
     }
 
@@ -103,9 +105,9 @@ class PhotoCacheManager {
   }) async {
     try {
       // 1. Check & request gallery access permission
-      bool hasAccess = await Gal.hasAccess();
+      bool hasAccess = await Gal.hasPermission();
       if (!hasAccess) {
-        hasAccess = await Gal.requestAccess();
+        hasAccess = await Gal.requestPermission();
       }
 
       if (!hasAccess) {
@@ -119,12 +121,16 @@ class PhotoCacheManager {
           final file = await instance.getSingleFile(photoUrl);
           filePath = file.path;
         } catch (e) {
-          debugPrint('PhotoCacheManager: cache getSingleFile failed ($e), falling back to direct download');
+          debugPrint(
+            'PhotoCacheManager: cache getSingleFile failed ($e), falling back to direct download',
+          );
           final client = HttpClient();
           final request = await client.getUrl(Uri.parse(photoUrl));
           final response = await request.close();
           final tempDir = await getTemporaryDirectory();
-          final tempFile = File('${tempDir.path}/temp_gallery_${DateTime.now().millisecondsSinceEpoch}.jpg');
+          final tempFile = File(
+            '${tempDir.path}/temp_gallery_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
           final bytes = await consolidateHttpClientResponseBytes(response);
           await tempFile.writeAsBytes(bytes);
           filePath = tempFile.path;

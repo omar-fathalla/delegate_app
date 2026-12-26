@@ -37,7 +37,8 @@ appId: com.tashil.delegate.dev
     file: ../subflows/open-main-menu.yaml
 - assertVisible: "الملف الشخصي(\\n.*)?"
 - assertVisible: "المهام(\\n.*)?"
-- assertVisible: "لائحة المخالفات(\\n.*)?"
+# TAS-1117: the fines catalog is hidden from the delegate.
+- assertNotVisible: "لائحة المخالفات(\\n.*)?"
 - assertVisible: "مخالفاتي(\\n.*)?"
 - assertNotVisible: ".*إضافة جزاء.*"
 - tapOn: "إغلاق"

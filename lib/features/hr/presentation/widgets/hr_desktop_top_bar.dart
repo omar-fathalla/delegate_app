@@ -217,42 +217,46 @@ class HRDesktopTopBar extends StatelessWidget {
                     // Narrow bars (no account name) drop the «مباشر» chip so
                     // the title keeps its room (TAS-113: 12px minimum text).
                     if (showName) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: HrStatusColors.of(context).success.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(HrRadius.card),
-                        border: Border.all(
-                          color: HrStatusColors.of(context).success.withValues(alpha: 0.3),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: HrStatusColors.of(
+                            context,
+                          ).success.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(HrRadius.card),
+                          border: Border.all(
+                            color: HrStatusColors.of(
+                              context,
+                            ).success.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: HrStatusColors.of(context).success,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              l10n.hrShellLive,
+                              style: TextStyle(
+                                fontSize: HrFont.labelSmall,
+                                fontWeight: FontWeight.w700,
+                                color: HrStatusColors.of(context).success,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: HrStatusColors.of(context).success,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            l10n.hrShellLive,
-                            style: TextStyle(
-                              fontSize: HrFont.labelSmall,
-                              fontWeight: FontWeight.w700,
-                              color: HrStatusColors.of(context).success,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                     ],
                   ],
                 ),
@@ -334,32 +338,35 @@ class HRDesktopTopBar extends StatelessWidget {
           // ── Theme Mode Toggle Button (Light/Dark Mode) ──
           // Web moved it to the account menu (approved 21 Nov 2026, TAS-174).
           if (webAccount == null)
-          BlocBuilder<ThemeCubit, ThemeState>(
-            builder: (context, themeState) {
-              final isDark =
-                  themeState.themeMode == ThemeMode.dark ||
-                  (themeState.themeMode == ThemeMode.system &&
-                      MediaQuery.of(context).platformBrightness ==
-                          Brightness.dark);
-              return IconButton(
-                tooltip: isDark ? l10n.hrShellLightMode : l10n.hrShellDarkMode,
-                icon: Icon(
-                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                  size: 20,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                onPressed: () => context.read<ThemeCubit>().toggleTheme(),
-                style: IconButton.styleFrom(
-                  backgroundColor: colorScheme.surfaceContainerHigh.withValues(
-                    alpha: 0.5,
+            BlocBuilder<ThemeCubit, ThemeState>(
+              builder: (context, themeState) {
+                final isDark =
+                    themeState.themeMode == ThemeMode.dark ||
+                    (themeState.themeMode == ThemeMode.system &&
+                        MediaQuery.of(context).platformBrightness ==
+                            Brightness.dark);
+                return IconButton(
+                  tooltip: isDark
+                      ? l10n.hrShellLightMode
+                      : l10n.hrShellDarkMode,
+                  icon: Icon(
+                    isDark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(HrRadius.chip),
+                  onPressed: () => context.read<ThemeCubit>().toggleTheme(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: colorScheme.surfaceContainerHigh
+                        .withValues(alpha: 0.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(HrRadius.chip),
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
 
           if (webBell != null) ...[const SizedBox(width: 10), webBell!],
 

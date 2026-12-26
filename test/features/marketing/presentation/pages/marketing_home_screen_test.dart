@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -16,9 +20,14 @@ import 'package:delegate_app/features/marketing/data/datasources/marketing_remot
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
-class MockFloorVerificationService extends Mock implements FloorVerificationService {}
-class MockBranchPreferenceService extends Mock implements BranchPreferenceService {}
-class MockMarketingRemoteDataSource extends Mock implements MarketingRemoteDataSource {}
+class MockFloorVerificationService extends Mock
+    implements FloorVerificationService {}
+
+class MockBranchPreferenceService extends Mock
+    implements BranchPreferenceService {}
+
+class MockMarketingRemoteDataSource extends Mock
+    implements MarketingRemoteDataSource {}
 
 DelegateModel _createDelegate({
   required UserRole role,
@@ -61,7 +70,7 @@ DelegateModel _createDelegate({
 
 Widget _buildTestApp(Widget child) {
   return MaterialApp(
-      theme: AppTheme.lightTheme(),
+    theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
       AppLocalizations.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -128,52 +137,230 @@ void main() {
     }
   });
 
-  testWidgets('MarketingHomeScreen renders Private Label shortcut card pointing to tab 3', (tester) async {
-    int? navigatedTab;
-    final delegate = _createDelegate(role: UserRole.marketing);
+  testWidgets(
+    'MarketingHomeScreen quick access: permissions card opens tab 2, no Private Label card',
+    (tester) async {
+      int? navigatedTab;
+      final delegate = _createDelegate(role: UserRole.marketing);
 
-    await tester.pumpWidget(_buildTestApp(MarketingHomeScreen(
-      delegate: delegate,
-      onNavigateTab: (tab) => navigatedTab = tab,
-    )));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingHomeScreen(
+            delegate: delegate,
+            onNavigateTab: (tab) => navigatedTab = tab,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Verify Welcome banner
-    expect(find.textContaining('أهلاً بك، رانيا'), findsOneWidget);
+      // Verify Welcome banner
+      expect(find.textContaining('أهلاً بك، رانيا'), findsOneWidget);
 
-    // Verify Private Label shortcut banner is rendered
-    // TAS-392: Private Label is one of the quick-access cards.
-    expect(find.text('Private Label'), findsOneWidget);
-    expect(
-      find.text('توثيق وتدقيق وتقارير'),
-      findsOneWidget,
+      // TAS-1132: Private Label moved out of the app.
+      expect(find.text('Private Label'), findsNothing);
+
+      final permissions = find.byKey(const Key('marketing_quick_permissions'));
+      await tester.ensureVisible(permissions);
+      await tester.tap(permissions);
+      await tester.pumpAndSettle();
+      expect(navigatedTab, equals(2));
+    },
+  );
+
+  testWidgets(
+    'MarketingHomeScreen quick action card "تسجيل مخالفة" exists and does not switch tabs',
+    (tester) async {
+      int? navigatedTab;
+      final delegate = _createDelegate(role: UserRole.marketing);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingHomeScreen(
+            delegate: delegate,
+            onNavigateTab: (tab) => navigatedTab = tab,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('المخالفات'), findsOneWidget);
+      expect(find.text('تسجيل ومتابعة'), findsOneWidget);
+
+      // Navigated tab should remain null when tapping the penalties card
+      // (since it pushes CompanyPenaltiesSettingsPage rather than tab switching)
+      expect(navigatedTab, isNull);
+    },
+  );
+
+  group('back on the home tab after the branches changed (TAS-1133)', () {
+    late List<String> favorites;
+    late List<
+      (List<String>, Completer<Map<String, List<Map<String, dynamic>>>>)
+    >
+    calls;
+
+    Map<String, List<Map<String, dynamic>>> records(String branch, int n) => {
+      branch: [
+        for (var i = 0; i < n; i++)
+          {
+            'delegateId': '$branch-$i',
+            'fullName': 'مندوب $i',
+            'branchName': branch,
+          },
+      ],
+    };
+
+    Future<void> show(WidgetTester tester, {required bool isActive}) async {
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingHomeScreen(
+            delegate: _createDelegate(role: UserRole.marketing),
+            onNavigateTab: (_) {},
+            isActive: isActive,
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    /// Leaves the tab, picks [branches] there and comes back.
+    Future<void> pickAndReturn(
+      WidgetTester tester,
+      List<String> branches,
+    ) async {
+      await show(tester, isActive: false);
+      favorites = branches;
+      await show(tester, isActive: true);
+    }
+
+    Finder inCard(String number) => find.descendant(
+      of: find.byKey(const Key('marketing_home_floor_card')),
+      matching: find.text(Bidi.ltr(number)),
     );
+    final skeleton = find.descendant(
+      of: find.byKey(const Key('marketing_home_floor_card')),
+      matching: find.byWidgetPredicate(
+        (w) => w is SkeletonSwitcher && w.loading,
+      ),
+    );
+    const none = 'مفيش حضور متسجل النهارده في فروعك';
 
-    // Tap shortcut banner and verify navigation to tab 3 (PrivateLabelHubScreen)
-    await tester.ensureVisible(find.byKey(const Key('marketing_quick_private_label')));
-    await tester.tap(find.byKey(const Key('marketing_quick_private_label')));
-    await tester.pumpAndSettle();
-    expect(navigatedTab, equals(3));
+    setUp(() {
+      registerFallbackValue(DateTime(2026));
+      favorites = [];
+      calls = [];
+      when(
+        () => mockPrefService.getFavoriteBranches(any()),
+      ).thenAnswer((_) => [...favorites]);
+      when(
+        () => mockFloorService.fetchCloudVerifications(
+          date: any(named: 'date'),
+          branchNames: any(named: 'branchNames'),
+        ),
+      ).thenAnswer((_) async => {});
+      when(
+        () => mockRemoteDataSource.getTodayAttendanceForBranches(
+          branchNames: any(named: 'branchNames'),
+          organizationId: any(named: 'organizationId'),
+          date: any(named: 'date'),
+          onFirstPaint: any(named: 'onFirstPaint'),
+        ),
+      ).thenAnswer((i) {
+        final c = Completer<Map<String, List<Map<String, dynamic>>>>();
+        calls.add((i.namedArguments[#branchNames] as List<String>, c));
+        return c.future;
+      });
+    });
 
-    // Verify old view-only card is NOT rendered directly on home
-    expect(find.text('كتالوج منتجات البرايفت ليبل'), findsNothing);
-  });
+    testWidgets('first branch: skeleton, then its attendance', (tester) async {
+      await show(tester, isActive: true);
+      expect(find.textContaining(none), findsOneWidget);
 
-  testWidgets('MarketingHomeScreen quick action card "تسجيل مخالفة" exists and does not route to tab 3', (tester) async {
-    int? navigatedTab;
-    final delegate = _createDelegate(role: UserRole.marketing);
+      await pickAndReturn(tester, ['A']);
+      expect(calls.single.$1, ['A']);
+      expect(skeleton, findsWidgets);
 
-    await tester.pumpWidget(_buildTestApp(MarketingHomeScreen(
-      delegate: delegate,
-      onNavigateTab: (tab) => navigatedTab = tab,
-    )));
-    await tester.pumpAndSettle();
+      calls.single.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
+      expect(inCard('7'), findsWidgets);
+      expect(find.textContaining(none), findsNothing);
+    });
 
-    expect(find.text('المخالفات'), findsOneWidget);
-    expect(find.text('تسجيل ومتابعة'), findsOneWidget);
+    testWidgets('other branch: the old numbers and cache are not shown', (
+      tester,
+    ) async {
+      favorites = ['A'];
+      await show(tester, isActive: true);
+      calls.single.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
 
-    // Navigated tab should remain null when tapping the penalties card
-    // (since it pushes CompanyPenaltiesSettingsPage rather than tab switching)
-    expect(navigatedTab, isNull);
+      await pickAndReturn(tester, ['B']);
+      // Past the switcher's fade; the skeleton itself never settles.
+      await tester.pump(const Duration(seconds: 1));
+      expect(inCard('7'), findsNothing);
+      expect(skeleton, findsWidgets);
+      calls.last.$2.complete(records('B', 4));
+      await tester.pumpAndSettle();
+      expect(inCard('4'), findsWidgets);
+    });
+
+    testWidgets('last branch removed: no attendance left', (tester) async {
+      favorites = ['A'];
+      await show(tester, isActive: true);
+      calls.single.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
+
+      await pickAndReturn(tester, []);
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(1));
+      expect(inCard('7'), findsNothing);
+      expect(find.textContaining(none), findsOneWidget);
+    });
+
+    testWidgets('same branches: no new read', (tester) async {
+      favorites = ['A'];
+      await show(tester, isActive: true);
+      calls.single.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
+
+      await pickAndReturn(tester, ['A']);
+      expect(calls, hasLength(1));
+      expect(inCard('7'), findsWidgets);
+    });
+
+    testWidgets('a failed read says so and is retried on the next return', (
+      tester,
+    ) async {
+      await show(tester, isActive: true);
+      await pickAndReturn(tester, ['A']);
+      calls.single.$2.completeError(Exception('offline'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(none), findsNothing);
+      expect(find.textContaining('تعذّر تحميل الحضور'), findsOneWidget);
+
+      await pickAndReturn(tester, ['A']);
+      expect(calls, hasLength(2));
+      calls.last.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
+      expect(inCard('7'), findsWidgets);
+    });
+
+    testWidgets('a slow older read never replaces the newer one', (
+      tester,
+    ) async {
+      favorites = ['A'];
+      await show(tester, isActive: true);
+      await pickAndReturn(tester, ['B']);
+      calls.last.$2.complete(records('B', 4));
+      await tester.pumpAndSettle();
+      calls.first.$2.complete(records('A', 7));
+      await tester.pumpAndSettle();
+      expect(inCard('4'), findsWidgets);
+      expect(inCard('7'), findsNothing);
+      final cache = prefs.getKeys().singleWhere(
+        (k) => k.startsWith('mkt_today_records_'),
+      );
+      expect(prefs.getString(cache), contains('"branches":["B"]'));
+    });
   });
 }

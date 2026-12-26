@@ -11,6 +11,18 @@ LOG="${TASHIL_MAESTRO_LOG:-$LOG_DIR/maestro_dev_journeys_${SHORT_SHA}.log}"
 : "${TASHIL_MAESTRO_DEV_SECRET:?Set TASHIL_MAESTRO_DEV_SECRET from Project store only}"
 
 mkdir -p "$LOG_DIR"
+
+# TAS-1060: the flows were written and last checked on this Maestro CLI. A
+# different version only prints a warning (a small version gap must not stop
+# the whole Mac gate); when a journey then fails, look at the version first.
+# Bump it in the same PR that moves the Mac to a new Maestro.
+MAESTRO_EXPECTED_VERSION="2.13.0"
+MAESTRO_INSTALLED_VERSION="$(maestro --version 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)"
+MAESTRO_INSTALLED_VERSION="${MAESTRO_INSTALLED_VERSION#cli-}"
+if [[ "$MAESTRO_INSTALLED_VERSION" != "$MAESTRO_EXPECTED_VERSION" ]]; then
+  echo "maestro: WARNING installed CLI is '${MAESTRO_INSTALLED_VERSION:-missing}', the flows expect ${MAESTRO_EXPECTED_VERSION} (TAS-1060); continuing" | tee -a "$LOG" >&2
+fi
+
 if [[ "${TASHIL_CAPTURE_LOGIN_ROLES:-1}" == 1 ]]; then
   bash "$ROOT/scripts/capture-dev-login-roles-screenshot.sh" || true
 fi
@@ -50,6 +62,8 @@ MAESTRO_ARGS=(
   -e "TASHIL_MAESTRO_DEV_DELEGATE_ORG=${DELEGATE_ORG}"
   -e "TASHIL_MAESTRO_DEV_MARKETING_PHONE=${MARKETING_PHONE}"
   -e "TASHIL_MAESTRO_DEV_MARKETING_SECRET=${TASHIL_MAESTRO_DEV_MARKETING_SECRET:-}"
+  -e "TASHIL_MAESTRO_DEV_BMM_PHONE=${TASHIL_MAESTRO_DEV_BMM_PHONE:-01000006271}"
+  -e "TASHIL_MAESTRO_DEV_BMM_SECRET=${TASHIL_MAESTRO_DEV_BMM_SECRET:-}"
 )
 
 # TAS-393: the marketing journey needs its own fake account secret; without it
@@ -82,6 +96,28 @@ run_marketing() {
   for flow in maestro/flows/dev-marketing-[1-5]-*.yaml; do
     run_one "$@" "${MAESTRO_ARGS[@]}" "$flow"
   done
+}
+
+# TAS-1140: branches marketing manager (seed-fake-tas627-bmm). Skipped with a
+# notice without its secret, like marketing. One login for the 3 files.
+run_bmm() {
+  if [[ -z "${TASHIL_MAESTRO_DEV_BMM_SECRET:-}" ]]; then
+    echo "maestro: TASHIL_MAESTRO_DEV_BMM_SECRET not set, skipping the dev-bmm-* journeys" | tee -a "$LOG"
+    return 0
+  fi
+  local flow seed
+  for seed in seed-marketing-journey-data.js seed-bmm-journey-data.js; do
+    if ! (cd functions && node "scripts/$seed" --project tashil-dev --apply) 2>&1 | tee -a "$LOG"; then
+      FAILED_FLOWS+=("$seed (bmm)")
+      return 0
+    fi
+  done
+  for flow in maestro/flows/dev-bmm-[1-3]-*.yaml; do
+    run_one "$@" "${MAESTRO_ARGS[@]}" "$flow"
+  done
+  if ! (cd functions && node scripts/seed-bmm-journey-data.js --project tashil-dev --check) 2>&1 | tee -a "$LOG"; then
+    FAILED_FLOWS+=("seed-bmm-journey-data.js --check")
+  fi
 }
 
 # TAS-410: full delegate journey on the M31 only, where its data lives
@@ -250,10 +286,12 @@ if [[ -n "${MAESTRO_DEVICE_ID:-}" ]]; then
   run_supervisor_delegate --device "$MAESTRO_DEVICE_ID"
   run_company_supervisor --device "$MAESTRO_DEVICE_ID"
   run_marketing --device "$MAESTRO_DEVICE_ID"
+  run_bmm --device "$MAESTRO_DEVICE_ID"
 else
   run_one "${MAESTRO_ARGS[@]}" maestro/flows/dev-staff-navigation-logout.yaml
   run_delegate
   run_marketing
+  run_bmm
 fi
 
 if (( ${#FAILED_FLOWS[@]} )); then

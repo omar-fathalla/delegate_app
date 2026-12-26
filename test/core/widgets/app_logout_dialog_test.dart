@@ -18,9 +18,11 @@ class _Queue extends PhotoOfflineDataSource {
   int count;
 
   @override
-  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegates(Set<String> ids) async => [
-        for (var i = 0; i < count; i++) {'id': i, 'delegateUID': 'seed-fake-d'},
-      ];
+  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegates(
+    Set<String> ids,
+  ) async => [
+    for (var i = 0; i < count; i++) {'id': i, 'delegateUID': 'seed-fake-d'},
+  ];
 }
 
 /// TAS-350 (m3-kit C-27): the logout confirmation is a basic M3 AlertDialog,
@@ -113,42 +115,54 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('TAS-369: photos still on the phone -> warning, «استنى» and «اخرج برضه»', (t) async {
-    final sync = SyncManager(
-      offlineDataSource: _Queue(3),
-      remoteDataSource: _MockRemote(),
-      isBackground: true,
-      selfIds: () => {'seed-fake-d'},
-    );
-    sl.registerSingleton<SyncManager>(sync);
-    addTearDown(() => sl.unregister<SyncManager>());
-    await t.pump();
-    await open(t);
-    expect(find.byKey(const Key('logout_pending_photos_warning')), findsOneWidget);
-    expect(find.textContaining('3 صور لسه على الموبايل'), findsOneWidget);
-    expect(find.text('استنى'), findsOneWidget);
-    expect(find.text('اخرج برضه'), findsOneWidget);
-  });
+  testWidgets(
+    'TAS-369: photos still on the phone -> warning, «استنى» and «اخرج برضه»',
+    (t) async {
+      final sync = SyncManager(
+        offlineDataSource: _Queue(3),
+        remoteDataSource: _MockRemote(),
+        isBackground: true,
+        selfIds: () => {'seed-fake-d'},
+      );
+      sl.registerSingleton<SyncManager>(sync);
+      addTearDown(() => sl.unregister<SyncManager>());
+      await t.pump();
+      await open(t);
+      expect(
+        find.byKey(const Key('logout_pending_photos_warning')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('3 صور لسه على الموبايل'), findsOneWidget);
+      expect(find.text('استنى'), findsOneWidget);
+      expect(find.text('اخرج برضه'), findsOneWidget);
+    },
+  );
 
   // TAS-594: the count on screen was zeroed while signed out (step 3 of the
   // ticket); the warning reads the queue again before it opens.
-  testWidgets('TAS-594: a stale 0 is read again from the queue before the warning opens', (t) async {
-    final queue = _Queue(0);
-    final sync = SyncManager(
-      offlineDataSource: queue,
-      remoteDataSource: _MockRemote(),
-      isBackground: true,
-      selfIds: () => {'seed-fake-d'},
-    );
-    sl.registerSingleton<SyncManager>(sync);
-    addTearDown(() => sl.unregister<SyncManager>());
-    await t.pump();
-    expect(sync.statusNotifier.value.pendingCount, 0);
-    queue.count = 2;
-    await open(t);
-    expect(find.byKey(const Key('logout_pending_photos_warning')), findsOneWidget);
-    expect(find.textContaining('2 صور لسه على الموبايل'), findsOneWidget);
-  });
+  testWidgets(
+    'TAS-594: a stale 0 is read again from the queue before the warning opens',
+    (t) async {
+      final queue = _Queue(0);
+      final sync = SyncManager(
+        offlineDataSource: queue,
+        remoteDataSource: _MockRemote(),
+        isBackground: true,
+        selfIds: () => {'seed-fake-d'},
+      );
+      sl.registerSingleton<SyncManager>(sync);
+      addTearDown(() => sl.unregister<SyncManager>());
+      await t.pump();
+      expect(sync.statusNotifier.value.pendingCount, 0);
+      queue.count = 2;
+      await open(t);
+      expect(
+        find.byKey(const Key('logout_pending_photos_warning')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('2 صور لسه على الموبايل'), findsOneWidget);
+    },
+  );
 
   testWidgets('TAS-594: on the web the queue is not read', (t) async {
     final queue = _Queue(2);

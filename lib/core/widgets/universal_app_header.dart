@@ -41,6 +41,10 @@ class UniversalAppHeader extends StatelessWidget
   /// extra actions and the avatar. Other roles keep the popup menu.
   final bool useDrawer;
 
+  /// A red dot on the ☰ of [useDrawer]: something new waits in the menu
+  /// (TAS-1106, a guide video not watched yet).
+  final bool menuHasNews;
+
   /// Replaces the default popup on one surface. The HR web overflow menu
   /// uses this so it can paint its own panel. Null keeps [menuItems].
   final Widget? menuButton;
@@ -58,6 +62,7 @@ class UniversalAppHeader extends StatelessWidget
     this.firestore,
     this.showActiveOrganization = true,
     this.useDrawer = false,
+    this.menuHasNews = false,
     this.menuButton,
   });
 
@@ -204,9 +209,15 @@ class UniversalAppHeader extends StatelessWidget
       // TAS-331: the Storage path first, unless a newer URL replaced it.
       final path = userData['profileImagePath'];
       if (path is String && path.trim().isNotEmpty) {
-        final url = [userData['photoURL'], userData['profileImageUrl'], userData['personalPhotoURL']]
-            .whereType<String>()
-            .firstWhere((u) => u.trim().isNotEmpty, orElse: () => '');
+        final url =
+            [
+              userData['photoURL'],
+              userData['profileImageUrl'],
+              userData['personalPhotoURL'],
+            ].whereType<String>().firstWhere(
+              (u) => u.trim().isNotEmpty,
+              orElse: () => '',
+            );
         return StorageMediaRef.pickFresh(path: path, url: url);
       }
       final p1 = userData['photoURL'] as String?;
@@ -305,7 +316,11 @@ class UniversalAppHeader extends StatelessWidget
                 label: AppLocalizations.of(ctx)?.mainMenu,
                 button: true,
                 child: IconButton(
-                  icon: const Icon(Symbols.menu_rounded),
+                  icon: Badge(
+                    key: const ValueKey('menuNewsBadge'),
+                    isLabelVisible: menuHasNews,
+                    child: const Icon(Symbols.menu_rounded),
+                  ),
                   tooltip: AppLocalizations.of(ctx)?.mainMenu,
                   onPressed: () => Scaffold.of(ctx).openDrawer(),
                 ),
@@ -446,10 +461,7 @@ class UniversalAppHeader extends StatelessWidget
       // TAS-384: the delegate header keeps only the notifications; the
       // profile stays one tap away from the name and the menu.
       actions: useDrawer
-          ? [
-              ...?extraActions,
-              const SizedBox(width: TashilSpacing.sm),
-            ]
+          ? [...?extraActions, const SizedBox(width: TashilSpacing.sm)]
           : [
               ...?extraActions,
               tashilMaestroDevSemantics(
@@ -460,8 +472,7 @@ class UniversalAppHeader extends StatelessWidget
                     menuButton ??
                     PopupMenuButton<String>(
                       icon: const Icon(Symbols.menu_rounded),
-                      tooltip:
-                          AppLocalizations.of(context)?.mainMenu,
+                      tooltip: AppLocalizations.of(context)?.mainMenu,
                       onSelected: onMenuSelected,
                       itemBuilder: (_) => menuItems,
                     ),
@@ -487,11 +498,7 @@ class ActiveOrganizationLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Symbols.storefront_rounded,
-          size: 14,
-          color: colorScheme.primary,
-        ),
+        Icon(Symbols.storefront_rounded, size: 14, color: colorScheme.primary),
         const SizedBox(width: TashilSpacing.xs),
         Flexible(
           child: Text(
@@ -507,4 +514,3 @@ class ActiveOrganizationLabel extends StatelessWidget {
     );
   }
 }
-

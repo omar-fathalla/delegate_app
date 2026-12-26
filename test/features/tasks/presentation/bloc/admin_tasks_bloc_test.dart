@@ -13,9 +13,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockGetAdminTasks extends Mock implements GetAdminTasks {}
+
 class MockUpdateTaskStatus extends Mock implements UpdateTaskStatus {}
+
 class MockUpdateTask extends Mock implements UpdateTask {}
+
 class MockDeleteTask extends Mock implements DeleteTask {}
+
 class FakeTaskEntity extends Fake implements TaskEntity {}
 
 void main() {
@@ -68,25 +72,48 @@ void main() {
   blocTest<AdminTasksBloc, AdminTasksState>(
     'should emit [AdminTasksLoading, AdminTasksLoaded] when LoadAdminTasksRequested is added and successful',
     build: () {
-      when(() => mockGetAdminTasks(any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenAnswer((_) async => Right(tTasks));
+      when(
+        () => mockGetAdminTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenAnswer((_) async => Right(tTasks));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadAdminTasksRequested(organizationId: 'org1', companyId: 'comp1')),
+    act: (bloc) => bloc.add(
+      const LoadAdminTasksRequested(organizationId: 'org1', companyId: 'comp1'),
+    ),
     expect: () => [
       const AdminTasksLoading(statusFilter: null),
-      AdminTasksLoaded(tasks: tTasks, statusFilter: null, lastDoc: tTasks.last.createdAt, hasReachedMax: true), // 1 item < _pageSize(20)
+      AdminTasksLoaded(
+        tasks: tTasks,
+        statusFilter: null,
+        lastDoc: tTasks.last.createdAt,
+        hasReachedMax: true,
+      ), // 1 item < _pageSize(20)
     ],
   );
 
   blocTest<AdminTasksBloc, AdminTasksState>(
     'should emit [AdminTasksLoading, AdminTasksError] when LoadAdminTasksRequested fails',
     build: () {
-      when(() => mockGetAdminTasks(any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockGetAdminTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadAdminTasksRequested(organizationId: 'org1', companyId: 'comp1')),
+    act: (bloc) => bloc.add(
+      const LoadAdminTasksRequested(organizationId: 'org1', companyId: 'comp1'),
+    ),
     expect: () => [
       const AdminTasksLoading(statusFilter: null),
       const AdminTasksError(message: 'Error', statusFilter: null),
@@ -96,31 +123,66 @@ void main() {
   blocTest<AdminTasksBloc, AdminTasksState>(
     'should trigger load tasks on StatusFilterChanged',
     build: () {
-      when(() => mockGetAdminTasks(any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenAnswer((_) async => Right(tTasks));
+      when(
+        () => mockGetAdminTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenAnswer((_) async => Right(tTasks));
       return bloc;
     },
-    act: (bloc) => bloc.add(const StatusFilterChanged(organizationId: 'org1', companyId: 'comp1', status: TaskStatus.completed)),
+    act: (bloc) => bloc.add(
+      const StatusFilterChanged(
+        organizationId: 'org1',
+        companyId: 'comp1',
+        status: TaskStatus.completed,
+      ),
+    ),
     expect: () => [
       const AdminTasksLoading(statusFilter: TaskStatus.completed),
-      AdminTasksLoaded(tasks: tTasks, statusFilter: TaskStatus.completed, lastDoc: tTasks.last.createdAt, hasReachedMax: true),
+      AdminTasksLoaded(
+        tasks: tTasks,
+        statusFilter: TaskStatus.completed,
+        lastDoc: tTasks.last.createdAt,
+        hasReachedMax: true,
+      ),
     ],
   );
 
   blocTest<AdminTasksBloc, AdminTasksState>(
     'should update task status and modify state if Loaded',
     build: () {
-      when(() => mockUpdateTaskStatus(any(), any(), any(), notes: any(named: 'notes')))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => mockUpdateTaskStatus(
+          any(),
+          any(),
+          any(),
+          notes: any(named: 'notes'),
+        ),
+      ).thenAnswer((_) async => const Right(null));
       return bloc;
     },
-    seed: () => AdminTasksLoaded(tasks: tTasks, statusFilter: null, lastDoc: tTasks.last.createdAt, hasReachedMax: true),
-    act: (bloc) => bloc.add(const AdminTaskStatusUpdateRequested(organizationId: 'org1', taskId: 'task123', newStatus: TaskStatus.completed)),
+    seed: () => AdminTasksLoaded(
+      tasks: tTasks,
+      statusFilter: null,
+      lastDoc: tTasks.last.createdAt,
+      hasReachedMax: true,
+    ),
+    act: (bloc) => bloc.add(
+      const AdminTaskStatusUpdateRequested(
+        organizationId: 'org1',
+        taskId: 'task123',
+        newStatus: TaskStatus.completed,
+      ),
+    ),
     expect: () => [
       AdminTasksLoaded(
-        tasks: [tTaskEntity.copyWith(status: TaskStatus.completed)], 
-        statusFilter: null, 
-        lastDoc: tTasks.last.createdAt, 
+        tasks: [tTaskEntity.copyWith(status: TaskStatus.completed)],
+        statusFilter: null,
+        lastDoc: tTasks.last.createdAt,
         hasReachedMax: true,
       ),
     ],
@@ -129,17 +191,28 @@ void main() {
   blocTest<AdminTasksBloc, AdminTasksState>(
     'should update task and modify state if Loaded',
     build: () {
-      when(() => mockUpdateTask(any(), any()))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => mockUpdateTask(any(), any()),
+      ).thenAnswer((_) async => const Right(null));
       return bloc;
     },
-    seed: () => AdminTasksLoaded(tasks: tTasks, statusFilter: null, lastDoc: tTasks.last.createdAt, hasReachedMax: true),
-    act: (bloc) => bloc.add(UpdateTaskRequested(organizationId: 'org1', task: tTaskEntity.copyWith(title: 'Updated Title'))),
+    seed: () => AdminTasksLoaded(
+      tasks: tTasks,
+      statusFilter: null,
+      lastDoc: tTasks.last.createdAt,
+      hasReachedMax: true,
+    ),
+    act: (bloc) => bloc.add(
+      UpdateTaskRequested(
+        organizationId: 'org1',
+        task: tTaskEntity.copyWith(title: 'Updated Title'),
+      ),
+    ),
     expect: () => [
       AdminTasksLoaded(
-        tasks: [tTaskEntity.copyWith(title: 'Updated Title')], 
-        statusFilter: null, 
-        lastDoc: tTasks.last.createdAt, 
+        tasks: [tTaskEntity.copyWith(title: 'Updated Title')],
+        statusFilter: null,
+        lastDoc: tTasks.last.createdAt,
         hasReachedMax: true,
       ),
     ],
@@ -148,17 +221,25 @@ void main() {
   blocTest<AdminTasksBloc, AdminTasksState>(
     'should delete task and remove from state if Loaded',
     build: () {
-      when(() => mockDeleteTask(any(), any()))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => mockDeleteTask(any(), any()),
+      ).thenAnswer((_) async => const Right(null));
       return bloc;
     },
-    seed: () => AdminTasksLoaded(tasks: tTasks, statusFilter: null, lastDoc: tTasks.last.createdAt, hasReachedMax: true),
-    act: (bloc) => bloc.add(const DeleteTaskRequested(organizationId: 'org1', taskId: 'task123')),
+    seed: () => AdminTasksLoaded(
+      tasks: tTasks,
+      statusFilter: null,
+      lastDoc: tTasks.last.createdAt,
+      hasReachedMax: true,
+    ),
+    act: (bloc) => bloc.add(
+      const DeleteTaskRequested(organizationId: 'org1', taskId: 'task123'),
+    ),
     expect: () => [
       AdminTasksLoaded(
-        tasks: const [], 
-        statusFilter: null, 
-        lastDoc: tTasks.last.createdAt, 
+        tasks: const [],
+        statusFilter: null,
+        lastDoc: tTasks.last.createdAt,
         hasReachedMax: true,
       ),
     ],

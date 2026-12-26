@@ -32,22 +32,27 @@ appId: com.tashil.delegate.dev
 
 # The whole menu: since TAS-657 the modal navigation rail of the delegate
 # (items read "<label>" plus a position line). The attendance log and the
-# leave requests are the «الحضور» / «الطلبات» tabs, not menu items.
+# leave requests are the «سجل الحضور» / «الطلبات» tabs, not menu items.
 - runFlow:
     file: ../subflows/open-main-menu.yaml
 - assertVisible: "الملف الشخصي(\\n.*)?"
-- assertVisible: "طلبات اشتراك واعتماد المناديب(\\n.*)?"
+# TAS-1129: the subscription requests are a tab of «الطلبات», and the
+# security audit a tab of the devices screen.
+- assertNotVisible: "طلبات اشتراك واعتماد المناديب(\\n.*)?"
 - assertVisible: "تجديد المناديب(\\n.*)?"
-- assertVisible: "الحضور(\\n.*)?"
+- assertVisible: "سجل الحضور(\\n.*)?"
 # The «الطلبات» item starts with its pending count when there is one.
 - assertVisible: "([0-9]+\\n)?الطلبات(\\n.*)?"
 - assertVisible: "مسير الرواتب والعمولات(\\n.*)?"
 - assertVisible: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
 # TAS-549 / TAS-397: branch location reports, for the company supervisor too.
 - assertVisible: "بلاغات أماكن الفروع(\\n.*)?"
-- assertVisible: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
-- assertVisible: "الصور والزيارات الميدانية(\\n.*)?"
-- assertVisible: "سجل تعديلات الحضور والانصراف(\\n.*)?"
+- assertNotVisible: "تدقيق الأمان ومكافحة الاحتيال(\\n.*)?"
+# TAS-1130: photos and photo permissions are one entry, and the edit log is
+# a tab of «سجل الحضور».
+- assertVisible: "نظام الصور(\\n.*)?"
+- assertNotVisible: "الصور والزيارات الميدانية(\\n.*)?"
+- assertNotVisible: "سجل تعديلات الحضور والانصراف(\\n.*)?"
 # TAS-669: from «المهام» down the drawer can be below the fold (M31), so
 # each item scrolls into view first; «الإعدادات» is the last (TAS-549).
 - runFlow:
@@ -57,15 +62,9 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/assert-main-menu-item.yaml
     env:
-      MENU_ITEM: "أذونات التصوير(\\n.*)?"
-- runFlow:
-    file: ../subflows/assert-main-menu-item.yaml
-    env:
-      MENU_ITEM: "لائحة الغرامات والجزاءات(\\n.*)?"
-- runFlow:
-    file: ../subflows/assert-main-menu-item.yaml
-    env:
       MENU_ITEM: "نظام الغرامات والمخالفات(\\n.*)?"
+# TAS-1117: the fines catalog sat right above it; hidden from the supervisor.
+- assertNotVisible: "لائحة الغرامات والجزاءات(\\n.*)?"
 - runFlow:
     file: ../subflows/assert-main-menu-item.yaml
     env:

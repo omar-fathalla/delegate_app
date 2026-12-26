@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +46,9 @@ class UpdateNationalIdRequestSheet extends StatefulWidget {
       return showDialog<bool>(
         context: context,
         builder: (_) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
@@ -56,10 +57,10 @@ class UpdateNationalIdRequestSheet extends StatefulWidget {
         ),
       );
     }
+    // TAS-961: colour, shape and drag handle from the sheet theme.
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => sheet,
     );
   }
@@ -75,6 +76,10 @@ class _UpdateNationalIdRequestSheetState
   final _formKey = GlobalKey<FormState>();
   bool _submitting = false;
 
+  /// A refusal shown inside the sheet, above the buttons (TAS-1053). A
+  /// SnackBar would land on the page Scaffold behind the modal barrier.
+  String? _error;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -83,7 +88,10 @@ class _UpdateNationalIdRequestSheetState
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     try {
       await DelegateProfileEditRepository().submitNationalIdUpdate(
         companyUID: widget.companyUID,
@@ -95,10 +103,10 @@ class _UpdateNationalIdRequestSheetState
       Navigator.of(context).pop(true);
     } on DelegateProfileEditException catch (e) {
       if (!mounted) return;
-      AppSnackBar.showError(context, e.message);
+      setState(() => _error = e.message);
     } catch (_) {
       if (!mounted) return;
-      AppSnackBar.showError(context, 'تعذر إرسال الطلب. حاول مرة أخرى.');
+      setState(() => _error = 'تعذر إرسال الطلب. حاول مرة أخرى.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -108,10 +116,15 @@ class _UpdateNationalIdRequestSheetState
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final isSheet =
+        MediaQuery.of(context).size.width <= 768 &&
+        context.findAncestorWidgetOfExactType<Dialog>() == null;
+    // TAS-961: transparent, the modal sheet (theme) or the Dialog draws the
+    // surface; the sheet's theme drag handle gives the top space.
     final content = Material(
-      color: colorScheme.surface,
+      type: MaterialType.transparency,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottom),
+        padding: EdgeInsets.fromLTRB(20, isSheet ? 0 : 20, 20, 20 + bottom),
         child: Form(
           key: _formKey,
           child: Column(
@@ -142,8 +155,11 @@ class _UpdateNationalIdRequestSheetState
                 ],
                 decoration: InputDecoration(
                   labelText: 'الرقم القومي الجديد',
-                  helperText: '14 رقمًا، أو هوية إماراتية 15 رقمًا تبدأ بـ 784. سيُراجع الطلب من الإدارة العليا أو الدعم الفني.',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  helperText:
+                      '14 رقمًا، أو هوية إماراتية 15 رقمًا تبدأ بـ 784. سيُراجع الطلب من الإدارة العليا أو الدعم الفني.',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 validator: (v) {
                   final t = v?.trim() ?? '';
@@ -156,12 +172,24 @@ class _UpdateNationalIdRequestSheetState
                   return null;
                 },
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  key: const Key('national_id_request_error'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: colorScheme.error),
+                ),
+              ],
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _submitting ? null : () => Navigator.pop(context, false),
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.pop(context, false),
                       child: const Text('إلغاء'),
                     ),
                   ),
@@ -169,7 +197,11 @@ class _UpdateNationalIdRequestSheetState
                   Expanded(
                     child: FilledButton(
                       onPressed: _submitting ? null : _submit,
-                      child: Text(_submitting ? 'جاري الإرسال...' : 'إرسال الطلب للاعتماد'),
+                      child: Text(
+                        _submitting
+                            ? 'جاري الإرسال...'
+                            : 'إرسال الطلب للاعتماد',
+                      ),
                     ),
                   ),
                 ],
@@ -180,17 +212,7 @@ class _UpdateNationalIdRequestSheetState
       ),
     );
 
-    final isSheet = MediaQuery.of(context).size.width <= 768 &&
-        context.findAncestorWidgetOfExactType<Dialog>() == null;
-    if (isSheet) {
-      return Container(
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(top: false, child: content),
-      );
-    }
+    if (isSheet) return SafeArea(top: false, child: content);
     return content;
   }
 }

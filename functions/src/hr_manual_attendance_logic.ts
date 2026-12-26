@@ -248,9 +248,11 @@ export function toExistingRecord(id: string, data: Doc, toMs: (v: unknown) => nu
  *    to its check-out, read from checkOutTime or the linked check-out doc)
  *    covers part of it, e.g. a night shift 22:00-06:00 around 01:00-03:00;
  *  - open_session: a check-in with no check-out from the previous 24 h.
+ * [sameDayOk] (TAS-1104, correcting an existing session) skips the
+ * day_has_session rule.
  */
 export function manualConflict(records: ExistingRecord[], inMs: number, outMs: number,
-  zone: string = CAIRO_ZONE): string | null {
+  zone: string = CAIRO_ZONE, sameDayOk = false): string | null {
   const day = zoneDay(inMs, zone);
   const outById = new Map<string, number>();
   const outByCheckIn = new Map<string, number>();
@@ -265,7 +267,9 @@ export function manualConflict(records: ExistingRecord[], inMs: number, outMs: n
       if (r.atMs >= inMs && r.atMs <= outMs) return "overlap";
       continue;
     }
-    if (zoneDay(r.atMs, zone) === day) return "day_has_session";
+    // TAS-1104: an approved correction of one session may share its day
+    // with another session; only an overlap or an open session clashes.
+    if (!sameDayOk && zoneDay(r.atMs, zone) === day) return "day_has_session";
     const end = r.endMs ?? (r.checkOutDocId ? outById.get(r.checkOutDocId) : undefined) ??
       (r.id ? outByCheckIn.get(r.id) : undefined) ?? null;
     if (end != null) {

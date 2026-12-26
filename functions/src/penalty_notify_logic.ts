@@ -8,9 +8,15 @@
  * organizationUIDs) whose role is an organization admin, a super admin,
  * or (not for confidential penalties) a branches marketing manager.
  * Technical support only for confidential penalties.
+ *
+ * TAS-1138: the company's own staff (supervisor, company admin, HR,
+ * accountant) too, by name, never for a confidential penalty. The app used
+ * to write these itself, and every write failed.
  */
 
 import {CompanyCurrency, companyCurrencyFromCode, currencyLabelAr} from "./company_currency";
+import {canonicalStaffRole} from "./staff_claims_sync_logic";
+import {isActiveStaff} from "./staff_status";
 
 export type PenaltyDoc = Record<string, unknown>;
 
@@ -153,4 +159,65 @@ export function penaltyManagerNotification(
   };
   if (r.phone) doc.phoneNumber = r.phone;
   return doc;
+}
+
+const COMPANY_STAFF = new Set(["supervisor", "company-admin", "hr", "accountant"]);
+
+/** Company of a penalty (the app writes companyId only). */
+export function penaltyCompanyId(p: PenaltyDoc): string {
+  return str(p.companyId) || str(p.companyUID);
+}
+
+/** Same chain, or a company account whose doc names no chain at all. */
+function sameChain(data: Record<string, unknown>, org: string): boolean {
+  if (inOrganization(data, org) || str(data.organizationId) === org) return true;
+  const ids = data.organizationUIDs;
+  return !str(data.organizationUID) && !str(data.organizationId) &&
+    !(Array.isArray(ids) && ids.length > 0);
+}
+
+/**
+ * TAS-1138: active staff of the penalty's company and chain to notify by
+ * name. Nobody for a confidential penalty or one with no chain. The creator
+ * and the person the penalty is about are left out.
+ */
+export function penaltyCompanyRecipients(users: ManagerUser[], penalty: PenaltyDoc): string[] {
+  const org = penaltyOrganizationId(penalty);
+  const company = penaltyCompanyId(penalty);
+  if (!org || !company || penalty.isConfidential === true) return [];
+  const out = new Set<string>();
+  for (const u of users) {
+    if (!u.id || u.id === str(penalty.createdById) || u.id === str(penalty.targetDelegateId)) continue;
+    if (str(u.data.companyUID) !== company && str(u.data.companyId) !== company) continue;
+    if (!sameChain(u.data, org) || !isActiveStaff(u.data)) continue;
+    if (COMPANY_STAFF.has(canonicalStaffRole(u.data.role))) out.add(u.id);
+  }
+  return [...out];
+}
+
+export function penaltyCompanyNotificationId(penaltyId: string, uid: string): string {
+  return `penalty_${penaltyId}_co_${uid}`;
+}
+
+/** Notification doc for one company staff user. No phone number on it. */
+export function penaltyCompanyNotification(
+  penaltyId: string,
+  penalty: PenaltyDoc,
+  uid: string,
+  currency?: CompanyCurrency,
+): Record<string, unknown> {
+  const cur = currencyLabelAr(currency ?? companyCurrencyFromCode(penalty.currency));
+  const fine = (Number(penalty.fineAmount) || 0).toFixed(0);
+  const company = str(penalty.companyName);
+  const delegate = str(penalty.targetDelegateName) || "المندوب";
+  const branch = str(penalty.branchName) || "الفرع المحدد";
+  const details = str(penalty.incidentDescription);
+  return {
+    ...penaltyManagerNotification(penaltyId, penalty, {uid, isBmm: false, phone: ""}, currency),
+    title: company ? `مخالفة جديدة على مندوب بشركتكم (${company})` : "مخالفة جديدة على مندوب بشركتكم",
+    body: `تم تسجيل مخالفة (${str(penalty.title)}) بمبلغ ${fine} ${cur} على المندوب (${delegate}) بفرع (${branch}).` +
+      (details ? `\nالتفاصيل: ${details}` : ""),
+    companyId: penaltyCompanyId(penalty),
+    organizationId: penaltyOrganizationId(penalty),
+  };
 }

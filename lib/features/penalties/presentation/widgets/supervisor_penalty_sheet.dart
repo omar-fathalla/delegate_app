@@ -76,10 +76,15 @@ class SupervisorPenaltySheet extends StatefulWidget {
     return viewer.uid != target.uid;
   }
 
+  /// [submitOverride] and [currencies] are test seams (TAS-432): a widget
+  /// test opens the real modal through this method and makes the callable
+  /// fail, to check the error shows inside the sheet.
   static Future<bool?> show(
     BuildContext context, {
     required Delegate delegate,
     required Delegate supervisor,
+    Future<void> Function(Map<String, dynamic> payload)? submitOverride,
+    CompanyCurrencyCache? currencies,
   }) {
     final isDesktop = MediaQuery.of(context).size.width > 768;
     if (isDesktop) {
@@ -95,6 +100,8 @@ class SupervisorPenaltySheet extends StatefulWidget {
             child: SupervisorPenaltySheet(
               delegate: delegate,
               supervisor: supervisor,
+              submitOverride: submitOverride,
+              currencies: currencies,
             ),
           ),
         ),
@@ -103,8 +110,12 @@ class SupervisorPenaltySheet extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) =>
-          SupervisorPenaltySheet(delegate: delegate, supervisor: supervisor),
+      builder: (_) => SupervisorPenaltySheet(
+        delegate: delegate,
+        supervisor: supervisor,
+        submitOverride: submitOverride,
+        currencies: currencies,
+      ),
     );
   }
 

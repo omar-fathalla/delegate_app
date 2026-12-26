@@ -4,7 +4,9 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
+const {getStorage} = require("../../functions/node_modules/firebase-admin/lib/storage");
 
 let fn;
 // TAS-23: the callables read the caller role and scope from the token claims.
@@ -22,7 +24,7 @@ let storageUrl;
 const delPath = (org, co, uid) => `organizations/${org}/companies/${co}/delegates/${uid}`;
 
 function patchStorageExists() {
-  const storage = admin.storage();
+  const storage = getStorage();
   const origBucket = storage.bucket.bind(storage);
   storage.bucket = (name) => {
     const bucket = origBucket(name);
@@ -31,11 +33,16 @@ function patchStorageExists() {
       const file = origFile(path);
       // TAS-902: a "missing_" file name stands for an object never uploaded.
       const missing = String(path).includes("missing_");
+      // TAS-913: an "outage_" file name stands for Storage failing both checks.
+      const outage = String(path).includes("outage_");
       file.getMetadata = async () => {
-        if (missing) throw new Error("No such object");
+        if (missing || outage) throw new Error("No such object");
         return [{name: path}];
       };
-      file.exists = async () => [!missing];
+      file.exists = async () => {
+        if (outage) throw new Error("Storage unavailable");
+        return [!missing];
+      };
       return file;
     };
     return bucket;
@@ -59,8 +66,8 @@ test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   fn = require("../../functions/lib/index.js");
   patchStorageExists();
-  db = admin.firestore();
-  BUCKET = admin.storage().bucket().name;
+  db = getFirestore();
+  BUCKET = getStorage().bucket().name;
   storageUrl = (uid, file) =>
     `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/delegate_documents%2F${uid}%2F${file}?alt=media`;
 
@@ -101,7 +108,7 @@ test.before(async () => {
   });
 });
 
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 const callTech = (payload) =>
   fn.privilegedReuploadDelegateDocument.run(payload, ctx("tech"));
@@ -481,6 +488,11 @@ test.describe("TAS-902: refusals carry details.reason", () => {
   test("file never uploaded -> object_not_found (not 'already reviewed')", async () => {
     expectRefusal(await run({...base, newPath: "delegate_documents/d1/missing_photo.jpg"}),
       "failed-precondition", "الملف غير موجود في التخزين. أعد الرفع ثم حاول مرة أخرى.", "object_not_found");
+  });
+
+  test("TAS-913: Storage fails both checks -> unavailable storage_check_failed", async () => {
+    expectRefusal(await run({...base, newPath: "delegate_documents/d1/outage_photo.jpg"}),
+      "unavailable", "تعذر التحقق من ملف المستند. حاول مرة أخرى.", "storage_check_failed");
   });
 
   const LINK = "رابط المستند غير صالح أو غير مسموح.";

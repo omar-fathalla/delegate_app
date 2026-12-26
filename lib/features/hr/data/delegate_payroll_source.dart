@@ -4,6 +4,7 @@ import 'package:delegate_app/features/attendance/domain/attendance_session_pairi
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/data/models/company_payroll_config_model.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter/foundation.dart';
@@ -11,7 +12,10 @@ import 'package:flutter/foundation.dart';
 /// The delegate's own payroll estimate for this month and the one before.
 @immutable
 class DelegatePayrollEstimate {
-  const DelegatePayrollEstimate({required this.current, required this.previous});
+  const DelegatePayrollEstimate({
+    required this.current,
+    required this.previous,
+  });
 
   final DelegatePayrollItem current;
   final DelegatePayrollItem previous;
@@ -29,7 +33,10 @@ class DelegatePayrollSource {
 
   final FirebaseFirestore _db;
 
-  Future<DelegatePayrollEstimate> load(Delegate delegate, {DateTime? now}) async {
+  Future<DelegatePayrollEstimate> load(
+    Delegate delegate, {
+    DateTime? now,
+  }) async {
     final at = now ?? DateTime.now();
     final company = delegate.companyUID;
     final currentMonth = DateTime(at.year, at.month);
@@ -43,24 +50,35 @@ class DelegatePayrollSource {
       _db
           .collection(kAttendanceCollection)
           .where('delegateId', isEqualTo: delegate.uid)
-          .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(previousMonth))
+          .where(
+            'timestamp',
+            // TAS-1116: six days earlier, for the week that month starts in.
+            isGreaterThanOrEqualTo: Timestamp.fromDate(
+              DateTime(previousMonth.year, previousMonth.month, -5),
+            ),
+          )
           .get(),
       _db
           .collection('leave_requests')
           .where('companyUID', isEqualTo: company)
           .where('delegateUid', isEqualTo: delegate.uid)
           .get(),
-      _db.collection('penalties').where('targetDelegateId', isEqualTo: delegate.uid).get(),
+      _db
+          .collection('penalties')
+          .where('targetDelegateId', isEqualTo: delegate.uid)
+          .get(),
     ]);
 
-    final config = results[0] as CompanyPayrollConfig;
+    final (config, zone) = results[0] as (CompanyPayrollConfig, String?);
     final wallet = results[1] as Map<String, dynamic>;
     final attendance = [
       for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs)
-        if (d.data()['companyId'] == company) {...d.data(), kAttendanceDocIdKey: d.id}, // TAS-574
+        if (d.data()['companyId'] == company)
+          {...d.data(), kAttendanceDocIdKey: d.id}, // TAS-574
     ];
     final leaves = [
-      for (final d in (results[3] as QuerySnapshot<Map<String, dynamic>>).docs) d.data(),
+      for (final d in (results[3] as QuerySnapshot<Map<String, dynamic>>).docs)
+        d.data(),
     ];
     final penalties = [
       for (final d in (results[4] as QuerySnapshot<Map<String, dynamic>>).docs)
@@ -68,32 +86,45 @@ class DelegatePayrollSource {
     ];
 
     DelegatePayrollItem month(DateTime m) => DelegatePayrollCalculator.compute(
-          delegate: delegate,
-          config: config,
-          wallet: wallet,
-          attendance: attendance,
-          leaves: leaves,
-          penalties: penalties,
-          month: m,
-          now: at,
-        );
+      delegate: delegate,
+      config: config,
+      wallet: wallet,
+      attendance: attendance,
+      leaves: leaves,
+      penalties: penalties,
+      month: m,
+      now: at,
+      zone: zone,
+    );
 
-    return DelegatePayrollEstimate(current: month(currentMonth), previous: month(previousMonth));
+    return DelegatePayrollEstimate(
+      current: month(currentMonth),
+      previous: month(previousMonth),
+    );
   }
 
-  /// Company policy; the default policy when it is missing (as on the HR
+  /// Company policy and zone; the default policy when it is missing (as on the HR
   /// screen). A read error is not hidden: the estimate would be wrong.
-  Future<CompanyPayrollConfig> _config(String company) async {
-    if (company.isEmpty) return DelegatePayrollCalculator.defaultConfig(company);
-    final doc = await _db.collection('company_payroll_configs').doc(company).get();
-    if (!doc.exists || doc.data() == null) return DelegatePayrollCalculator.defaultConfig(company);
-    return CompanyPayrollConfigModel.fromFirestore(doc);
+  Future<(CompanyPayrollConfig, String?)> _config(String company) async {
+    final fallback = (DelegatePayrollCalculator.defaultConfig(company), null);
+    if (company.isEmpty) return fallback;
+    final doc = await _db
+        .collection('company_payroll_configs')
+        .doc(company)
+        .get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return fallback;
+    return (
+      CompanyPayrollConfigModel.fromFirestore(doc),
+      LeaveDays.zoneOf(data),
+    );
   }
 
   Future<Map<String, dynamic>> _wallet(Delegate delegate) async {
     final doc = await _db.collection('user_wallets').doc(delegate.uid).get();
     final data = doc.data();
-    if (data == null || data['companyUID'] != delegate.companyUID) return const {};
+    if (data == null || data['companyUID'] != delegate.companyUID)
+      return const {};
     return data;
   }
 }

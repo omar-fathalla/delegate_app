@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/web/hr_system/hr_home_side_cards_web.dart';
@@ -36,6 +38,21 @@ String hrFormatTime(DateTime t, [AppLocalizations? l10n]) {
   final am = l10n?.hrShellTimeAm ?? 'ص';
   final pm = l10n?.hrShellTimePm ?? 'م';
   return '$h:$m ${t.hour < 12 ? am : pm}';
+}
+
+/// TAS-974: check-in time in the «حضور اليوم» table and list. A check-in
+/// from another day than [day] (a session carried over from yesterday) says
+/// «من الأمس», like the attendance tab; there only the time is kept LTR. The
+/// same-day text stays exactly as before.
+String hrCheckInLabel(
+  DateTime checkIn,
+  DateTime day, [
+  AppLocalizations? l10n,
+]) {
+  final t = hrFormatTime(checkIn, l10n);
+  if (sameDay(checkIn, day)) return t;
+  final ltr = Bidi.ltr(t);
+  return l10n?.hrAttFromYesterday(ltr) ?? 'من الأمس $ltr';
 }
 
 String hrFormatDuration(Duration d) {
@@ -146,6 +163,9 @@ class HrHomeAttendanceCard extends StatelessWidget {
   final bool showTable;
   final String? errorMessage;
   final DateTime now;
+
+  /// TAS-974: the day the records belong to.
+  final DateTime recordsDay;
   final Map<String, Branch> branches;
   final List<String> chains;
 
@@ -174,6 +194,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
     required this.showTable,
     required this.errorMessage,
     required this.now,
+    required this.recordsDay,
     required this.branches,
     required this.chains,
     required this.presence,
@@ -292,6 +313,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
                 rows: summary.rows,
                 page: page,
                 now: now,
+                recordsDay: recordsDay,
                 branches: branches,
                 onPageChanged: onPageChanged,
                 onOpenRecord: onOpenRecord,
@@ -300,6 +322,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
                 rows: summary.rows,
                 showAll: showAllRows,
                 now: now,
+                recordsDay: recordsDay,
                 branches: branches,
                 onToggleShowAll: onToggleShowAll,
                 onOpenRecord: onOpenRecord,
@@ -351,7 +374,9 @@ class _StatsRow extends StatelessWidget {
               icon: Icons.how_to_reg_rounded,
               label: AppLocalizations.of(context)!.hrShellAttended,
               value: known ? '${summary.attended}' : '—',
-              suffix: known ? AppLocalizations.of(context)!.hrShellOfTotal(summary.total) : null,
+              suffix: known
+                  ? AppLocalizations.of(context)!.hrShellOfTotal(summary.total)
+                  : null,
               footer: Row(
                 children: [
                   Expanded(
@@ -613,7 +638,9 @@ class _FilterBar extends StatelessWidget {
       side: BorderSide(
         color: selected ? Colors.transparent : cs.outlineVariant,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.chip)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HrRadius.chip),
+      ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: enabled ? (_) => onPresenceChanged(value) : null,
     );
@@ -661,10 +688,7 @@ class _ChainFilterChip extends StatelessWidget {
           selected == null,
         ),
         // TAS-941: the label is translated, the value stays the raw name.
-        for (final c in hrChainsByLabel(
-          chains,
-          AppLocalizations.of(context),
-        ))
+        for (final c in hrChainsByLabel(chains, AppLocalizations.of(context)))
           _item(
             context,
             c,
@@ -771,7 +795,10 @@ class _SearchField extends StatelessWidget {
         controller: controller,
         enabled: enabled,
         onChanged: (_) => onChanged(),
-        style: const TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.normal),
+        style: const TextStyle(
+          fontSize: HrFont.body,
+          fontWeight: FontWeight.normal,
+        ),
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           isDense: true,
@@ -831,6 +858,61 @@ class _TimeText extends StatelessWidget {
       fontFeatures: kHrTabularFigures,
     ),
   );
+}
+
+/// TAS-1098: the check-in cell of the «حضور اليوم» table and list. A
+/// check-in from another day than [day] is two lines, «من الأمس» over the
+/// time, so the time is never cut in a narrow column (one line was wrapped
+/// and hidden by `maxLines: 1`). Each line scales down instead of clipping in
+/// the narrowest cell. Same-day text stays one [_TimeText], as before.
+class _CheckInText extends StatelessWidget {
+  final DateTime checkIn;
+  final DateTime day;
+  final DateTime? checkOut;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  const _CheckInText({
+    required this.checkIn,
+    required this.day,
+    this.checkOut,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final out = checkOut == null ? null : hrFormatTime(checkOut!, l10n);
+    final inLabel = hrCheckInLabel(checkIn, day, l10n);
+    if (sameDay(checkIn, day)) {
+      return _TimeText(out == null ? inLabel : '$inLabel – $out');
+    }
+    final time = Bidi.ltr(hrFormatTime(checkIn, l10n));
+    final align = crossAxisAlignment == CrossAxisAlignment.end
+        ? AlignmentDirectional.centerEnd
+        : AlignmentDirectional.centerStart;
+    Widget line(Widget child) =>
+        FittedBox(fit: BoxFit.scaleDown, alignment: align, child: child);
+    return Semantics(
+      label: out == null ? inLabel : '$inLabel – $out',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: crossAxisAlignment,
+        children: [
+          line(
+            Text(
+              l10n.hrAttFromYesterdayLine,
+              maxLines: 1,
+              style: HrFont.labelSmallOf(context)?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          line(_TimeText(out == null ? time : '$time – ${Bidi.ltr(out)}')),
+        ],
+      ),
+    );
+  }
 }
 
 class _StillHere extends StatelessWidget {
@@ -958,7 +1040,10 @@ class _ChainCell extends StatelessWidget {
                 branch,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: HrFont.body, color: cs.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: HrFont.body,
+                  color: cs.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -974,6 +1059,7 @@ class _AttendanceTable extends StatelessWidget {
   final List<HRAttendanceRecord> rows;
   final int page;
   final DateTime now;
+  final DateTime recordsDay;
   final Map<String, Branch> branches;
   final ValueChanged<int> onPageChanged;
   final ValueChanged<HRAttendanceRecord> onOpenRecord;
@@ -982,6 +1068,7 @@ class _AttendanceTable extends StatelessWidget {
     required this.rows,
     required this.page,
     required this.now,
+    required this.recordsDay,
     required this.branches,
     required this.onPageChanged,
     required this.onOpenRecord,
@@ -1053,7 +1140,7 @@ class _AttendanceTable extends StatelessWidget {
                     chain: hrRecordChain(rows[i], branches),
                     branch: hrBranchLabel(rows[i].branchName),
                   ),
-                  _TimeText(hrFormatTime(rows[i].checkInTime!, l10n)),
+                  _CheckInText(checkIn: rows[i].checkInTime!, day: recordsDay),
                   rows[i].isPresent
                       ? const Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -1135,7 +1222,9 @@ class _Pagination extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            AppLocalizations.of(context)!.hrShellPageRange(start + 1, end, total),
+            AppLocalizations.of(
+              context,
+            )!.hrShellPageRange(start + 1, end, total),
             key: const ValueKey('hr_home_page_label'),
             style: TextStyle(
               fontSize: HrFont.body,
@@ -1160,6 +1249,7 @@ class _AttendanceList extends StatelessWidget {
   final List<HRAttendanceRecord> rows;
   final bool showAll;
   final DateTime now;
+  final DateTime recordsDay;
   final Map<String, Branch> branches;
   final VoidCallback onToggleShowAll;
   final ValueChanged<HRAttendanceRecord> onOpenRecord;
@@ -1168,6 +1258,7 @@ class _AttendanceList extends StatelessWidget {
     required this.rows,
     required this.showAll,
     required this.now,
+    required this.recordsDay,
     required this.branches,
     required this.onToggleShowAll,
     required this.onOpenRecord,
@@ -1200,6 +1291,7 @@ class _AttendanceList extends StatelessWidget {
                 _ListRow(
                   record: visible[i],
                   now: now,
+                  recordsDay: recordsDay,
                   chain: hrRecordChain(visible[i], branches),
                   onTap: () => onOpenRecord(visible[i]),
                 ),
@@ -1220,7 +1312,9 @@ class _AttendanceList extends StatelessWidget {
               child: Text(
                 showAll
                     ? AppLocalizations.of(context)!.hrShellShowLess
-                    : AppLocalizations.of(context)!.hrShellShowAllPresent(rows.length),
+                    : AppLocalizations.of(
+                        context,
+                      )!.hrShellShowAllPresent(rows.length),
                 style: const TextStyle(
                   fontSize: HrFont.body,
                   fontWeight: FontWeight.w600,
@@ -1238,12 +1332,14 @@ class _AttendanceList extends StatelessWidget {
 class _ListRow extends StatelessWidget {
   final HRAttendanceRecord record;
   final DateTime now;
+  final DateTime recordsDay;
   final String chain;
   final VoidCallback onTap;
 
   const _ListRow({
     required this.record,
     required this.now,
+    required this.recordsDay,
     required this.chain,
     required this.onTap,
   });
@@ -1251,7 +1347,6 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
     final duration = _rowDuration(record, now);
     return InkWell(
       key: ValueKey('hr_home_row_${record.delegate.uid}'),
@@ -1259,27 +1354,44 @@ class _ListRow extends StatelessWidget {
       overlayColor: hrStateLayer(cs.onSurface),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(child: _DelegateCell(record)),
-            const SizedBox(width: 8),
-            if (chain.isNotEmpty) ...[
-              HrChainAvatar(chain: chain, size: 28),
-              const SizedBox(width: 12),
-            ],
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TimeText(
-                  record.isPresent || record.checkOutTime == null
-                      ? hrFormatTime(record.checkInTime!, l10n)
-                      : '${hrFormatTime(record.checkInTime!, l10n)} – '
-                            '${hrFormatTime(record.checkOutTime!, l10n)}',
-                ),
-                const SizedBox(height: 2),
-                if (record.isPresent)
-                  Row(
+        child: LayoutBuilder(
+          builder: (context, box) => _row(context, box.maxWidth, duration),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, double rowWidth, Duration? duration) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(child: _DelegateCell(record)),
+        const SizedBox(width: 8),
+        if (chain.isNotEmpty) ...[
+          HrChainAvatar(chain: chain, size: 28),
+          const SizedBox(width: 12),
+        ],
+        // TAS-1098: never wider than half the row, so a long time range
+        // (English, or a big text size on 360dp) scales down instead of
+        // pushing the row past the screen edge.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: rowWidth / 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _CheckInText(
+                checkIn: record.checkInTime!,
+                day: recordsDay,
+                checkOut: record.isPresent ? null : record.checkOutTime,
+                crossAxisAlignment: CrossAxisAlignment.end,
+              ),
+              const SizedBox(height: 2),
+              if (record.isPresent)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const _StillHere(),
@@ -1290,17 +1402,17 @@ class _ListRow extends StatelessWidget {
                         weight: FontWeight.w700,
                       ),
                     ],
-                  )
-                else
-                  _TimeText(
-                    duration == null ? '—' : hrFormatDuration(duration),
-                    color: cs.onSurfaceVariant,
                   ),
-              ],
-            ),
-          ],
+                )
+              else
+                _TimeText(
+                  duration == null ? '—' : hrFormatDuration(duration),
+                  color: cs.onSurfaceVariant,
+                ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1454,7 +1566,9 @@ class _ErrorPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            AppLocalizations.of(context)!.hrShellErrorCode(hrAttendanceErrorCode(message)),
+            AppLocalizations.of(
+              context,
+            )!.hrShellErrorCode(hrAttendanceErrorCode(message)),
             key: const ValueKey('hr_home_error_code'),
             style: TextStyle(
               fontSize: HrFont.labelMedium,
@@ -1488,7 +1602,10 @@ class _NoMatches extends StatelessWidget {
           Text(
             AppLocalizations.of(context)!.hrShellNoFilterMatches,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: HrFont.titleMedium, color: cs.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: HrFont.titleMedium,
+              color: cs.onSurfaceVariant,
+            ),
           ),
         ],
       ),

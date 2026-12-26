@@ -2,6 +2,7 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/features/help_videos/presentation/widgets/help_video_cards.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,11 +17,36 @@ void main() {
   testWidgets('Skeleton is a surfaceContainerHighest shape', (t) async {
     await t.pumpWidget(app(const Skeleton(width: 80, height: 14)));
     final box = t.widget<Container>(
-      find.descendant(of: find.byType(Skeleton), matching: find.byType(Container)),
+      find.descendant(
+        of: find.byType(Skeleton),
+        matching: find.byType(Container),
+      ),
     );
     final cs = AppTheme.lightTheme().colorScheme;
     expect((box.decoration as BoxDecoration).color, cs.surfaceContainerHighest);
   });
+
+  // A filled card has the colour of the shapes: they would not show.
+  for (final (name, skeleton) in [
+    ('SummaryCardSkeleton', const SummaryCardSkeleton()),
+    ('HelpVideoTileSkeleton', const HelpVideoTileSkeleton()),
+  ]) {
+    testWidgets('$name: the shapes stand out from the card', (t) async {
+      await t.pumpWidget(app(skeleton));
+      final card = t.widget<Material>(
+        find.descendant(of: find.byType(Card), matching: find.byType(Material)),
+      );
+      final shape = t.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(Skeleton),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(card.color, isNot((shape.decoration as BoxDecoration).color));
+    });
+  }
 
   testWidgets('SkeletonSwitcher fades from skeleton to content', (t) async {
     Widget sw(bool loading) => app(
@@ -50,20 +76,27 @@ void main() {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [for (var i = 0; i < 20; i++) ListTile(title: Text('$i'))],
+            children: [
+              for (var i = 0; i < 20; i++) ListTile(title: Text('$i')),
+            ],
           ),
         ),
       ),
     );
-    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(find.byType(TashilLoadingIndicator), findsNothing);
     await t.fling(find.text('0'), const Offset(0, 400), 1000);
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.byType(LoadingIndicator), findsOneWidget);
-    expect(t.widget<LoadingIndicator>(find.byType(LoadingIndicator)).contained, isTrue);
+    expect(find.byType(TashilLoadingIndicator), findsOneWidget);
+    expect(
+      t
+          .widget<TashilLoadingIndicator>(find.byType(TashilLoadingIndicator))
+          .contained,
+      isTrue,
+    );
     await t.pumpAndSettle();
     expect(refreshed, 1);
-    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(find.byType(TashilLoadingIndicator), findsNothing);
   });
 }

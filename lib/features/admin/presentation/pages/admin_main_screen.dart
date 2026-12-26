@@ -60,6 +60,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/admin/presentation/pages/super_admin_session_control_screen.dart';
 import 'package:delegate_app/features/tracking/presentation/pages/delegate_tracking_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
+import 'package:delegate_app/features/help_videos/domain/help_target.dart';
+import 'package:delegate_app/features/help_videos/presentation/help_videos_shell.dart';
+import 'package:delegate_app/features/help_videos/presentation/pages/help_videos_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_requests_screen.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
@@ -67,7 +70,12 @@ import 'package:delegate_app/features/branch_reports/presentation/branch_locatio
 import 'package:delegate_app/features/hr/presentation/pages/hr_field_photos_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
-import 'package:delegate_app/features/private_label/presentation/pages/private_label_hub_screen.dart';
+
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_attendance_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_devices_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_photos_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/supervisor_requests_screen.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 
 class AdminMainScreen extends StatefulWidget {
   final Delegate delegate;
@@ -75,7 +83,8 @@ class AdminMainScreen extends StatefulWidget {
   const AdminMainScreen({super.key, required this.delegate});
 
   /// Tests: replaces the company supervisor's pending-count streams
-  /// (`leave_requests`, `device_unbind_requests`), TAS-657.
+  /// (`leave_requests`, `delegate_requests`, `device_unbind_requests`),
+  /// TAS-657, TAS-1129.
   @visibleForTesting
   static Stream<int> Function(String collection)? debugPendingCounts;
 
@@ -88,7 +97,8 @@ class AdminMainScreen extends StatefulWidget {
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
 
-class _AdminMainScreenState extends State<AdminMainScreen> {
+class _AdminMainScreenState extends State<AdminMainScreen>
+    with HelpVideosShell {
   int _currentIndex = const bool.fromEnvironment('REAL_TEST_START_BRANCH_TAB')
       ? 2
       : 0;
@@ -97,8 +107,21 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   // TAS-657: the company supervisor's pending counts, one listener per
   // collection for the shell's life (TAS-231), shown on the rail and on the
   // «الطلبات» tab.
-  int _pendingLeaves = 0;
-  int _pendingUnbinds = 0;
+  // TAS-1129: notifiers, because the merged screens show them on their own
+  // tabs (one is a kept widget, the other a pushed route).
+  final ValueNotifier<int> _pendingLeaves = ValueNotifier(0);
+  final ValueNotifier<int> _pendingSubscriptions = ValueNotifier(0);
+  final ValueNotifier<int> _pendingUnbinds = ValueNotifier(0);
+
+  /// The open tab of the supervisor's «الطلبات».
+  final ValueNotifier<int> _requestsSection = ValueNotifier(
+    SupervisorRequestsScreen.leavesSection,
+  );
+
+  /// The open tab of the supervisor's «سجل الحضور».
+  final ValueNotifier<int> _attendanceSection = ValueNotifier(
+    SupervisorAttendanceScreen.attendanceSection,
+  );
   final List<StreamSubscription<int>> _badgeSubs = [];
 
   /// TAS-627: one FAB slot per tab index (not per widget: the branches
@@ -111,6 +134,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   void initState() {
     super.initState();
     _listenSupervisorBadges();
+    if (usesSupervisorDrawer(widget.delegate)) startHelpVideos(widget.delegate);
     final delegate = widget.delegate;
     final debugScreens = AdminMainScreen.debugScreens;
     if (debugScreens != null) {
@@ -120,10 +144,14 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         SuperAdminDashboardScreen(
           delegate: delegate,
           onNavigateToBranches: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AdminBranchesScreen(showAppBar: true)),
+            MaterialPageRoute(
+              builder: (_) => const AdminBranchesScreen(showAppBar: true),
+            ),
           ),
           onNavigateToAddBranch: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AddBranchScreen(showAppBar: true)),
+            MaterialPageRoute(
+              builder: (_) => const AddBranchScreen(showAppBar: true),
+            ),
           ),
           onNavigateToCreateAdmin: () => Navigator.of(context).push(
             MaterialPageRoute(
@@ -143,7 +171,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         // 4. منظومة الغرامات والمخالفات
         BlocProvider(
           create: (_) => di.sl<PenaltyBloc>(),
-          child: AdminPenaltiesListPage(adminDelegate: delegate, showAppBar: false),
+          child: AdminPenaltiesListPage(
+            adminDelegate: delegate,
+            showAppBar: false,
+          ),
         ),
       ];
     } else if (isTechnicalSupport) {
@@ -151,10 +182,14 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         SuperAdminDashboardScreen(
           delegate: delegate,
           onNavigateToBranches: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AdminBranchesScreen(showAppBar: true)),
+            MaterialPageRoute(
+              builder: (_) => const AdminBranchesScreen(showAppBar: true),
+            ),
           ),
           onNavigateToAddBranch: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AddBranchScreen(showAppBar: true)),
+            MaterialPageRoute(
+              builder: (_) => const AddBranchScreen(showAppBar: true),
+            ),
           ),
           onNavigateToCreateAdmin: () => setState(() => _currentIndex = 3),
           onNavigateToSendNotification: () => setState(() => _currentIndex = 2),
@@ -210,23 +245,56 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         AdminHomeScreen(adminDelegate: delegate),
         AdminDelegatesScreen(adminDelegate: delegate),
         // تبويب سجل الحضور والانصراف (المهام انتقلت للقائمة الجانبية)
-        HRAttendanceScreen(hrDelegate: delegate, showAppBar: false),
+        // TAS-1130: مشرف الشركة بس، ومعاها طلبات التعديل وسجل التعديلات
+        if (usesSupervisorDrawer(delegate))
+          SupervisorAttendanceScreen(
+            delegate: delegate,
+            section: _attendanceSection,
+          )
+        else
+          HRAttendanceScreen(hrDelegate: delegate, showAppBar: false),
         // تبويب الطلبات: طلبات الإجازات والأعذار الواردة من المناديب
         // (أذونات التصوير انتقلت للقائمة الجانبية)
-        HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
+        // TAS-1129: مشرف الشركة بس، ومعاها اشتراكات المناديب في تاب جنبها
+        if (usesSupervisorDrawer(delegate))
+          SupervisorRequestsScreen(
+            delegate: delegate,
+            section: _requestsSection,
+            pendingLeaves: _pendingLeaves,
+            pendingSubscriptions: _pendingSubscriptions,
+          )
+        else
+          HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
       ];
     }
     _fabSlots = List.generate(_screens.length, (_) => ShellFabSlot());
   }
 
+  /// TAS-1106: «افتح الشاشة» of a guide video.
+  @override
+  void openHelpTarget(HelpTarget target) {
+    final tab = target.tab;
+    if (tab != null) {
+      setState(() => _currentIndex = tab);
+    } else {
+      _onMenuSelected(target.menu!);
+    }
+  }
+
   @override
   void dispose() {
+    stopHelpVideos();
     for (final sub in _badgeSubs) {
       sub.cancel();
     }
     for (final slot in _fabSlots) {
       slot.dispose();
     }
+    _pendingLeaves.dispose();
+    _pendingSubscriptions.dispose();
+    _pendingUnbinds.dispose();
+    _requestsSection.dispose();
+    _attendanceSection.dispose();
     super.dispose();
   }
 
@@ -246,10 +314,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       FirebaseFirestore.instance,
       collection,
       widget.delegate.companyUID,
-    )
-        .snapshots()
-        // TAS-534: doc_reupload requests are not counted for scoped staff.
-        .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
+    ).snapshots()
+    // TAS-534: doc_reupload requests are not counted for scoped staff.
+    .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
   }
 
   void _listenSupervisorBadges() {
@@ -259,18 +326,21 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     }
     try {
       _badgeSubs
-        ..add(_pendingCount('leave_requests').listen(
-          (n) {
-            if (mounted) setState(() => _pendingLeaves = n);
-          },
-          onError: (Object _) {},
-        ))
-        ..add(_pendingCount('device_unbind_requests').listen(
-          (n) {
-            if (mounted) setState(() => _pendingUnbinds = n);
-          },
-          onError: (Object _) {},
-        ));
+        ..add(
+          _pendingCount('leave_requests').listen((n) {
+            if (mounted) setState(() => _pendingLeaves.value = n);
+          }, onError: (Object _) {}),
+        )
+        ..add(
+          _pendingCount('delegate_requests').listen((n) {
+            if (mounted) setState(() => _pendingSubscriptions.value = n);
+          }, onError: (Object _) {}),
+        )
+        ..add(
+          _pendingCount('device_unbind_requests').listen((n) {
+            if (mounted) setState(() => _pendingUnbinds.value = n);
+          }, onError: (Object _) {}),
+        );
     } catch (_) {
       // No Firebase (widget tests without an override): no counts.
     }
@@ -284,11 +354,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     AppLocalizations l10n,
   ) {
     final delegate = widget.delegate;
-    final tabs = companySupervisorTabs(l10n, pendingLeaves: _pendingLeaves);
+    final tabs = companySupervisorTabs(
+      l10n,
+      pendingLeaves: _pendingLeaves.value,
+      pendingSubscriptions: _pendingSubscriptions.value,
+    );
     final entries = companySupervisorMenuEntries(
       delegate: delegate,
       l10n: l10n,
-      pendingUnbinds: _pendingUnbinds,
+      pendingUnbinds: _pendingUnbinds.value,
+      newHelpVideos: newHelpVideos,
     );
     void selectTab(int index) => setState(() => _currentIndex = index);
     return Scaffold(
@@ -297,6 +372,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         delegate: delegate,
         showActiveOrganization: false,
         useDrawer: true,
+        menuHasNews: newHelpVideos > 0,
         menuItems: const [],
         onMenuSelected: _onMenuSelected,
         extraActions: [HeaderNotificationsButton(delegate: delegate)],
@@ -316,7 +392,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       body: M3FadeThroughIndexedStack(
         index: _currentIndex,
         lazy: true,
-        children: _indexedScreens,
+        children: [
+          for (final screen in _indexedScreens)
+            SupervisorRequestsScope(
+              openSubscriptions: _openSubscriptions,
+              child: screen,
+            ),
+        ],
       ),
       floatingActionButton: _shellFab(),
       bottomNavigationBar: NavigationBar(
@@ -343,7 +425,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       for (var i = 0; i < _screens.length; i++)
         ShellFabHost(
           slot: _fabSlots[i],
-          child: isBranchesMarketingManager &&
+          child:
+              isBranchesMarketingManager &&
                   i == 2 &&
                   AdminMainScreen.debugScreens == null
               ? BranchHomeScreen(
@@ -355,12 +438,42 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     ];
   }
 
+  /// TAS-1129: «الطلبات» on its «اشتراكات المناديب» tab.
+  void _openSubscriptions() {
+    _requestsSection.value = SupervisorRequestsScreen.subscriptionsSection;
+    setState(() => _currentIndex = 3);
+  }
+
+  /// TAS-1130: «سجل الحضور» on one of its tabs.
+  void _openSupervisorAttendance(int section) {
+    _attendanceSection.value = section;
+    setState(() => _currentIndex = 2);
+  }
+
+  void _openSupervisorPhotos(int tab) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) =>
+          SupervisorPhotosScreen(delegate: widget.delegate, initialTab: tab),
+    ),
+  );
+
+  void _openSupervisorDevices(int tab) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => SupervisorDevicesScreen(
+        delegate: widget.delegate,
+        pendingUnbinds: _pendingUnbinds,
+        initialTab: tab,
+      ),
+    ),
+  );
 
   void _onMenuSelected(String value) {
     switch (value) {
       case 'anti_fraud':
         if (isSuperAdmin || isTechnicalSupport) {
           setState(() => _currentIndex = 1);
+        } else if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorDevices(SupervisorDevicesScreen.auditTab);
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -374,12 +487,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         break;
       case 'branches':
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AdminBranchesScreen(showAppBar: true)),
+          MaterialPageRoute(
+            builder: (_) => const AdminBranchesScreen(showAppBar: true),
+          ),
         );
         break;
       case 'add_branch':
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AddBranchScreen(showAppBar: true)),
+          MaterialPageRoute(
+            builder: (_) => const AddBranchScreen(showAppBar: true),
+          ),
         );
         break;
       case 'branch_attendance':
@@ -406,7 +523,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'delegate_renewal':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SubscriptionRenewalScreen(supervisor: widget.delegate),
+            builder: (_) =>
+                SubscriptionRenewalScreen(supervisor: widget.delegate),
           ),
         );
         break;
@@ -421,20 +539,22 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         );
         break;
       case 'delegate_subscriptions':
+        // No menu entry any more, but a guide video still opens it.
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSubscriptions();
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => DelegateSubscriptionRequestsPage(
-              currentAdmin: widget.delegate,
-            ),
+            builder: (_) =>
+                DelegateSubscriptionRequestsPage(currentAdmin: widget.delegate),
           ),
         );
         break;
       case 'super_admin_hr_system':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SuperAdminHRSystemScreen(
-              delegate: widget.delegate,
-            ),
+            builder: (_) => SuperAdminHRSystemScreen(delegate: widget.delegate),
           ),
         );
         break;
@@ -442,9 +562,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         if (isSuperAdmin) {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => SuperAdminHRSystemScreen(
-                delegate: widget.delegate,
-              ),
+              builder: (_) =>
+                  SuperAdminHRSystemScreen(delegate: widget.delegate),
             ),
           );
           break;
@@ -459,6 +578,12 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         );
         break;
       case 'hr_attendance':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorAttendance(
+            SupervisorAttendanceScreen.attendanceSection,
+          );
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRAttendanceScreen(
@@ -471,9 +596,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'delegate_tracking':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => DelegateTrackingScreen(
-              adminDelegate: widget.delegate,
-            ),
+            builder: (_) =>
+                DelegateTrackingScreen(adminDelegate: widget.delegate),
           ),
         );
         break;
@@ -506,6 +630,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         );
         break;
       case 'device_unbind_requests':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorDevices(SupervisorDevicesScreen.unbindTab);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRDeviceUnbindRequestsScreen(
@@ -518,9 +646,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'super_admin_photos_and_permissions':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SuperAdminPhotosAndPermissionsScreen(
-              delegate: widget.delegate,
-            ),
+            builder: (_) =>
+                SuperAdminPhotosAndPermissionsScreen(delegate: widget.delegate),
           ),
         );
         break;
@@ -536,6 +663,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           );
           break;
         }
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorPhotos(SupervisorPhotosScreen.photosTab);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRFieldPhotosScreen(
@@ -546,6 +677,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         );
         break;
       case 'attendance_adjustments':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorAttendance(SupervisorAttendanceScreen.logSection);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => HRAttendanceAdjustmentsScreen(
@@ -560,11 +695,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           MaterialPageRoute(
             builder: (_) => BlocProvider(
               create: (_) => di.sl<PhotoPermissionBloc>()
-                ..add(const LoadPermissionsRequested(
-                  organizationUID: '',
-                  companyUID: '',
-                )),
-              child: MarketingPermissionsScreen(marketingDelegate: widget.delegate),
+                ..add(
+                  const LoadPermissionsRequested(
+                    organizationUID: '',
+                    companyUID: '',
+                  ),
+                ),
+              child: MarketingPermissionsScreen(
+                marketingDelegate: widget.delegate,
+              ),
             ),
           ),
         );
@@ -572,16 +711,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'manage_delegates':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => AdminDelegatesScreen(adminDelegate: widget.delegate),
+            builder: (_) =>
+                AdminDelegatesScreen(adminDelegate: widget.delegate),
           ),
         );
         break;
       case 'session_control':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SuperAdminSessionControlScreen(
-              adminDelegate: widget.delegate,
-            ),
+            builder: (_) =>
+                SuperAdminSessionControlScreen(adminDelegate: widget.delegate),
           ),
         );
         break;
@@ -591,19 +730,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         ).push(MaterialPageRoute(builder: (_) => const ManageAdminsScreen()));
         break;
       case 'manage_marketing':
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(
-          builder: (_) => ManageMarketingScreen(
-            // TAS-73: non-global staff list only their company / organization.
-            scope: MarketingEmployeesScope.forUser(
-              isGlobalStaff: widget.delegate.role == UserRole.superAdmin ||
-                  widget.delegate.role == UserRole.technicalSupport,
-              companyUID: widget.delegate.companyUID,
-              organizationUID: widget.delegate.organizationUID,
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ManageMarketingScreen(
+              // TAS-73: non-global staff list only their company / organization.
+              scope: MarketingEmployeesScope.forUser(
+                isGlobalStaff:
+                    widget.delegate.role == UserRole.superAdmin ||
+                    widget.delegate.role == UserRole.technicalSupport,
+                companyUID: widget.delegate.companyUID,
+                organizationUID: widget.delegate.organizationUID,
+              ),
             ),
           ),
-        ));
+        );
         break;
       case 'manage_feedbacks':
         Navigator.of(context).push(
@@ -618,7 +758,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'send_notification':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SendNotificationScreen(senderDelegate: widget.delegate),
+            builder: (_) =>
+                SendNotificationScreen(senderDelegate: widget.delegate),
           ),
         );
         break;
@@ -638,7 +779,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           MaterialPageRoute(
             builder: (_) => BlocProvider(
               create: (_) => di.sl<PhotoPermissionBloc>(),
-              child: SuperAdminPermissionsReportScreen(delegate: widget.delegate),
+              child: SuperAdminPermissionsReportScreen(
+                delegate: widget.delegate,
+              ),
             ),
           ),
         );
@@ -646,21 +789,25 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'receipts_report':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+            builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+              delegate: widget.delegate,
+            ),
           ),
         );
         break;
       case 'collections':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SuperAdminCollectionsScreen(delegate: widget.delegate),
+            builder: (_) =>
+                SuperAdminCollectionsScreen(delegate: widget.delegate),
           ),
         );
         break;
       case 'wallets_management':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SuperAdminWalletsScreen(adminDelegate: widget.delegate),
+            builder: (_) =>
+                SuperAdminWalletsScreen(adminDelegate: widget.delegate),
           ),
         );
         break;
@@ -677,11 +824,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       case 'penalty_rules_catalog':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => PenaltyRulesCatalogPage(currentDelegate: widget.delegate),
+            builder: (_) =>
+                PenaltyRulesCatalogPage(currentDelegate: widget.delegate),
           ),
         );
         break;
       case 'supervisor_photo_permissions':
+        if (usesSupervisorDrawer(widget.delegate)) {
+          _openSupervisorPhotos(SupervisorPhotosScreen.permissionsTab);
+          break;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => MultiBlocProvider(
@@ -713,28 +865,19 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           ),
         );
         break;
-      case 'private_label_hub':
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PrivateLabelHubScreen(
-              delegate: widget.delegate,
-              showAppBar: true,
-            ),
-          ),
-        );
-        break;
       case 'logout':
         _showLogoutDialog(context);
         break;
       case 'settings':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SettingsScreen(
-              delegate: widget.delegate,
-              showAppBar: true,
-            ),
+            builder: (_) =>
+                SettingsScreen(delegate: widget.delegate, showAppBar: true),
           ),
         );
+        break;
+      case 'help_videos':
+        context.push(helpVideosLocation(), extra: widget.delegate);
         break;
       case 'profile':
         context.push('/user-profile', extra: widget.delegate);
@@ -777,7 +920,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         ? (_currentIndex == 0
               ? l10n.home
               : _currentIndex == 1
-              ? (isArabic ? 'كشف التزييف وسجل الأمان' : 'Anti-Fraud & Security Audit')
+              ? (isArabic
+                    ? 'كشف التزييف وسجل الأمان'
+                    : 'Anti-Fraud & Security Audit')
               : _currentIndex == 2
               ? (isArabic ? 'إرسال إشعار' : 'Send Notification')
               : (isArabic ? 'سجل المخالفات والغرامات' : 'Penalties Management'))
@@ -785,7 +930,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         ? (_currentIndex == 0
               ? l10n.home
               : _currentIndex == 1
-              ? (isArabic ? 'كشف التزييف وسجل الأمان' : 'Anti-Fraud & Security Audit')
+              ? (isArabic
+                    ? 'كشف التزييف وسجل الأمان'
+                    : 'Anti-Fraud & Security Audit')
               : _currentIndex == 2
               ? (isArabic ? 'إرسال إشعار' : 'Send Notification')
               : l10n.createAdmin)
@@ -806,7 +953,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               ? l10n.roleBranchMarketing
               : l10n.adminPenaltiesTitle)
         : (_currentIndex == 0
-              ? (delegate.fullName.isNotEmpty ? delegate.fullName : delegate.firstName)
+              ? (delegate.fullName.isNotEmpty
+                    ? delegate.fullName
+                    : delegate.firstName)
               : _currentIndex == 1
               ? l10n.companyDelegates
               : _currentIndex == 2
@@ -816,14 +965,22 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     Widget buildBadgeIcon(IconData icon, String collection) {
       if (widget.delegate.companyUID.isEmpty &&
           widget.delegate.organizationUID.isEmpty) {
-        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
+        return Icon(
+          icon,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
       }
       Query<Map<String, dynamic>> badgeQuery = FirebaseFirestore.instance
           .collection(collection)
           .where('status', isEqualTo: 'pending');
       if (widget.delegate.role == UserRole.organizationAdmin) {
         if (widget.delegate.organizationUID.isEmpty) {
-          return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
+          return Icon(
+            icon,
+            size: 20,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          );
         }
         badgeQuery = badgeQuery.where(
           'organizationUID',
@@ -841,7 +998,11 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           isEqualTo: widget.delegate.companyUID,
         );
       } else {
-        return Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
+        return Icon(
+          icon,
+          size: 20,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
       }
       // TAS-231: subscribed once per scope, not on every build of the shell
       // (each tab switch / setState used to open a new listener).
@@ -856,17 +1017,22 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         create: query.snapshots,
         builder: (context, snapshot) {
           // TAS-534: doc_reupload requests are not counted for scoped staff.
-          final count = snapshot.data?.docs
-                  .where((d) => shownToScopedStaff(
-                      (d.data() as Map<String, dynamic>?) ?? const {}))
+          final count =
+              snapshot.data?.docs
+                  .where(
+                    (d) => shownToScopedStaff(
+                      (d.data() as Map<String, dynamic>?) ?? const {},
+                    ),
+                  )
                   .length ??
               0;
-          final iconWidget = Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant);
-          if (count == 0) return iconWidget;
-          return Badge(
-            label: Text('$count'),
-            child: iconWidget,
+          final iconWidget = Icon(
+            icon,
+            size: 20,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           );
+          if (count == 0) return iconWidget;
+          return Badge(label: Text('$count'), child: iconWidget);
         },
       );
     }
@@ -890,8 +1056,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               width: 24,
               height: 24,
               child: Center(
-                child: customIcon ??
-                    Icon(icon, size: 20, color: color ?? scheme.onSurfaceVariant),
+                child:
+                    customIcon ??
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: color ?? scheme.onSurfaceVariant,
+                    ),
               ),
             ),
             const SizedBox(width: TashilSpacing.md),
@@ -899,9 +1070,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               child: Text(
                 title,
                 // M3 menu item label text: labelLarge.
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: color,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: color),
               ),
             ),
           ],
@@ -918,8 +1089,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         customSubtitle: _currentIndex == 0
             ? null
             : (headerTitle != null && headerTitle != subtitle
-                ? headerTitle
-                : null),
+                  ? headerTitle
+                  : null),
         showBackButton: _currentIndex != 0,
         onBackPressed: () => setState(() => _currentIndex = 0),
         extraActions: [
@@ -983,6 +1154,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               icon: Icons.how_to_reg_rounded,
               title: l10n.hrShellSubscriptionsTitle,
             ),
+            // TAS-1003: the chain admin's own delegates (list → profile).
+            if (chainAdminMenuIncludesDelegates(widget.delegate))
+              buildPopupItem(
+                value: manageDelegatesMenuValue,
+                icon: Icons.groups_rounded,
+                title: l10n.companyDelegates,
+              ),
             if (canCreateSubscriptionRenewal(
               role: widget.delegate.role,
               companyUID: widget.delegate.companyUID,
@@ -1004,7 +1182,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             if (isSuperAdmin) ...[
               buildPopupItem(
                 value: 'super_admin_hr_system',
-                customIcon: buildBadgeIcon(Icons.badge_rounded, 'leave_requests'),
+                customIcon: buildBadgeIcon(
+                  Icons.badge_rounded,
+                  'leave_requests',
+                ),
                 title: l10n.adminMenuHrSystem,
               ),
             ] else ...[
@@ -1020,7 +1201,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               ),
               buildPopupItem(
                 value: 'leaves_and_excuses',
-                customIcon: buildBadgeIcon(Icons.event_note_rounded, 'leave_requests'),
+                customIcon: buildBadgeIcon(
+                  Icons.event_note_rounded,
+                  'leave_requests',
+                ),
                 title: l10n.hrShellLeavesTitle,
               ),
               buildPopupItem(
@@ -1031,7 +1215,10 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             ],
             buildPopupItem(
               value: 'device_unbind_requests',
-              customIcon: buildBadgeIcon(Icons.phonelink_lock_rounded, 'device_unbind_requests'),
+              customIcon: buildBadgeIcon(
+                Icons.phonelink_lock_rounded,
+                'device_unbind_requests',
+              ),
               title: l10n.hrShellDevicesTitle,
             ),
             // TAS-397: company supervisor reviews; chain admin and global
@@ -1123,7 +1310,8 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                 title: l10n.adminMenuSendNotification,
               ),
             ],
-            if (delegate.role != UserRole.technicalSupport && !isSuperAdmin) ...[
+            if (delegate.role != UserRole.technicalSupport &&
+                !isSuperAdmin) ...[
               buildPopupItem(
                 value: 'permissions_report',
                 icon: Icons.analytics_rounded,
@@ -1187,14 +1375,6 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             ),
           ],
 
-          if (isSuperAdmin || isBranchesMarketingManager) ...[
-            buildPopupItem(
-              value: 'private_label_hub',
-              icon: Icons.sell_rounded,
-              title: l10n.adminMenuPrivateLabelHub,
-            ),
-          ],
-
           // لائحة الغرامات والجزاءات الرسمية
           buildPopupItem(
             value: 'penalty_rules_catalog',
@@ -1203,7 +1383,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           ),
 
           // نظام الغرامات في القائمة للأدوار التي لا تملكه كتبويب سفلي مباشر (في أسفل القائمة فوق الإعدادات)
-          if (!isOrganizationAdmin && !isSuperAdmin && !isBranchesMarketingManager) ...[
+          if (!isOrganizationAdmin &&
+              !isSuperAdmin &&
+              !isBranchesMarketingManager) ...[
             // TAS-600: a plain destination, not an error (TAS-387 rule).
             buildPopupItem(
               value: 'penalties_management',
@@ -1241,159 +1423,159 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       // surfaceContainer from the theme, no extra frame or alpha border, for
       // every role that opens this shell.
       bottomNavigationBar: isSuperAdmin
-            ? NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.home_rounded),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: l10n.home,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.security_rounded),
-                    selectedIcon: const Icon(Icons.security_rounded),
-                    label: isArabic ? 'كشف التزييف' : 'Anti-Fraud',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.campaign_rounded),
-                    selectedIcon: const Icon(Icons.campaign_rounded),
-                    label: isArabic ? 'إرسال إشعار' : 'Notification',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.gavel_rounded),
-                    selectedIcon: const Icon(Icons.gavel_rounded),
-                    label: isArabic ? 'الغرامات' : 'Penalties',
-                  ),
-                ],
-              )
-            : isTechnicalSupport
-            ? NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.home_rounded),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: l10n.home,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.security_rounded),
-                    selectedIcon: const Icon(Icons.security_rounded),
-                    label: isArabic ? 'كشف التزييف' : 'Anti-Fraud',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.campaign_rounded),
-                    selectedIcon: const Icon(Icons.campaign_rounded),
-                    label: isArabic ? 'إرسال إشعار' : 'Notification',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.admin_panel_settings_rounded),
-                    selectedIcon: const Icon(Icons.admin_panel_settings_rounded),
-                    label: l10n.createAdmin,
-                  ),
-                ],
-              )
-            : isOrganizationAdmin
-            ? NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.home_rounded),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: l10n.home,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.task_alt_rounded),
-                    selectedIcon: const Icon(Icons.task_alt_rounded),
-                    label: l10n.tasks,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.photo_library_rounded),
-                    selectedIcon: const Icon(Icons.photo_library_rounded),
-                    label: l10n.photoPermissions2,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.gavel_rounded),
-                    selectedIcon: const Icon(Icons.gavel_rounded),
-                    label: l10n.adminPenaltiesTab,
-                  ),
-                ],
-              )
-            : isBranchesMarketingManager
-            ? NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.home_rounded),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: l10n.home,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.photo_library_rounded),
-                    selectedIcon: const Icon(Icons.photo_library_rounded),
-                    label: l10n.photoPermissions2,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.store_rounded),
-                    selectedIcon: const Icon(Icons.store_rounded),
-                    label: l10n.branches,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.gavel_rounded),
-                    selectedIcon: const Icon(Icons.gavel_rounded),
-                    label: l10n.adminPenaltiesTab,
-                  ),
-                ],
-              )
-            : NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.home_rounded),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: l10n.home,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.people_rounded),
-                    selectedIcon: const Icon(Icons.people_rounded),
-                    label: l10n.companyDelegates,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.event_available_outlined),
-                    selectedIcon: const Icon(Icons.event_available_rounded),
-                    label: isArabic ? 'الحضور' : 'Attendance',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.inbox_outlined),
-                    selectedIcon: const Icon(Icons.inbox_rounded),
-                    label: isArabic ? 'الطلبات' : 'Requests',
-                  ),
-                ],
-              ),
+          ? NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_rounded),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: l10n.home,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.security_rounded),
+                  selectedIcon: const Icon(Icons.security_rounded),
+                  label: isArabic ? 'كشف التزييف' : 'Anti-Fraud',
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.campaign_rounded),
+                  selectedIcon: const Icon(Icons.campaign_rounded),
+                  label: isArabic ? 'إرسال إشعار' : 'Notification',
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.gavel_rounded),
+                  selectedIcon: const Icon(Icons.gavel_rounded),
+                  label: isArabic ? 'الغرامات' : 'Penalties',
+                ),
+              ],
+            )
+          : isTechnicalSupport
+          ? NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_rounded),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: l10n.home,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.security_rounded),
+                  selectedIcon: const Icon(Icons.security_rounded),
+                  label: isArabic ? 'كشف التزييف' : 'Anti-Fraud',
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.campaign_rounded),
+                  selectedIcon: const Icon(Icons.campaign_rounded),
+                  label: isArabic ? 'إرسال إشعار' : 'Notification',
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.admin_panel_settings_rounded),
+                  selectedIcon: const Icon(Icons.admin_panel_settings_rounded),
+                  label: l10n.createAdmin,
+                ),
+              ],
+            )
+          : isOrganizationAdmin
+          ? NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_rounded),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: l10n.home,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.task_alt_rounded),
+                  selectedIcon: const Icon(Icons.task_alt_rounded),
+                  label: l10n.tasks,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.photo_library_rounded),
+                  selectedIcon: const Icon(Icons.photo_library_rounded),
+                  label: l10n.photoPermissions2,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.gavel_rounded),
+                  selectedIcon: const Icon(Icons.gavel_rounded),
+                  label: l10n.adminPenaltiesTab,
+                ),
+              ],
+            )
+          : isBranchesMarketingManager
+          ? NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_rounded),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: l10n.home,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.photo_library_rounded),
+                  selectedIcon: const Icon(Icons.photo_library_rounded),
+                  label: l10n.photoPermissions2,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.store_rounded),
+                  selectedIcon: const Icon(Icons.store_rounded),
+                  label: l10n.branches,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.gavel_rounded),
+                  selectedIcon: const Icon(Icons.gavel_rounded),
+                  label: l10n.adminPenaltiesTab,
+                ),
+              ],
+            )
+          : NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_rounded),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: l10n.home,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.people_rounded),
+                  selectedIcon: const Icon(Icons.people_rounded),
+                  label: l10n.companyDelegates,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.event_available_outlined),
+                  selectedIcon: const Icon(Icons.event_available_rounded),
+                  label: isArabic ? 'الحضور' : 'Attendance',
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.inbox_outlined),
+                  selectedIcon: const Icon(Icons.inbox_rounded),
+                  label: isArabic ? 'الطلبات' : 'Requests',
+                ),
+              ],
+            ),
     );
   }
 }

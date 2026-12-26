@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 /// [CrashlyticsService] when `AppEnv.name == 'prod'`, so dev builds never
 /// load this library and never touch [FirebaseCrashlytics].
 Future<void> initializeCrashlyticsOps() async {
-  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+    !kDebugMode,
+  );
 
   FlutterError.onError = (FlutterErrorDetails errorDetails) {
     FirebaseCrashlytics.instance.recordFlutterError(errorDetails);

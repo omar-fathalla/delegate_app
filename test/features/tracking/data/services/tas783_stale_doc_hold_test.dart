@@ -8,8 +8,11 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'engine_start_wait.dart';
+
 class _Geo extends GeolocatorPlatform {
   final positions = StreamController<Position>.broadcast();
+  int pings = 0;
 
   @override
   Future<LocationPermission> checkPermission() async =>
@@ -20,8 +23,10 @@ class _Geo extends GeolocatorPlatform {
       positions.stream;
 
   @override
-  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) =>
-      Completer<Position>().future;
+  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) {
+    pings++;
+    return Completer<Position>().future;
+  }
 }
 
 /// TAS-783: the sync could not read the server's check-in time, so the
@@ -76,9 +81,12 @@ void main() {
   });
 
   Future<void> start([String id = 'd1']) async {
-    unawaited(
+    final pingsBefore = geo.pings;
+    await pumpStart(
       engine.startTrackingSession(delegateId: id, shiftCheckInTime: captured),
+      reachedPing: () => geo.pings > pingsBefore,
     );
+    // The doc's first snapshot (the hold check) lands on its own.
     await pumpEventQueue();
   }
 
@@ -109,11 +117,13 @@ void main() {
   test('the hold survives the keeper\'s restart with the late time', () async {
     DelegateTrackingEngine.holdStaleDoc('d1');
     await start();
-    unawaited(
+    final pingsBefore = geo.pings;
+    await pumpStart(
       engine.restartTrackingSession(
         delegateId: 'd1',
         shiftCheckInTime: captured,
       ),
+      reachedPing: () => geo.pings > pingsBefore,
     );
     await pumpEventQueue();
     expect(engine.isTracking, isTrue);

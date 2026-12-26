@@ -36,16 +36,16 @@ void main() {
   }
 
   test('URLs and emails inside Arabic strings are LTR-isolated', () {
-    final arb = jsonDecode(File('lib/l10n/app_ar.arb').readAsStringSync())
-        as Map<String, dynamic>;
+    final arb =
+        jsonDecode(File('lib/l10n/app_ar.arb').readAsStringSync())
+            as Map<String, dynamic>;
     expect(offenders(arb), isEmpty);
   });
 
   test('the check catches a bare email and accepts an isolated one', () {
-    expect(
-      offenders({'a': 'تواصل عبر support@sw-point.com.'}),
-      ['a: support@sw-point.com'],
-    );
+    expect(offenders({'a': 'تواصل عبر support@sw-point.com.'}), [
+      'a: support@sw-point.com',
+    ]);
     expect(
       offenders({'a': 'تواصل عبر \u2066support@sw-point.com\u2069.'}),
       isEmpty,

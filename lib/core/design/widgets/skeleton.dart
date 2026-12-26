@@ -81,7 +81,8 @@ class _SkeletonState extends State<Skeleton>
 }
 
 /// The skeleton of a `SummaryCard` (P-07): icon circle, two lines, the
-/// trailing value and, when [facts] is above zero, the facts row.
+/// trailing value and, when [facts] is above zero, the facts row. Outlined:
+/// a filled card is `surfaceContainerHighest`, the colour of the shapes.
 class SummaryCardSkeleton extends StatelessWidget {
   const SummaryCardSkeleton({
     super.key,
@@ -94,7 +95,7 @@ class SummaryCardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card.filled(
+    return Card.outlined(
       margin: margin,
       child: Padding(
         padding: const EdgeInsets.all(TashilSpacing.lg),

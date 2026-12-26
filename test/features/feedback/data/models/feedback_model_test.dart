@@ -66,8 +66,8 @@ void main() {
         'updatedAt': Timestamp.fromDate(tDate),
         'adminResponse': 'We will look into it',
       };
-      
-      // We cannot directly compare FieldValue.serverTimestamp() in expectedMap, 
+
+      // We cannot directly compare FieldValue.serverTimestamp() in expectedMap,
       // so we compare other fields.
       expect(result['userId'], equals(expectedMap['userId']));
       expect(result['userName'], equals(expectedMap['userName']));

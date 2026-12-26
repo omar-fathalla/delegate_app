@@ -1,4 +1,4 @@
-// TAS-528: on web the role shells are deferred, so `/hr/login` and the HR
+// TAS-528: on web the role shells are deferred, so `/login` and the HR
 // web never download them. This walks the import graph from lib/main.dart
 // the way dart2js does for a web build (web branch of conditional imports,
 // `deferred` imports cut) and fails when a shell or its DI lands back in
@@ -70,7 +70,7 @@ void main() {
     expect(main, contains('lib/config/routes/app_router.dart'));
     expect(
       main,
-      contains('lib/features/hr/presentation/pages/hr_login_screen.dart'),
+      contains('lib/features/auth/presentation/pages/login_screen.dart'),
     );
     expect(
       main,
@@ -91,7 +91,6 @@ void main() {
       'lib/features/accountant/presentation/pages/accountant_main_screen.dart',
       'lib/features/marketing_search/presentation/pages/marketing_search_screen.dart',
       'lib/config/routes/role_shells/role_dependencies.dart',
-      'lib/features/private_label/private_label_injection.dart',
       'lib/features/marketing_search/presentation/bloc/marketing_search_bloc.dart',
       'lib/features/admin/presentation/bloc/manage_admins_bloc.dart',
     ];

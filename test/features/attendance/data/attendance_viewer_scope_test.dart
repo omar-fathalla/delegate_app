@@ -18,27 +18,54 @@ void main() {
   group('resolveAttendanceViewerScope', () {
     test('super admin and technical support read with no filter', () {
       for (final r in [
-        'super-admin', 'super_admin', 'superadmin', 'superAdmin',
-        'Super-Admin', 'SUPER_ADMIN', 'technical_support',
-        'technical-support', 'technicalSupport', 'technicalsupport',
-        'tech_support', 'techsupport',
+        'super-admin',
+        'super_admin',
+        'superadmin',
+        'superAdmin',
+        'Super-Admin',
+        'SUPER_ADMIN',
+        'technical_support',
+        'technical-support',
+        'technicalSupport',
+        'technicalsupport',
+        'tech_support',
+        'techsupport',
       ]) {
-        expect(scope(r, co: 'c1', org: 'o1'), AttendanceViewerScope.global,
-            reason: r);
+        expect(
+          scope(r, co: 'c1', org: 'o1'),
+          AttendanceViewerScope.global,
+          reason: r,
+        );
       }
     });
 
     test('company roles with a company get the company filter', () {
       for (final r in [
-        'company-admin', 'company_admin', 'companyadmin', 'admin',
-        'supervisor', 'company_supervisor', 'hr', 'company-hr', 'company_hr',
-        'human_resources', 'accountant', 'accounting', 'account_admin',
-        'branches_marketing', 'branches-marketing',
-        'branches_marketing_manager', 'branches-marketing-manager',
-        'branchesmarketingmanager', 'branchesMarketingManager',
+        'company-admin',
+        'company_admin',
+        'companyadmin',
+        'admin',
+        'supervisor',
+        'company_supervisor',
+        'hr',
+        'company-hr',
+        'company_hr',
+        'human_resources',
+        'accountant',
+        'accounting',
+        'account_admin',
+        'branches_marketing',
+        'branches-marketing',
+        'branches_marketing_manager',
+        'branches-marketing-manager',
+        'branchesmarketingmanager',
+        'branchesMarketingManager',
       ]) {
-        expect(scope(r, co: 'c1', org: 'o1'),
-            const AttendanceViewerScope.company('c1'), reason: r);
+        expect(
+          scope(r, co: 'c1', org: 'o1'),
+          const AttendanceViewerScope.company('c1'),
+          reason: r,
+        );
       }
     });
 
@@ -50,33 +77,52 @@ void main() {
 
     test('chain roles get the chain filter, even when bound to a company', () {
       for (final r in [
-        'organization-admin', 'organization_admin', 'organizationadmin',
-        'organizationAdmin', 'marketing', 'marketing_promotion',
-        'marketingpromotion', 'marketingPromotion',
+        'organization-admin',
+        'organization_admin',
+        'organizationadmin',
+        'organizationAdmin',
+        'marketing',
+        'marketing_promotion',
+        'marketingpromotion',
+        'marketingPromotion',
       ]) {
-        expect(scope(r, org: 'o1'),
-            const AttendanceViewerScope.organization('o1'), reason: r);
-        expect(scope(r, co: 'c1', org: 'o1'),
-            const AttendanceViewerScope.organization('o1'), reason: r);
+        expect(
+          scope(r, org: 'o1'),
+          const AttendanceViewerScope.organization('o1'),
+          reason: r,
+        );
+        expect(
+          scope(r, co: 'c1', org: 'o1'),
+          const AttendanceViewerScope.organization('o1'),
+          reason: r,
+        );
       }
     });
 
     test('branches marketing without a company gets the chain filter', () {
-      expect(scope('branches_marketing', org: 'o1'),
-          const AttendanceViewerScope.organization('o1'));
+      expect(
+        scope('branches_marketing', org: 'o1'),
+        const AttendanceViewerScope.organization('o1'),
+      );
     });
 
     test('chain role without a chain, or unknown role, is denied', () {
       expect(scope('marketing'), AttendanceViewerScope.denied);
-      expect(scope('organization-admin', co: 'c1'),
-          AttendanceViewerScope.denied);
-      expect(scope('promoter', co: 'c1', org: 'o1'),
-          AttendanceViewerScope.denied);
+      expect(
+        scope('organization-admin', co: 'c1'),
+        AttendanceViewerScope.denied,
+      );
+      expect(
+        scope('promoter', co: 'c1', org: 'o1'),
+        AttendanceViewerScope.denied,
+      );
     });
 
     test('values are trimmed', () {
-      expect(scope(' supervisor ', co: ' c1 '),
-          const AttendanceViewerScope.company('c1'));
+      expect(
+        scope(' supervisor ', co: ' c1 '),
+        const AttendanceViewerScope.company('c1'),
+      );
     });
   });
 
@@ -91,16 +137,17 @@ void main() {
     });
 
     Future<List<String>> ids(AttendanceViewerScope s) async =>
-        (await s.apply(db.collection('attendance_logs')).get())
-            .docs
+        (await s.apply(db.collection('attendance_logs')).get()).docs
             .map((d) => d.id)
             .toList()
           ..sort();
 
     test('company / chain / global / self', () async {
       expect(await ids(const AttendanceViewerScope.company('c1')), ['a']);
-      expect(await ids(const AttendanceViewerScope.organization('o1')),
-          ['a', 'b']);
+      expect(await ids(const AttendanceViewerScope.organization('o1')), [
+        'a',
+        'b',
+      ]);
       expect(await ids(AttendanceViewerScope.global), ['a', 'b', 'c']);
       expect(await ids(AttendanceViewerScope.self), ['a', 'b', 'c']);
     });
@@ -129,11 +176,14 @@ void main() {
       final m = RegExp(
         'function $fn\\(\\)\\s*\\{\\s*return\\s*\\[([^\\]]*)\\]',
       ).firstMatch(rules);
-      expect(m, isNotNull, reason: 'function $fn() not found in firestore.rules');
-      return RegExp("'([^']+)'")
-          .allMatches(m!.group(1)!)
-          .map((x) => x.group(1)!)
-          .toSet();
+      expect(
+        m,
+        isNotNull,
+        reason: 'function $fn() not found in firestore.rules',
+      );
+      return RegExp(
+        "'([^']+)'",
+      ).allMatches(m!.group(1)!).map((x) => x.group(1)!).toSet();
     }
 
     test('every set equals its rules function', () {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_policy.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -416,6 +417,10 @@ List<HrShellItem> hrShellItems({
   for (final item in kHrShellCatalog) {
     if (item.webOnly && !isWeb) continue;
     if (item.companySupervisorOnly && delegate.role != UserRole.admin) {
+      continue;
+    }
+    if (item.tabIndex == kHrTabPenaltyCatalog &&
+        !canViewPenaltyCatalog(delegate.role)) {
       continue;
     }
     if (item.requiresRenewalPermission &&

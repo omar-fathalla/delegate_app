@@ -144,7 +144,7 @@ jobs:
           # Uploading it to the GitHub Actions cache stalls the post-step.
           cache: ${{ !github.event.repository.private }}
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Materialize Gradle wrapper
         run: bash scripts/ci_materialize_gradle_wrapper.sh
       - name: Warm Gradle distribution
@@ -194,7 +194,7 @@ jobs:
           # Uploading it to the GitHub Actions cache stalls the post-step.
           cache: ${{ !github.event.repository.private }}
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Xcode probe (delegate-ci, no sudo)
         run: |
           echo "USER=$(id -un) HOME=$HOME"

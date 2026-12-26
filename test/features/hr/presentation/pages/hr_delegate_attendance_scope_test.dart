@@ -18,39 +18,42 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-Delegate _person(String uid, String company, {UserRole role = UserRole.delegate}) =>
-    Delegate(
-      uid: uid,
-      firstName: 'تجريبي',
-      middleName: '',
-      lastName: '',
-      fullName: 'مندوب تجريبي',
-      nationalityID: '29000000000099',
-      motherName: '',
-      city: 'القاهرة',
-      phoneNumber: '01000000099',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1995),
-      organizationUID: 'o-fake',
-      organizationName: 'سلسلة تجريبية',
-      companyUID: company,
-      companyName: 'شركة تجريبية',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: 'test',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: role,
-    );
+Delegate _person(
+  String uid,
+  String company, {
+  UserRole role = UserRole.delegate,
+}) => Delegate(
+  uid: uid,
+  firstName: 'تجريبي',
+  middleName: '',
+  lastName: '',
+  fullName: 'مندوب تجريبي',
+  nationalityID: '29000000000099',
+  motherName: '',
+  city: 'القاهرة',
+  phoneNumber: '01000000099',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1995),
+  organizationUID: 'o-fake',
+  organizationName: 'سلسلة تجريبية',
+  companyUID: company,
+  companyName: 'شركة تجريبية',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'test',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
 
 /// Every read fails the way the rules reject an unprovable query.
 class _DeniedFirestore extends FakeFirebaseFirestore {
@@ -93,10 +96,9 @@ class _LegacyDeniedCollection extends Fake
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) =>
-      field == 'organizationUID'
-          ? _DeniedQuery()
-          : _inner.where(field, isEqualTo: isEqualTo);
+  }) => field == 'organizationUID'
+      ? _DeniedQuery()
+      : _inner.where(field, isEqualTo: isEqualTo);
 }
 
 class _DeniedQuery extends Fake implements Query<Map<String, dynamic>> {
@@ -114,8 +116,7 @@ class _DeniedQuery extends Fake implements Query<Map<String, dynamic>> {
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) =>
-      this;
+  }) => this;
 
   @override
   Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
@@ -147,33 +148,35 @@ void main() {
     WebRuntimePolicy.debugReset();
   });
 
-  test('query is scoped to the HR company (delegateId and legacy userId)',
-      () async {
-    final fs = FakeFirebaseFirestore();
-    final logs = fs.collection(kAttendanceCollection);
-    await logs.doc('own-in').set({
-      'delegateId': 'fake-d1',
-      'companyId': 'co-alpha',
-      'type': 'check_in',
-    });
-    await logs.doc('own-legacy').set({
-      'userId': '01000000099',
-      'companyId': 'co-alpha',
-      'type': 'check_in',
-    });
-    await logs.doc('other-company').set({
-      'delegateId': 'fake-d1',
-      'companyId': 'co-beta',
-      'type': 'check_in',
-    });
+  test(
+    'query is scoped to the HR company (delegateId and legacy userId)',
+    () async {
+      final fs = FakeFirebaseFirestore();
+      final logs = fs.collection(kAttendanceCollection);
+      await logs.doc('own-in').set({
+        'delegateId': 'fake-d1',
+        'companyId': 'co-alpha',
+        'type': 'check_in',
+      });
+      await logs.doc('own-legacy').set({
+        'userId': '01000000099',
+        'companyId': 'co-alpha',
+        'type': 'check_in',
+      });
+      await logs.doc('other-company').set({
+        'delegateId': 'fake-d1',
+        'companyId': 'co-beta',
+        'type': 'check_in',
+      });
 
-    final docs = await fetchDelegateAttendanceDocs(
-      firestore: fs,
-      identifiers: const ['fake-d1', '01000000099'],
-      filters: const [(field: 'companyId', value: 'co-alpha')],
-    );
-    expect(docs.keys.toSet(), {'own-in', 'own-legacy'});
-  });
+      final docs = await fetchDelegateAttendanceDocs(
+        firestore: fs,
+        identifiers: const ['fake-d1', '01000000099'],
+        filters: const [(field: 'companyId', value: 'co-alpha')],
+      );
+      expect(docs.keys.toSet(), {'own-in', 'own-legacy'});
+    },
+  );
 
   group('TAS-980: filters come from the viewer scope', () {
     test('company staff: companyId of their company', () {
@@ -186,8 +189,7 @@ void main() {
       );
     });
 
-    test('chain admin with no company: organizationId and organizationUID',
-        () {
+    test('chain admin with no company: organizationId and organizationUID', () {
       expect(
         hrDetailAttendanceFilters(
           const AttendanceViewerScope.organization('o-fake'),
@@ -260,23 +262,25 @@ void main() {
     });
   });
 
-  test('TAS-980 review: a refused organizationUID query keeps the others',
-      () async {
-    final fs = _LegacyDeniedFirestore();
-    await fs.real(kAttendanceCollection).doc('new').set({
-      'delegateId': 'fake-d1',
-      'organizationId': 'o-fake',
-    });
-    final docs = await fetchDelegateAttendanceDocs(
-      firestore: fs,
-      identifiers: const ['fake-d1'],
-      filters: const [
-        (field: 'organizationId', value: 'o-fake'),
-        (field: 'organizationUID', value: 'o-fake'),
-      ],
-    );
-    expect(docs.keys.toSet(), {'new'});
-  });
+  test(
+    'TAS-980 review: a refused organizationUID query keeps the others',
+    () async {
+      final fs = _LegacyDeniedFirestore();
+      await fs.real(kAttendanceCollection).doc('new').set({
+        'delegateId': 'fake-d1',
+        'organizationId': 'o-fake',
+      });
+      final docs = await fetchDelegateAttendanceDocs(
+        firestore: fs,
+        identifiers: const ['fake-d1'],
+        filters: const [
+          (field: 'organizationId', value: 'o-fake'),
+          (field: 'organizationUID', value: 'o-fake'),
+        ],
+      );
+      expect(docs.keys.toSet(), {'new'});
+    },
+  );
 
   test('TAS-980 review: a claims failure shows the network message', () {
     expect(
@@ -303,8 +307,9 @@ void main() {
     );
   });
 
-  testWidgets('web: a denied load shows HrEmptyState, not the Firebase text',
-      (t) async {
+  testWidgets('web: a denied load shows HrEmptyState, not the Firebase text', (
+    t,
+  ) async {
     WebRuntimePolicy.debugIsWebOverride = true;
     t.view.physicalSize = const Size(1440, 900);
     t.view.devicePixelRatio = 1;
@@ -313,7 +318,10 @@ void main() {
     HRDelegateAttendanceDetailScreen.debugFirestore = () => _DeniedFirestore();
 
     await t.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         theme: ThemeData(fontFamily: 'Cairo'),
         home: Directionality(
           textDirection: TextDirection.rtl,
@@ -364,7 +372,10 @@ void main() {
     HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
     await t.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         theme: ThemeData(fontFamily: 'Cairo'),
         home: Directionality(
           textDirection: TextDirection.rtl,
@@ -380,8 +391,9 @@ void main() {
     expect(find.textContaining('فرع تجريبي'), findsWidgets);
   });
 
-  testWidgets('TAS-980: a chain admin with no company sees the sessions',
-      (t) async {
+  testWidgets('TAS-980: a chain admin with no company sees the sessions', (
+    t,
+  ) async {
     WebRuntimePolicy.debugIsWebOverride = true;
     t.view.physicalSize = const Size(1440, 900);
     t.view.devicePixelRatio = 1;
@@ -427,7 +439,8 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    HRDelegateAttendanceDetailScreen.debugFirestore = () => FakeFirebaseFirestore();
+    HRDelegateAttendanceDetailScreen.debugFirestore = () =>
+        FakeFirebaseFirestore();
     HRDelegateAttendanceDetailScreen.debugViewerScope = () async =>
         AttendanceViewerScope.denied;
 

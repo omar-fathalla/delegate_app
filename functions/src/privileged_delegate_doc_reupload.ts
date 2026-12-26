@@ -4,9 +4,9 @@
  *
  * Deploy: functions:tashil-mobile-notifications:privilegedReuploadDelegateDocument
  */
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
+import {getStorage} from "firebase-admin/storage";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {holdsMode} from "./holds";
 import {periodCodeAt} from "./billing_cycle";
 import {
@@ -59,6 +59,8 @@ function storageErrorMessage(reason: string): string {
       return "رابط المستند من خارج تخزين التطبيق.";
     case "object_not_found":
       return "الملف غير موجود في التخزين. أعد الرفع ثم حاول مرة أخرى.";
+    case "storage_check_failed":
+      return "تعذر التحقق من ملف المستند. حاول مرة أخرى.";
     default:
       return "تعذر التحقق من ملف المستند.";
   }
@@ -79,7 +81,7 @@ export function refusal(
 }
 
 async function loadCaller(uid: string, token: unknown) {
-  const snap = await admin.firestore().collection("users").doc(uid).get();
+  const snap = await getFirestore().collection("users").doc(uid).get();
   if (!snap.exists) {
     throw refusal("permission-denied", "تعذر التحقق من صلاحيات المستخدم.", "caller_not_found");
   }
@@ -89,12 +91,23 @@ async function loadCaller(uid: string, token: unknown) {
 }
 
 async function assertStorageObjectExists(objectPath: string) {
-  const bucket = admin.storage().bucket();
+  const bucket = getStorage().bucket();
   const file = bucket.file(objectPath);
   try {
     await file.getMetadata();
   } catch {
-    const [exists] = await file.exists();
+    // TAS-913: a Storage / IAM outage on the fallback check is a temporary
+    // failure the person can retry, not a raw `internal` with no reason.
+    let exists: boolean;
+    try {
+      [exists] = await file.exists();
+    } catch (e) {
+      functions.logger.warn("privilegedReupload: storage check failed", {
+        objectPath,
+        error: e instanceof Error ? e.message : String(e),
+      });
+      throw refusal("unavailable", storageErrorMessage("storage_check_failed"), "storage_check_failed");
+    }
     if (!exists) {
       throw refusal("failed-precondition", storageErrorMessage("object_not_found"), "object_not_found");
     }
@@ -128,7 +141,7 @@ export const privilegedReuploadDelegateDocument = functions
     }
 
     const caller = await loadCaller(ctx.auth.uid, ctx.auth.token);
-    const db = admin.firestore();
+    const db = getFirestore();
     const delegateRef = db
       .collection("organizations")
       .doc(organizationUID)
@@ -303,7 +316,7 @@ export const privilegedReuploadDelegateDocument = functions
       };
     }
 
-    const defaultBucket = admin.storage().bucket().name;
+    const defaultBucket = getStorage().bucket().name;
     const resolved = resolveReuploadObject(
       newUrl,
       newPath,

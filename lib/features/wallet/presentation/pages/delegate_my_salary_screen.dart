@@ -37,8 +37,18 @@ const kSalaryEstimateNote = 'ده تقدير، والرقم النهائي بي�
 const kPreviousMonthNote = 'تقديري، ممكن يختلف عن اللي اتصرف';
 
 const _arabicMonths = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
 ];
 
 String _monthTitle(DateTime m) => '${_arabicMonths[m.month - 1]} ${m.year}';
@@ -48,7 +58,8 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
   bool _loading = true;
   bool _failed = false;
 
-  DateTime get _now => DelegateMySalaryScreen.debugNow?.call() ?? DateTime.now();
+  DateTime get _now =>
+      DelegateMySalaryScreen.debugNow?.call() ?? DateTime.now();
 
   @override
   void initState() {
@@ -63,8 +74,12 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
       _failed = false;
     });
     try {
-      final db = DelegateMySalaryScreen.debugFirestore?.call() ?? FirebaseFirestore.instance;
-      final estimate = await DelegatePayrollSource(db).load(widget.delegate, now: _now);
+      final db =
+          DelegateMySalaryScreen.debugFirestore?.call() ??
+          FirebaseFirestore.instance;
+      final estimate = await DelegatePayrollSource(
+        db,
+      ).load(widget.delegate, now: _now);
       if (!mounted) return;
       setState(() {
         _estimate = estimate;
@@ -93,7 +108,10 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
                 icon: Icons.cloud_off_rounded,
                 title: 'فيه مشكلة عندنا',
                 message: 'مش منك. جرّب تاني بعد دقيقة',
-                action: FilledButton.tonal(onPressed: _load, child: const Text('جرّب تاني')),
+                action: FilledButton.tonal(
+                  onPressed: _load,
+                  child: const Text('جرّب تاني'),
+                ),
               ),
             )
           : PullToRefresh(
@@ -104,7 +122,10 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
                   SkeletonSwitcher(
                     loading: _loading,
                     skeleton: const Column(
-                      children: [SummaryCardSkeleton(facts: 3), SummaryCardSkeleton(facts: 3)],
+                      children: [
+                        SummaryCardSkeleton(facts: 3),
+                        SummaryCardSkeleton(facts: 3),
+                      ],
                     ),
                     child: _estimate == null
                         ? const SizedBox.shrink()
@@ -133,7 +154,12 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
 }
 
 class _MonthSalaryCard extends StatelessWidget {
-  const _MonthSalaryCard({super.key, required this.title, required this.item, this.note});
+  const _MonthSalaryCard({
+    super.key,
+    required this.title,
+    required this.item,
+    this.note,
+  });
 
   final String title;
   final DelegatePayrollItem item;
@@ -146,23 +172,32 @@ class _MonthSalaryCard extends StatelessWidget {
     final hours = item.totalWorkMinutes ~/ 60;
     final minutes = (item.totalWorkMinutes % 60).toString().padLeft(2, '0');
 
-    Widget row(String label, String value, {bool zero = false, Key? key}) => Padding(
-          padding: const EdgeInsetsDirectional.symmetric(vertical: TashilSpacing.xs),
+    Widget row(String label, String value, {bool zero = false, Key? key}) =>
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            vertical: TashilSpacing.xs,
+          ),
           child: Row(
             children: [
               Expanded(
-                child: Text(label, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                child: Text(
+                  label,
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
               ),
               Text(
                 value,
                 key: key,
-                style: tt.titleSmall?.copyWith(color: zero ? cs.onSurfaceVariant : cs.onSurface),
+                style: tt.titleSmall?.copyWith(
+                  color: zero ? cs.onSurfaceVariant : cs.onSurface,
+                ),
               ),
             ],
           ),
         );
 
-    String days(int n) => n == 1 ? 'يوم واحد' : (n == 2 ? 'يومين' : '${Bidi.ltr('$n')} يوم');
+    String days(int n) =>
+        n == 1 ? 'يوم واحد' : (n == 2 ? 'يومين' : '${Bidi.ltr('$n')} يوم');
 
     return Card.filled(
       margin: EdgeInsetsDirectional.zero,
@@ -176,8 +211,15 @@ class _MonthSalaryCard extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsetsDirectional.all(TashilSpacing.sm),
-                  decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
-                  child: Icon(Icons.payments_rounded, size: 20, color: cs.onPrimary),
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.payments_rounded,
+                    size: 20,
+                    color: cs.onPrimary,
+                  ),
                 ),
                 const SizedBox(width: TashilSpacing.md),
                 Expanded(
@@ -193,7 +235,12 @@ class _MonthSalaryCard extends StatelessWidget {
                       ),
                       if (note != null) ...[
                         const SizedBox(height: TashilSpacing.xs),
-                        Text(note!, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        Text(
+                          note!,
+                          style: tt.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -201,19 +248,41 @@ class _MonthSalaryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: TashilSpacing.lg),
-            Text('الصافي المتوقع', style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+            Text(
+              'الصافي المتوقع',
+              style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+            ),
             Text(
               Bidi.ltr(Money.formatEgp(item.netSalary)),
               key: const Key('my_salary_net'),
-              style: tt.headlineSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w700),
+              style: tt.headlineSmall?.copyWith(
+                color: cs.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: TashilSpacing.xs),
-            Text(kSalaryEstimateNote, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            Text(
+              kSalaryEstimateNote,
+              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
             const Divider(height: TashilSpacing.xl),
-            row('أيام الحضور', days(item.attendedDays), zero: item.attendedDays == 0),
-            row('ساعات الشغل', Bidi.ltr('$hours:$minutes'), zero: item.totalWorkMinutes == 0),
-            row('إجازات مدفوعة', days(item.approvedLeaveDays), zero: item.approvedLeaveDays == 0),
-            if (item.unpaidLeaveDays > 0) row('إجازات من غير مرتب', days(item.unpaidLeaveDays)),
+            row(
+              'أيام الحضور',
+              days(item.attendedDays),
+              zero: item.attendedDays == 0,
+            ),
+            row(
+              'ساعات الشغل',
+              Bidi.ltr('$hours:$minutes'),
+              zero: item.totalWorkMinutes == 0,
+            ),
+            row(
+              'إجازات مدفوعة',
+              days(item.approvedLeaveDays),
+              zero: item.approvedLeaveDays == 0,
+            ),
+            if (item.unpaidLeaveDays > 0)
+              row('إجازات من غير مرتب', days(item.unpaidLeaveDays)),
             row('الغياب', days(item.absentDays), zero: item.absentDays == 0),
             row(
               'الجزاءات اللي هتتخصم',
@@ -226,7 +295,11 @@ class _MonthSalaryCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 20, color: cs.onSurfaceVariant),
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 20,
+                    color: cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: TashilSpacing.sm),
                   Expanded(
                     child: Text(

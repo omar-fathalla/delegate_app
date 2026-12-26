@@ -55,20 +55,6 @@ appId: com.tashil.delegate.dev
 
 - runFlow:
     file: ../subflows/open-main-menu.yaml
-# TAS-669: below the fold on the M31's drawer; scroll before the tap.
-- runFlow:
-    file: ../subflows/tap-main-menu-item.yaml
-    env:
-      MENU_ITEM: "لائحة الغرامات والجزاءات(\\n.*)?"
-- extendedWaitUntil:
-    visible: "ابحث في اللائحة"
-    timeout: 30000
-- tapOn: "مخالفة تعليمات الفرع"
-- tapOn: "الكل \\(\\d+\\)"
-- tapOn: "رجوع|Back"
-
-- runFlow:
-    file: ../subflows/open-main-menu.yaml
 - tapOn: "[\\s\\S]*طلبات فك وربط الأجهزة(\\n.*)?"
 - extendedWaitUntil:
     visible: "[\\s\\S]*طلبات فك وربط الأجهزة[\\s\\S]*Fake Company Alpha[\\s\\S]*"
@@ -113,16 +99,28 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/tap-main-menu-item.yaml
     env:
-      MENU_ITEM: "أذونات التصوير(\\n.*)?"
+      MENU_ITEM: "نظام الصور(\\n.*)?"
 - extendedWaitUntil:
-    visible: "منظومة تصوير العروض والتقارير"
+    visible: "أذونات الصور[\\s\\S]*"
+    timeout: 60000
+- tapOn: "أذونات الصور[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "النشطة.*"
     timeout: 60000
 - tapOn: "النشطة.*"
 - tapOn: "الكل.*"
 - tapOn:
     text: "طلب إذن تصوير"
     index: 0
-- waitForAnimationToEnd
-- tapOn: "رجوع|Back|إلغاء"
+- extendedWaitUntil:
+    visible: "إرسال طلب إذن تصوير جديد"
+    timeout: 15000
+# The form is a bottom sheet now; its close button is «إغلاق»,
+# and the permissions page under it needs its own back.
+- tapOn: "إغلاق"
+- extendedWaitUntil:
+    notVisible: "إرسال طلب إذن تصوير جديد"
+    timeout: 15000
+- tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml

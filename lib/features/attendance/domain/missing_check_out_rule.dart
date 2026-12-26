@@ -67,7 +67,8 @@ abstract final class MissingCheckOutRule {
     if (start == null || checkIn.isBefore(start)) return false;
     if (manuallyAdjusted) return false;
     if (flagged) return true;
-    return checkOut == null && now.difference(checkIn) >= kAttendanceAutoCloseAfter;
+    return checkOut == null &&
+        now.difference(checkIn) >= kAttendanceAutoCloseAfter;
   }
 
   /// True while a session with no check-out still counts as running (shown as
@@ -87,7 +88,8 @@ abstract final class MissingCheckOutRule {
     final underShift = now.difference(checkIn) < kAttendanceAutoCloseAfter;
     final start = ruleFrom ?? _from;
     if (start != null && !checkIn.isBefore(start)) return underShift;
-    final sameDay = checkIn.year == now.year &&
+    final sameDay =
+        checkIn.year == now.year &&
         checkIn.month == now.month &&
         checkIn.day == now.day;
     return sameDay && underShift;
@@ -95,8 +97,10 @@ abstract final class MissingCheckOutRule {
 
   /// `missingCheckOut` / `isAutoCheckOut` on any of the session's records.
   static bool flaggedIn(Iterable<Map<String, dynamic>?> records) => records.any(
-        (r) => r != null && (r['missingCheckOut'] == true || r['isAutoCheckOut'] == true),
-      );
+    (r) =>
+        r != null &&
+        (r['missingCheckOut'] == true || r['isAutoCheckOut'] == true),
+  );
 
   /// HR set the session times by hand on any of its records.
   static bool adjustedIn(Iterable<Map<String, dynamic>?> records) =>

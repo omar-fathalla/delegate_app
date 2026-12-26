@@ -63,8 +63,10 @@ void main() {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            UpdateRequiredScreen(decision: _blocked, openUrl: (_) async => true),
+        builder: (_) => UpdateRequiredScreen(
+          decision: _blocked,
+          openUrl: (_) async => true,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -100,9 +102,16 @@ void main() {
     expect(find.textContaining('App Store'), findsOneWidget);
   });
 
-  testWidgets('tells the user when the store could not be opened', (tester) async {
+  testWidgets('tells the user when the store could not be opened', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      _app(home: UpdateRequiredScreen(decision: _blocked, openUrl: (_) async => false)),
+      _app(
+        home: UpdateRequiredScreen(
+          decision: _blocked,
+          openUrl: (_) async => false,
+        ),
+      ),
     );
     await tester.pump();
     await tester.tap(find.byKey(const Key('update_required_store_button')));

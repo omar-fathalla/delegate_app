@@ -6,19 +6,21 @@
  *
  *   npm run test:rules:tas504-staff-contact-rate
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 
 test("updateOwnStaffContact: 5 phone attempts per hour, email free, own rate key", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas504"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas504"});
   const {updateOwnStaffContact} = require("../lib/staff_contact");
   const {STAFF_RATE_COLLECTION} = require("../lib/staff_rate");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   const uid = "seed-fake-tas504-staff";
-  await admin.auth().createUser({uid, email: "staff504@tashil-dev.test"}).catch(() => {});
+  await getAuth().createUser({uid, email: "staff504@tashil-dev.test"}).catch(() => {});
   await db.doc(`users/${uid}`).set({role: "company-admin", phoneNumber: "01500000504"});
   // Someone else's number, so every phone attempt is phone_taken.
   await db.doc("users/seed-fake-tas504-other").set({role: "hr", phoneNumber: "01500000505"});

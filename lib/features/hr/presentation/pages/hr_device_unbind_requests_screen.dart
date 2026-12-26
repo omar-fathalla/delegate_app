@@ -12,10 +12,13 @@ import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dar
 import 'package:delegate_app/features/hr/presentation/device_unbind_labels.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/status_count_filter.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+
 /// شاشة إدارة واعتماد طلبات فك وربط أجهزة المناديب لمسؤولي الموارد البشرية (HR)
 class HRDeviceUnbindRequestsScreen extends StatefulWidget {
   final Delegate hrDelegate;
@@ -25,10 +28,15 @@ class HRDeviceUnbindRequestsScreen extends StatefulWidget {
   /// pass a fake one.
   final FirebaseFirestore? firestore;
 
+  /// TAS-1129: false in the supervisor's merged devices screen: the counts
+  /// sit on the connected filter group under the search, not on cards.
+  final bool showSummaryCards;
+
   const HRDeviceUnbindRequestsScreen({
     super.key,
     required this.hrDelegate,
     this.showAppBar = true,
+    this.showSummaryCards = true,
     this.firestore,
   });
 
@@ -40,7 +48,8 @@ class HRDeviceUnbindRequestsScreen extends StatefulWidget {
 class _HRDeviceUnbindRequestsScreenState
     extends State<HRDeviceUnbindRequestsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedStatusFilter = 'pending'; // 'pending', 'approved', 'rejected', 'all'
+  String _selectedStatusFilter =
+      'pending'; // 'pending', 'approved', 'rejected', 'all'
   String _searchQuery = '';
 
   @override
@@ -57,14 +66,17 @@ class _HRDeviceUnbindRequestsScreenState
     // TAS-735: scoped by role (an organization admin without a company used
     // to query `companyUID == ''`, which the rules refuse).
     final scopedQuery = DeviceUnbindRequestsScope.of(widget.hrDelegate).apply(
-      (widget.firestore ?? FirebaseFirestore.instance)
-          .collection('device_unbind_requests'),
+      (widget.firestore ?? FirebaseFirestore.instance).collection(
+        'device_unbind_requests',
+      ),
     );
     final Stream<QuerySnapshot<Map<String, dynamic>>>? requestsStream =
         scopedQuery?.snapshots();
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLowest,
+      backgroundColor: !widget.showSummaryCards
+          ? colorScheme.surface
+          : colorScheme.surfaceContainerLowest,
       appBar: widget.showAppBar
           ? AppBar(
               titleSpacing: 0,
@@ -73,7 +85,7 @@ class _HRDeviceUnbindRequestsScreenState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'طلبات فك وربط الأجهزة',
+                    AppLocalizations.of(context)!.hrShellDevicesTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -85,23 +97,23 @@ class _HRDeviceUnbindRequestsScreenState
                     widget.hrDelegate.companyName.isNotEmpty
                         ? widget.hrDelegate.companyName
                         : widget.hrDelegate.organizationName,
-                    style: HrFont.labelSmallOf(context)?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: HrFont.labelSmallOf(
+                      context,
+                    )?.copyWith(color: colorScheme.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'تحديث',
-            onPressed: () => setState(() {}),
-          ),
-          const SizedBox(width: 8),
-        ],
-      )
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: 'تحديث',
+                  onPressed: () => setState(() {}),
+                ),
+                const SizedBox(width: 8),
+              ],
+            )
           : null,
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: requestsStream,
@@ -133,10 +145,7 @@ class _HRDeviceUnbindRequestsScreenState
           final docs = snapshot.data?.docs ?? [];
           final allRequests = docs.map((d) {
             final data = d.data();
-            return {
-              'docId': d.id,
-              ...data,
-            };
+            return {'docId': d.id, ...data};
           }).toList();
 
           // Sort descending by creation date
@@ -149,12 +158,15 @@ class _HRDeviceUnbindRequestsScreenState
             return 0;
           });
 
-          final pendingCount =
-              allRequests.where((r) => r['status'] == 'pending').length;
-          final approvedCount =
-              allRequests.where((r) => r['status'] == 'approved').length;
-          final rejectedCount =
-              allRequests.where((r) => r['status'] == 'rejected').length;
+          final pendingCount = allRequests
+              .where((r) => r['status'] == 'pending')
+              .length;
+          final approvedCount = allRequests
+              .where((r) => r['status'] == 'approved')
+              .length;
+          final rejectedCount = allRequests
+              .where((r) => r['status'] == 'rejected')
+              .length;
 
           // Filter by status and search
           final filteredRequests = allRequests.where((req) {
@@ -167,12 +179,15 @@ class _HRDeviceUnbindRequestsScreenState
             if (_searchQuery.isNotEmpty) {
               final q = _searchQuery.toLowerCase();
               final name = (req['delegateName'] ?? '').toString().toLowerCase();
-              final phone =
-                  (req['delegatePhone'] ?? '').toString().toLowerCase();
-              final bDev =
-                  (req['boundDeviceModel'] ?? '').toString().toLowerCase();
-              final rDev =
-                  (req['requestedDeviceModel'] ?? '').toString().toLowerCase();
+              final phone = (req['delegatePhone'] ?? '')
+                  .toString()
+                  .toLowerCase();
+              final bDev = (req['boundDeviceModel'] ?? '')
+                  .toString()
+                  .toLowerCase();
+              final rDev = (req['requestedDeviceModel'] ?? '')
+                  .toString()
+                  .toLowerCase();
               if (!name.contains(q) &&
                   !phone.contains(q) &&
                   !bDev.contains(q) &&
@@ -187,107 +202,113 @@ class _HRDeviceUnbindRequestsScreenState
           return Column(
             children: [
               // ── 1. Status Filter Cards (2x2 Grid on Mobile, 4 columns on Desktop) ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth >= 768;
+              if (widget.showSummaryCards)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth >= 768;
 
-                    final pendingCard = _buildFilterCard(
-                      statusKey: 'pending',
-                      title: 'قيد المراجعة',
-                      value: '$pendingCount',
-                      subtitle: pendingCount > 0
-                          ? 'تحتاج إجراء من الإدارة'
-                          : 'لا توجد طلبات معلقة',
-                      icon: Icons.hourglass_top_rounded,
-                      color: pendingCount > 0
-                          ? HrStatusColors.of(context).warning
-                          : colorScheme.outline,
-                      colorScheme: colorScheme,
-                      theme: theme,
-                    );
-
-                    final approvedCard = _buildFilterCard(
-                      statusKey: 'approved',
-                      title: 'المعتمدة',
-                      value: '$approvedCount',
-                      subtitle: 'تمت الموافقة وفك الربط',
-                      icon: Icons.check_circle_rounded,
-                      color: HrStatusColors.of(context).success,
-                      colorScheme: colorScheme,
-                      theme: theme,
-                    );
-
-                    final rejectedCard = _buildFilterCard(
-                      statusKey: 'rejected',
-                      title: 'المرفوضة',
-                      value: '$rejectedCount',
-                      subtitle: 'تم رفض طلب الفك',
-                      icon: Icons.cancel_outlined,
-                      color: rejectedCount > 0
-                          ? HrStatusColors.of(context).danger
-                          : colorScheme.outline,
-                      colorScheme: colorScheme,
-                      theme: theme,
-                    );
-
-                    final allCard = _buildFilterCard(
-                      statusKey: 'all',
-                      title: 'الكل',
-                      value: '${allRequests.length}',
-                      subtitle: 'إجمالي الطلبات المسجلة',
-                      icon: Icons.devices_rounded,
-                      color: colorScheme.primary,
-                      colorScheme: colorScheme,
-                      theme: theme,
-                    );
-
-                    if (isWide) {
-                      return IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: pendingCard),
-                            const SizedBox(width: 8),
-                            Expanded(child: approvedCard),
-                            const SizedBox(width: 8),
-                            Expanded(child: rejectedCard),
-                            const SizedBox(width: 8),
-                            Expanded(child: allCard),
-                          ],
-                        ),
+                      final pendingCard = _buildFilterCard(
+                        statusKey: 'pending',
+                        title: 'قيد المراجعة',
+                        value: '$pendingCount',
+                        subtitle: pendingCount > 0
+                            ? 'تحتاج إجراء من الإدارة'
+                            : 'لا توجد طلبات معلقة',
+                        icon: Icons.hourglass_top_rounded,
+                        color: pendingCount > 0
+                            ? HrStatusColors.of(context).warning
+                            : colorScheme.outline,
+                        colorScheme: colorScheme,
+                        theme: theme,
                       );
-                    }
 
-                    // Mobile: 2x2 Grid (No horizontal scrolling)
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: pendingCard),
-                            const SizedBox(width: 8),
-                            Expanded(child: approvedCard),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(child: rejectedCard),
-                            const SizedBox(width: 8),
-                            Expanded(child: allCard),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
+                      final approvedCard = _buildFilterCard(
+                        statusKey: 'approved',
+                        title: 'المعتمدة',
+                        value: '$approvedCount',
+                        subtitle: 'تمت الموافقة وفك الربط',
+                        icon: Icons.check_circle_rounded,
+                        color: HrStatusColors.of(context).success,
+                        colorScheme: colorScheme,
+                        theme: theme,
+                      );
+
+                      final rejectedCard = _buildFilterCard(
+                        statusKey: 'rejected',
+                        title: 'المرفوضة',
+                        value: '$rejectedCount',
+                        subtitle: 'تم رفض طلب الفك',
+                        icon: Icons.cancel_outlined,
+                        color: rejectedCount > 0
+                            ? HrStatusColors.of(context).danger
+                            : colorScheme.outline,
+                        colorScheme: colorScheme,
+                        theme: theme,
+                      );
+
+                      final allCard = _buildFilterCard(
+                        statusKey: 'all',
+                        title: 'الكل',
+                        value: '${allRequests.length}',
+                        subtitle: 'إجمالي الطلبات المسجلة',
+                        icon: Icons.devices_rounded,
+                        color: colorScheme.primary,
+                        colorScheme: colorScheme,
+                        theme: theme,
+                      );
+
+                      if (isWide) {
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: pendingCard),
+                              const SizedBox(width: 8),
+                              Expanded(child: approvedCard),
+                              const SizedBox(width: 8),
+                              Expanded(child: rejectedCard),
+                              const SizedBox(width: 8),
+                              Expanded(child: allCard),
+                            ],
+                          ),
+                        );
+                      }
+
+                      // Mobile: 2x2 Grid (No horizontal scrolling)
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: pendingCard),
+                              const SizedBox(width: 8),
+                              Expanded(child: approvedCard),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(child: rejectedCard),
+                              const SizedBox(width: 8),
+                              Expanded(child: allCard),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
 
               // ── 2. Unified Search Toolbar ──
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  widget.showSummaryCards ? 4 : 12,
+                  16,
+                  widget.showSummaryCards ? 12 : 8,
+                ),
                 child: SizedBox(
                   height: 44,
                   child: TextField(
@@ -300,10 +321,12 @@ class _HRDeviceUnbindRequestsScreenState
                     ),
                     decoration: InputDecoration(
                       hintText: 'بحث باسم المندوب أو الهاتف أو نوع الجهاز...',
-                      hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant
-                            .withValues(alpha: 0.7),
-                      ),
+                      hintStyle: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            ),
+                          ),
                       prefixIcon: Icon(
                         Icons.search_rounded,
                         size: 19,
@@ -311,7 +334,9 @@ class _HRDeviceUnbindRequestsScreenState
                       ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
-                            tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).clearButtonTooltip,
                               icon: const Icon(Icons.clear_rounded, size: 16),
                               onPressed: () {
                                 _searchController.clear();
@@ -329,28 +354,50 @@ class _HRDeviceUnbindRequestsScreenState
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(HrRadius.pill),
                         borderSide: BorderSide(
-                          color:
-                              colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.35,
+                          ),
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(HrRadius.pill),
                         borderSide: BorderSide(
-                          color:
-                              colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.35,
+                          ),
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(HrRadius.pill),
-                        borderSide:
-                            BorderSide(color: colorScheme.primary, width: 1.5),
+                        borderSide: BorderSide(
+                          color: colorScheme.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
 
-              const Divider(height: 1),
+              if (widget.showSummaryCards)
+                const Divider(height: 1)
+              else
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: StatusCountFilter(
+                      selected: _selectedStatusFilter,
+                      onSelected: (val) =>
+                          setState(() => _selectedStatusFilter = val),
+                      pending: pendingCount,
+                      approved: approvedCount,
+                      rejected: rejectedCount,
+                      all: allRequests.length,
+                    ),
+                  ),
+                ),
 
               // ── Requests List ──
               Expanded(
@@ -469,10 +516,7 @@ class _HRDeviceUnbindRequestsScreenState
             // Header Row: Avatar, Name, Phone & Status
             Row(
               children: [
-                AppAvatar(
-                  fallbackText: name,
-                  radius: 20,
-                ),
+                AppAvatar(fallbackText: name, radius: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -540,8 +584,9 @@ class _HRDeviceUnbindRequestsScreenState
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.35),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 borderRadius: BorderRadius.circular(HrRadius.card),
               ),
               child: Column(
@@ -556,16 +601,15 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 6),
                       Text(
                         'الجهاز الحالي المقترن: ',
-                        style: HrFont.labelSmallOf(context)?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: HrFont.labelSmallOf(
+                          context,
+                        )?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                       Expanded(
                         child: Text(
                           boundDevice,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -582,17 +626,18 @@ class _HRDeviceUnbindRequestsScreenState
                       const SizedBox(width: 6),
                       Text(
                         'الجهاز الجديد المطلوب: ',
-                        style: HrFont.labelSmallOf(context)?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: HrFont.labelSmallOf(
+                          context,
+                        )?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                       Expanded(
                         child: Text(
                           reqDevice,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.primary,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.primary,
+                              ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -611,15 +656,16 @@ class _HRDeviceUnbindRequestsScreenState
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.2),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.2,
+                  ),
                   borderRadius: BorderRadius.circular(HrRadius.chip),
                 ),
                 child: Text(
                   'سبب الطلب: $reason',
-                  style: HrFont.labelSmallOf(context)?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  style: HrFont.labelSmallOf(
+                    context,
+                  )?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
             ],
@@ -655,9 +701,9 @@ class _HRDeviceUnbindRequestsScreenState
                 alignment: AlignmentDirectional.centerEnd,
                 child: Text(
                   'تاريخ الطلب: $reqDateStr',
-                  style: HrFont.labelSmallOf(context)?.copyWith(
-                    color: colorScheme.outline,
-                  ),
+                  style: HrFont.labelSmallOf(
+                    context,
+                  )?.copyWith(color: colorScheme.outline),
                 ),
               ),
             ],
@@ -718,12 +764,12 @@ class _HRDeviceUnbindRequestsScreenState
   Future<void> _approveRequest(Map<String, dynamic> requestData) async {
     final requestId = requestData['docId']?.toString() ?? '';
     final delegateUid = requestData['delegateUid']?.toString() ?? '';
-    final delegateName =
-        requestData['delegateName']?.toString() ?? 'المندوب';
-    final orgId = requestData['organizationUID']?.toString() ??
+    final delegateName = requestData['delegateName']?.toString() ?? 'المندوب';
+    final orgId =
+        requestData['organizationUID']?.toString() ??
         widget.hrDelegate.organizationUID;
-    final compId = requestData['companyUID']?.toString() ??
-        widget.hrDelegate.companyUID;
+    final compId =
+        requestData['companyUID']?.toString() ?? widget.hrDelegate.companyUID;
 
     // TAS-603: one M3 confirmation (C-27): AlertDialog with text buttons,
     // the confirm named after its result. HR web keeps its adaptive sheet.
@@ -768,11 +814,17 @@ class _HRDeviceUnbindRequestsScreenState
       );
 
       if (mounted) {
-        showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
+        showTashilSnackBar(
+          context,
+          'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح',
+        );
       }
     } on UnbindRequestClosedException {
       if (mounted) {
-        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
+        showTashilSnackBar(
+          context,
+          DeviceUnbindLabels.of(context).requestClosed,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -784,8 +836,7 @@ class _HRDeviceUnbindRequestsScreenState
   Future<void> _rejectRequest(Map<String, dynamic> requestData) async {
     final requestId = requestData['docId']?.toString() ?? '';
     final delegateUid = requestData['delegateUid']?.toString() ?? '';
-    final delegateName =
-        requestData['delegateName']?.toString() ?? 'المندوب';
+    final delegateName = requestData['delegateName']?.toString() ?? 'المندوب';
 
     final reasonController = TextEditingController();
     final bool? confirm = WebRuntimePolicy.isWeb
@@ -839,11 +890,17 @@ class _HRDeviceUnbindRequestsScreenState
       );
 
       if (mounted) {
-        showTashilSnackBar(context, 'تم رفض طلب فك ارتباط جهاز "$delegateName"');
+        showTashilSnackBar(
+          context,
+          'تم رفض طلب فك ارتباط جهاز "$delegateName"',
+        );
       }
     } on UnbindRequestClosedException {
       if (mounted) {
-        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
+        showTashilSnackBar(
+          context,
+          DeviceUnbindLabels.of(context).requestClosed,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -892,9 +949,9 @@ class _HRDeviceUnbindRequestsScreenState
         'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
         'سيتم إلغاء قفل الجهاز القديم، وإشعار المندوب ليتمكن من الدخول من جهازه الجديد.',
         style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-              height: 1.5,
-            ),
+          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+          height: 1.5,
+        ),
       ),
       actions: (ctx) => [
         TextButton(
@@ -1026,8 +1083,9 @@ class _HRDeviceUnbindRequestsScreenState
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w600,
                       color: isSelected
                           ? selectedFg
                           : colorScheme.onSurfaceVariant,

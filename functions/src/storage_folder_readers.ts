@@ -12,7 +12,7 @@
  * calls syncFolderReaders for the folders that exist today.
  */
 import * as functions from "firebase-functions/v1";
-import * as admin from "firebase-admin";
+import {FieldPath, getFirestore} from "firebase-admin/firestore";
 import {FieldValue} from "firebase-admin/firestore";
 import {
   computeFolderReaders,
@@ -75,7 +75,7 @@ export async function syncFolderReaders(
 async function syncLogged(folderId: string, source: string): Promise<null> {
   if (!folderId || folderId.includes("/")) return null;
   try {
-    const r = await syncFolderReaders(admin.firestore(), folderId);
+    const r = await syncFolderReaders(getFirestore(), folderId);
     if (r.truncated) functions.logger.warn("syncFolderReaders truncated", {folderId, source});
   } catch (e) {
     functions.logger.error("syncFolderReaders failed", {folderId, source, message: String(e)});
@@ -161,7 +161,7 @@ export async function processReaderJobPage(
   const field = job.field === "organizationId" ? "organizationId" : "organizationUID";
   const startCursor = typeof job.cursor === "string" && job.cursor ? job.cursor : null;
   let q = db.collection("delegate_requests").where(field, "==", String(job.org))
-    .orderBy(admin.firestore.FieldPath.documentId()).select().limit(READER_JOB_PAGE);
+    .orderBy(FieldPath.documentId()).select().limit(READER_JOB_PAGE);
   if (startCursor) q = q.startAfter(startCursor);
   const docs = (await q.get()).docs;
   // Grok review: one folder that keeps failing must not block the job; the
@@ -249,7 +249,7 @@ export const syncFreeChainFolderReaders = retrying.firestore
     const before = list(change.before.data());
     const after = list(change.after.data());
     const changed = [...before, ...after].filter((o) => before.has(o) !== after.has(o));
-    await queueFreeChainJobs(admin.firestore(), context.eventId, changed);
+    await queueFreeChainJobs(getFirestore(), context.eventId, changed);
     return null;
   });
 
@@ -263,7 +263,7 @@ export const processStorageReaderJob = functions
     // Each run handles one page and updates the job, which triggers the next.
     // At-least-once delivery may run a page twice; the sync is idempotent.
     // Finished jobs stay as an audit trail (small docs, one per chain change).
-    await processReaderJobPage(admin.firestore(), String(context.params.jobId), {
+    await processReaderJobPage(getFirestore(), String(context.params.jobId), {
       eventAgeMs: Date.now() - Date.parse(context.timestamp),
     });
     return null;

@@ -16,37 +16,37 @@ import 'package:material_ui/material_ui.dart';
 /// ☰ at the start (right in RTL) opens a modal navigation rail, the bell
 /// stays at the end, no photo, the name with «مشرف الشركة» under it.
 Delegate _person(UserRole role) => Delegate(
-      uid: 'seed-fake-supervisor-x',
-      firstName: 'مشرف',
-      middleName: '',
-      lastName: 'تجريبي',
-      fullName: 'مشرف تجريبي',
-      nationalityID: '',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000005',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      paymentAmount: 0,
-      birthDate: DateTime(1990),
-      organizationUID: 'org',
-      organizationName: 'Fake Org',
-      companyUID: 'co',
-      companyName: 'Fake Co',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: 'seed',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      version: 1,
-      documents: const [],
-      role: role,
-    );
+  uid: 'seed-fake-supervisor-x',
+  firstName: 'مشرف',
+  middleName: '',
+  lastName: 'تجريبي',
+  fullName: 'مشرف تجريبي',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000005',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  paymentAmount: 0,
+  birthDate: DateTime(1990),
+  organizationUID: 'org',
+  organizationName: 'Fake Org',
+  companyUID: 'co',
+  companyName: 'Fake Co',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
 
 void main() {
   final l10n = AppLocalizationsAr();
@@ -83,6 +83,17 @@ void main() {
       ]);
     });
 
+    test('«شرح التطبيق» under the profile, with its new count (TAS-1106)', () {
+      expect(values[1], 'help_videos');
+      SupervisorMenuEntry help(int n) => companySupervisorMenuEntries(
+        delegate: supervisor,
+        l10n: l10n,
+        newHelpVideos: n,
+      ).firstWhere((e) => e.value == 'help_videos');
+      expect(help(0).badge, isNull);
+      expect(help(2).badge, 2);
+    });
+
     test('no entry repeats a bottom tab (Grok TAS-657 note 4)', () {
       expect(values, isNot(contains('hr_attendance')));
       expect(values, isNot(contains('leaves_and_excuses')));
@@ -90,28 +101,58 @@ void main() {
 
     test('keeps the old popup values for the supervisor', () {
       for (final v in [
-        'delegate_subscriptions',
         'delegate_tracking',
         'monthly_payroll',
         'device_unbind_requests',
-        'anti_fraud',
         'field_photos',
-        'attendance_adjustments',
         'tasks',
-        'supervisor_photo_permissions',
-        'penalty_rules_catalog',
       ]) {
         expect(values, contains(v), reason: v);
       }
       expect(values.toSet().length, values.length, reason: 'no duplicates');
     });
 
+    test('TAS-1129: merged screens have one entry each', () {
+      expect(values, isNot(contains('delegate_subscriptions')));
+      expect(values, isNot(contains('anti_fraud')));
+      expect(values, contains('device_unbind_requests'));
+      expect(
+        companySupervisorTabs(
+          l10n,
+          pendingLeaves: 1,
+          pendingSubscriptions: 2,
+        ).last.badge,
+        3,
+      );
+    });
+
+    test('TAS-1130: «نظام الصور» and «سجل الحضور» have one entry each', () {
+      expect(values, isNot(contains('supervisor_photo_permissions')));
+      expect(values, isNot(contains('attendance_adjustments')));
+      expect(
+        companySupervisorMenuEntries(
+          delegate: supervisor,
+          l10n: l10n,
+        ).firstWhere((e) => e.value == 'field_photos').label,
+        l10n.supervisorPhotosTitle,
+      );
+      expect(
+        companySupervisorTabs(l10n)[2].label,
+        l10n.supervisorAttendanceLog,
+      );
+    });
+
+    test('no fines catalog for the company supervisor (TAS-1117)', () {
+      expect(values, isNot(contains('penalty_rules_catalog')));
+      expect(values, contains('penalties_management'));
+    });
+
     test('pending counts: badge only when above 0', () {
       SupervisorMenuEntry unbind(int n) => companySupervisorMenuEntries(
-            delegate: supervisor,
-            l10n: l10n,
-            pendingUnbinds: n,
-          ).firstWhere((e) => e.value == 'device_unbind_requests');
+        delegate: supervisor,
+        l10n: l10n,
+        pendingUnbinds: n,
+      ).firstWhere((e) => e.value == 'device_unbind_requests');
       expect(unbind(0).badge, isNull);
       expect(unbind(3).badge, 3);
       expect(companySupervisorTabs(l10n, pendingLeaves: 2).last.badge, 2);

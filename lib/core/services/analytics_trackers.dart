@@ -13,7 +13,6 @@ import 'package:delegate_app/features/attendance/domain/entities/attendance_sync
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
-import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// TAS-683: turns bloc transitions, router changes and the update gate into
 /// Analytics calls. Read-only: nothing here changes login, attendance,
@@ -209,10 +208,6 @@ void trackBlocTransition(Object bloc, Transition transition) {
       AnalyticsService.setUserContext(
         role: d.role.name,
         companyId: d.companyUID,
-        // Until the marketing screen sends the real value
-        // (setPrivateLabel, kept until sign-out): only super admin always
-        // has private-label access.
-        privateLabel: d.role == UserRole.superAdmin,
       );
     } else if (next is AuthUnauthenticated &&
         (next.fromLogout || current is AuthAuthenticated)) {

@@ -100,67 +100,67 @@ class PhoneChangeOtpClient {
     final verifying = target.then((a) {
       if (getAuth != null) _probe = a;
       return a.verifyPhoneNumber(
-      phoneNumber: e164Phone,
-      forceResendingToken: resend ? _resendToken : null,
-      verificationCompleted: (credential) async {
-        callbackStarted = true;
-        // A typed code may be applying: wait for it. If it failed, this
-        // credential (already verified by Android) is still used.
-        // No await when nothing runs, so the next apply starts in this turn.
-        if (_applyInFlight != null) await _waitForApply();
-        if (_cancelled || stale()) {
-          finish(PhoneChangeSendResult.sent);
-          return;
-        }
-        if (_applied) {
-          // Already on the user: no second link; the sheet's single-flight
-          // confirm decides whether the server still needs a call.
-          onAutoVerified();
-          finish(PhoneChangeSendResult.verified);
-          return;
-        }
-        try {
-          await _applyOnce(credential, e164Phone);
-          if (stale()) {
-            // A send to another number started while this one was applying:
-            // the pending request is not this number, so no server confirm.
+        phoneNumber: e164Phone,
+        forceResendingToken: resend ? _resendToken : null,
+        verificationCompleted: (credential) async {
+          callbackStarted = true;
+          // A typed code may be applying: wait for it. If it failed, this
+          // credential (already verified by Android) is still used.
+          // No await when nothing runs, so the next apply starts in this turn.
+          if (_applyInFlight != null) await _waitForApply();
+          if (_cancelled || stale()) {
             finish(PhoneChangeSendResult.sent);
             return;
           }
-          // Even if the sheet closed meanwhile: the phone is on Auth now (or,
-          // on the probe app, its token is kept and the server moves the
-          // number), so the server confirm must still run (the sheet does it
-          // without UI).
-          onAutoVerified();
-          finish(PhoneChangeSendResult.verified);
-        } on FirebaseAuthException catch (e) {
+          if (_applied) {
+            // Already on the user: no second link; the sheet's single-flight
+            // confirm decides whether the server still needs a call.
+            onAutoVerified();
+            finish(PhoneChangeSendResult.verified);
+            return;
+          }
+          try {
+            await _applyOnce(credential, e164Phone);
+            if (stale()) {
+              // A send to another number started while this one was applying:
+              // the pending request is not this number, so no server confirm.
+              finish(PhoneChangeSendResult.sent);
+              return;
+            }
+            // Even if the sheet closed meanwhile: the phone is on Auth now (or,
+            // on the probe app, its token is kept and the server moves the
+            // number), so the server confirm must still run (the sheet does it
+            // without UI).
+            onAutoVerified();
+            finish(PhoneChangeSendResult.verified);
+          } on FirebaseAuthException catch (e) {
+            fail(e.code);
+          } catch (_) {
+            fail('unknown');
+          }
+        },
+        verificationFailed: (e) {
+          callbackStarted = true;
+          if (stale()) {
+            finish(PhoneChangeSendResult.failed);
+            return;
+          }
           fail(e.code);
-        } catch (_) {
-          fail('unknown');
-        }
-      },
-      verificationFailed: (e) {
-        callbackStarted = true;
-        if (stale()) {
-          finish(PhoneChangeSendResult.failed);
-          return;
-        }
-        fail(e.code);
-      },
-      codeSent: (verificationId, resendToken) {
-        callbackStarted = true;
-        if (!stale()) {
-          _verificationId = verificationId;
-          _resendToken = resendToken;
-        }
-        finish(PhoneChangeSendResult.sent);
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        callbackStarted = true;
-        if (!stale()) _verificationId ??= verificationId;
-        finish(PhoneChangeSendResult.sent);
-      },
-    );
+        },
+        codeSent: (verificationId, resendToken) {
+          callbackStarted = true;
+          if (!stale()) {
+            _verificationId = verificationId;
+            _resendToken = resendToken;
+          }
+          finish(PhoneChangeSendResult.sent);
+        },
+        codeAutoRetrievalTimeout: (verificationId) {
+          callbackStarted = true;
+          if (!stale()) _verificationId ??= verificationId;
+          finish(PhoneChangeSendResult.sent);
+        },
+      );
     });
     // TAS-919 (same guard as TAS-897 in firebase_phone_otp.dart):
     // verifyPhoneNumber itself can fail before any callback ends this send;
@@ -233,7 +233,9 @@ class PhoneChangeOtpClient {
     }
     final user = auth.currentUser;
     if (user == null) throw FirebaseAuthException(code: 'user-not-found');
-    final hasPhone = user.providerData.any((p) => p.providerId == PhoneAuthProvider.PROVIDER_ID);
+    final hasPhone = user.providerData.any(
+      (p) => p.providerId == PhoneAuthProvider.PROVIDER_ID,
+    );
     if (hasPhone) {
       await user.updatePhoneNumber(credential);
     } else {

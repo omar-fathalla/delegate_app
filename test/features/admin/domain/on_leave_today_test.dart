@@ -18,17 +18,16 @@ void main() {
     DateTime? end,
     String companyUID = 'co1',
     String organizationUID = 'org1',
-  }) =>
-      {
-        'delegateUid': uid,
-        'status': status,
-        'isHourly': hourly,
-        'type': 'annual',
-        'startDate': Timestamp.fromDate(start ?? DateTime(2026, 12, 7)),
-        'endDate': Timestamp.fromDate(end ?? DateTime(2026, 12, 7)),
-        'companyUID': companyUID,
-        'organizationUID': organizationUID,
-      };
+  }) => {
+    'delegateUid': uid,
+    'status': status,
+    'isHourly': hourly,
+    'type': 'annual',
+    'startDate': Timestamp.fromDate(start ?? DateTime(2026, 12, 7)),
+    'endDate': Timestamp.fromDate(end ?? DateTime(2026, 12, 7)),
+    'companyUID': companyUID,
+    'organizationUID': organizationUID,
+  };
 
   group('delegatesOnFullDayLeave', () {
     test('approved full-day leave covering today counts', () {
@@ -38,9 +37,21 @@ void main() {
     test('a range that covers today counts, first and last day included', () {
       expect(
         delegatesOnFullDayLeave([
-          leave(uid: 'a', start: DateTime(2026, 12, 5), end: DateTime(2026, 12, 9)),
-          leave(uid: 'b', start: DateTime(2026, 12, 7, 9), end: DateTime(2026, 12, 8)),
-          leave(uid: 'c', start: DateTime(2026, 12, 6), end: DateTime(2026, 12, 7, 0, 1)),
+          leave(
+            uid: 'a',
+            start: DateTime(2026, 12, 5),
+            end: DateTime(2026, 12, 9),
+          ),
+          leave(
+            uid: 'b',
+            start: DateTime(2026, 12, 7, 9),
+            end: DateTime(2026, 12, 8),
+          ),
+          leave(
+            uid: 'c',
+            start: DateTime(2026, 12, 6),
+            end: DateTime(2026, 12, 7, 0, 1),
+          ),
         ], today),
         {'a', 'b', 'c'},
       );
@@ -52,8 +63,16 @@ void main() {
           leave(uid: 'p', status: 'pending'),
           leave(uid: 'r', status: 'rejected'),
           leave(uid: 'h', hourly: true),
-          leave(uid: 'y', start: DateTime(2026, 12, 6), end: DateTime(2026, 12, 6)),
-          leave(uid: 't', start: DateTime(2026, 12, 8), end: DateTime(2026, 12, 10)),
+          leave(
+            uid: 'y',
+            start: DateTime(2026, 12, 6),
+            end: DateTime(2026, 12, 6),
+          ),
+          leave(
+            uid: 't',
+            start: DateTime(2026, 12, 8),
+            end: DateTime(2026, 12, 10),
+          ),
           {...leave(uid: ''), 'delegateUid': ''},
         ], today),
         isEmpty,
@@ -126,32 +145,48 @@ void main() {
 
     test('company scope (company supervisor)', () async {
       expect(
-        await loadTodayOnLeaveDelegateIds(db,
-            organizationUID: '', companyUID: 'co1', now: today),
+        await loadTodayOnLeaveDelegateIds(
+          db,
+          organizationUID: '',
+          companyUID: 'co1',
+          now: today,
+        ),
         {'d1', 'd3'},
       );
     });
 
     test('chain + company scope (org admin of a company)', () async {
       expect(
-        await loadTodayOnLeaveDelegateIds(db,
-            organizationUID: 'org1', companyUID: 'co1', now: today),
+        await loadTodayOnLeaveDelegateIds(
+          db,
+          organizationUID: 'org1',
+          companyUID: 'co1',
+          now: today,
+        ),
         {'d1'},
       );
     });
 
     test('chain scope', () async {
       expect(
-        await loadTodayOnLeaveDelegateIds(db,
-            organizationUID: 'org1', companyUID: '', now: today),
+        await loadTodayOnLeaveDelegateIds(
+          db,
+          organizationUID: 'org1',
+          companyUID: '',
+          now: today,
+        ),
         {'d1', 'd2'},
       );
     });
 
     test('no scope reads nothing', () async {
       expect(
-        await loadTodayOnLeaveDelegateIds(db,
-            organizationUID: '', companyUID: '', now: today),
+        await loadTodayOnLeaveDelegateIds(
+          db,
+          organizationUID: '',
+          companyUID: '',
+          now: today,
+        ),
         isEmpty,
       );
     });
@@ -162,15 +197,15 @@ void main() {
     final dubaiMidnight9 = DateTime.utc(2026, 12, 8, 20);
     final nowUtc = DateTime.utc(2026, 12, 9, 5, 7); // 07:07 Cairo, 09:07 Dubai
     Map<String, dynamic> dubaiLeave() => {
-          'delegateUid': 'priya',
-          'status': 'approved',
-          'isHourly': false,
-          'type': 'annual',
-          'startDate': Timestamp.fromDate(dubaiMidnight9),
-          'endDate': Timestamp.fromDate(dubaiMidnight9),
-          'companyUID': 'serco',
-          'organizationUID': 't2',
-        };
+      'delegateUid': 'priya',
+      'status': 'approved',
+      'isHourly': false,
+      'type': 'annual',
+      'startDate': Timestamp.fromDate(dubaiMidnight9),
+      'endDate': Timestamp.fromDate(dubaiMidnight9),
+      'companyUID': 'serco',
+      'organizationUID': 't2',
+    };
 
     test('a Dubai one-day leave is today in Asia/Dubai', () {
       expect(
@@ -189,10 +224,9 @@ void main() {
     test('loader reads the AED company as Dubai', () async {
       final fs = FakeFirebaseFirestore();
       await fs.collection('leave_requests').doc('l1').set(dubaiLeave());
-      await fs
-          .collection('company_payroll_configs')
-          .doc('serco')
-          .set({'currency': 'AED'});
+      await fs.collection('company_payroll_configs').doc('serco').set({
+        'currency': 'AED',
+      });
       final ids = await loadTodayOnLeaveDelegateIds(
         fs,
         organizationUID: '',

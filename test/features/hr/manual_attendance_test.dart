@@ -207,8 +207,9 @@ void main() {
       await tester.tap(
         find
             .text(
-              MaterialLocalizations.of(tester.element(find.byType(Dialog).last))
-                  .okButtonLabel,
+              MaterialLocalizations.of(
+                tester.element(find.byType(Dialog).last),
+              ).okButtonLabel,
             )
             .last,
       );

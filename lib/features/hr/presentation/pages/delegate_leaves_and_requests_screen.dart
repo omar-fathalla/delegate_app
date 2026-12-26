@@ -31,6 +31,8 @@ import 'package:delegate_app/features/hr/domain/services/leave_notification_targ
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/request_duration.dart';
+import 'package:delegate_app/features/hr/data/attendance_regularization.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/attendance_regularization_widgets.dart';
 
 class DelegateLeavesAndRequestsScreen extends StatefulWidget {
   final Delegate delegate;
@@ -47,19 +49,81 @@ class DelegateLeavesAndRequestsScreen extends StatefulWidget {
       _DelegateLeavesAndRequestsScreenState();
 }
 
-/// Live count of the delegate's pending requests (the «طلباتي» tab badge).
-Stream<int> pendingRequestsCount(Delegate d) => FirebaseFirestore.instance
-    .collection('leave_requests')
-    .where('companyUID', isEqualTo: d.companyUID)
-    .where('delegateUid', isEqualTo: d.uid)
-    .where('status', isEqualTo: 'pending')
-    .snapshots()
-    .map((s) => s.size);
+/// Live count of the delegate's pending requests (the «طلباتي» tab badge):
+/// leaves and excuses plus attendance corrections (TAS-1104).
+Stream<int> pendingRequestsCount(Delegate d) => sumPendingCounts(
+  FirebaseFirestore.instance
+      .collection('leave_requests')
+      .where('companyUID', isEqualTo: d.companyUID)
+      .where('delegateUid', isEqualTo: d.uid)
+      .where('status', isEqualTo: 'pending')
+      .snapshots()
+      .map((s) => s.size),
+  pendingRegularizationCount(d),
+);
+
+/// TAS-1104: the sum of two live counts. An error on [corrections] counts
+/// as 0 (the leaves badge keeps working); an error on [leaves] is passed on.
+Stream<int> sumPendingCounts(Stream<int> leaves, Stream<int> corrections) {
+  late StreamController<int> c;
+  StreamSubscription<int>? a;
+  StreamSubscription<int>? b;
+  var x = 0;
+  var y = 0;
+  var gotLeaves = false;
+  void emit() {
+    if (gotLeaves) c.add(x + y);
+  }
+
+  c = StreamController<int>(
+    onListen: () {
+      a = leaves.listen((v) {
+        x = v;
+        gotLeaves = true;
+        emit();
+      }, onError: (Object e, StackTrace st) => c.addError(e, st));
+      b = corrections.listen(
+        (v) {
+          y = v;
+          emit();
+        },
+        onError: (Object _) {
+          y = 0;
+          emit();
+        },
+      );
+    },
+    onCancel: () async {
+      await a?.cancel();
+      await b?.cancel();
+    },
+  );
+  return c.stream;
+}
 
 class _DelegateLeavesAndRequestsScreenState
     extends State<DelegateLeavesAndRequestsScreen>
     with ExtendedFabScroll {
   String _selectedStatusFilter = 'all'; // all, pending, approved, rejected
+
+  // TAS-1104: 0 = «تعديل الحضور», 1 = «الإجازات والأعذار» (opens here).
+  int _tab = 1;
+  late final AttendanceRegularizationApi _regApi =
+      FirebaseAttendanceRegularizationApi();
+  late final Stream<int> _pendingCorrections = _regApi
+      .watchOwn(widget.delegate.companyUID, widget.delegate.uid)
+      .map((l) => l.where((r) => r.isPending).length);
+
+  Future<void> _newRegularization() async {
+    final l10n = AppLocalizations.of(context)!;
+    final sent = await showRegularizationForm(
+      context,
+      delegate: widget.delegate,
+      api: _regApi,
+    );
+    if (sent && mounted) showTashilSnackBar(context, l10n.regSent);
+  }
+
   bool _isAnnualLeaveEnabled = false;
   int _annualLeaveQuota = 21; // الرصيد السنوي (21 يوم)
   int _currentRemainingBalance = 21;
@@ -151,13 +215,22 @@ class _DelegateLeavesAndRequestsScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final Widget fab = M3ExtendedFab(
-      key: const Key('newRequestFab'),
-      onPressed: () => _showCreateRequestDialog(context),
-      icon: Symbols.add_rounded,
-      label: AppLocalizations.of(context)!.newRequest,
-      extended: fabExtended,
-    );
+    // TAS-1104: on the «تعديل الحضور» tab the FAB asks for a correction.
+    final Widget fab = _tab == 0
+        ? M3ExtendedFab(
+            key: const Key('newRegularizationFab'),
+            onPressed: _newRegularization,
+            icon: Symbols.edit_calendar_rounded,
+            label: AppLocalizations.of(context)!.regNewRequest,
+            extended: fabExtended,
+          )
+        : M3ExtendedFab(
+            key: const Key('newRequestFab'),
+            onPressed: () => _showCreateRequestDialog(context),
+            icon: Symbols.add_rounded,
+            label: AppLocalizations.of(context)!.newRequest,
+            extended: fabExtended,
+          );
     final shellHosted = ShellFabHost.maybeOf(context) != null;
 
     return Scaffold(
@@ -179,8 +252,9 @@ class _DelegateLeavesAndRequestsScreenState
                     widget.delegate.companyName.isNotEmpty
                         ? widget.delegate.companyName
                         : widget.delegate.organizationName,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -194,194 +268,231 @@ class _DelegateLeavesAndRequestsScreenState
       floatingActionButton: shellHosted ? null : fab,
       body: ShellFab(
         fab: shellHosted ? fab : null,
-        child: NotificationListener<UserScrollNotification>(
-          onNotification: onFabScroll,
-          child: Builder(
-            builder: (context) {
-              if (!_leaveLoaded) {
-                return const Center(child: DelayedLoadingIndicator());
-              }
-
-              final docs = _leaveDocs;
-              final allLeaves = docs.map((d) {
-                final data = d.data();
-                return {'docId': d.id, ...data};
-              }).toList();
-
-              // Dual-layer client-side security filtering (Zero leakage)
-              allLeaves.removeWhere(
-                (item) =>
-                    (item['companyUID'] ?? '') != widget.delegate.companyUID ||
-                    (item['delegateUid'] ?? '') != widget.delegate.uid,
-              );
-
-              // Pending first (what still needs an answer), then the newest
-              // period first (user review 27 Nov 2026).
-              int rank(Map<String, dynamic> r) =>
-                  r['status'] == 'pending' ? 0 : 1;
-              Timestamp? when(Map<String, dynamic> r) {
-                final v = r['startDate'] ?? r['createdAt'];
-                return v is Timestamp ? v : null;
-              }
-
-              allLeaves.sort((a, b) {
-                final byStatus = rank(a).compareTo(rank(b));
-                if (byStatus != 0) return byStatus;
-                final aTime = when(a);
-                final bTime = when(b);
-                if (aTime != null && bTime != null) return bTime.compareTo(aTime);
-                return 0;
-              });
-
-              // حساب الإحصائيات
-              final pendingCount = allLeaves
-                  .where((r) => r['status'] == 'pending')
-                  .length;
-              final approvedCount = allLeaves
-                  .where((r) => r['status'] == 'approved')
-                  .length;
-              final rejectedCount = allLeaves
-                  .where((r) => r['status'] == 'rejected')
-                  .length;
-
-              // المقترح 5: احتساب رصيد الإجازات السنوي المستهلك والمتبقي للعام الحالي
-              final currentYear = DateTime.now().year;
-              // TAS-313: السنوية بس، بنفس تعريف مسير الرواتب.
-              final usedLeaveDaysThisYear =
-                  PayrollDayRules.usedAnnualLeaveDaysInYear(
-                    allLeaves,
-                    currentYear,
-                  );
-              final remainingBalance = (_annualLeaveQuota - usedLeaveDaysThisYear)
-                  .clamp(0, _annualLeaveQuota);
-              _currentRemainingBalance = remainingBalance;
-
-              // فلترة القائمة حسب التبويب
-              final filteredLeaves = allLeaves.where((req) {
-                final status = (req['status'] ?? 'pending').toString();
-                if (_selectedStatusFilter != 'all' &&
-                    status != _selectedStatusFilter) {
-                  return false;
+        child: RegularizationTabs(
+          correctionsLabel: AppLocalizations.of(context)!.regTabDelegate,
+          otherLabel: AppLocalizations.of(context)!.regTabLeaves,
+          pendingCount: _pendingCorrections,
+          onIndexChanged: (i) {
+            if (mounted && i != _tab) setState(() => _tab = i);
+          },
+          corrections: NotificationListener<UserScrollNotification>(
+            onNotification: onFabScroll,
+            child: ListView(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.page,
+                TashilSpacing.md,
+                TashilSpacing.page,
+                96,
+              ),
+              children: [
+                DelegateRegularizationSection(
+                  delegate: widget.delegate,
+                  api: _regApi,
+                  showHeader: false,
+                ),
+              ],
+            ),
+          ),
+          other: NotificationListener<UserScrollNotification>(
+            onNotification: onFabScroll,
+            child: Builder(
+              builder: (context) {
+                if (!_leaveLoaded) {
+                  return const Center(child: DelayedLoadingIndicator());
                 }
-                return true;
-              }).toList();
 
-              return M3Refresh(
-                onRefresh: _refresh,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    // ── 1. Leave Balance & KPI Summary Cards ──
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // كارت رصيد الإجازات السنوي أو كارت فترة التجربة (الإجازات الأسبوعية فقط)
-                            if (_isAnnualLeaveEnabled)
-                              _buildAnnualBalanceCard(
-                                usedDays: usedLeaveDaysThisYear,
-                                remainingDays: remainingBalance,
-                                totalQuota: _annualLeaveQuota,
-                                colorScheme: colorScheme,
-                              )
-                            else
-                              _buildProbationWeeklyLeavesCard(
-                                colorScheme: colorScheme,
-                                theme: theme,
-                                isArabic: isArabic,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                final docs = _leaveDocs;
+                final allLeaves = docs.map((d) {
+                  final data = d.data();
+                  return {'docId': d.id, ...data};
+                }).toList();
 
-                    // ── 2. Filter Button Group (مجموعة أزرار متصلة بدون سكرول) ──
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                          vertical: TashilSpacing.xs,
-                        ),
-                        child: _buildFilterButtonGroup(
-                          totalCount: allLeaves.length,
-                          pendingCount: pendingCount,
-                          approvedCount: approvedCount,
-                          rejectedCount: rejectedCount,
-                          colorScheme: colorScheme,
-                        ),
-                      ),
-                    ),
+                // Dual-layer client-side security filtering (Zero leakage)
+                allLeaves.removeWhere(
+                  (item) =>
+                      (item['companyUID'] ?? '') !=
+                          widget.delegate.companyUID ||
+                      (item['delegateUid'] ?? '') != widget.delegate.uid,
+                );
 
-                    // ── 3. List of Requests ──
-                    if (filteredLeaves.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(
+                // Pending first (what still needs an answer), then the newest
+                // period first (user review 27 Nov 2026).
+                int rank(Map<String, dynamic> r) =>
+                    r['status'] == 'pending' ? 0 : 1;
+                Timestamp? when(Map<String, dynamic> r) {
+                  final v = r['startDate'] ?? r['createdAt'];
+                  return v is Timestamp ? v : null;
+                }
+
+                allLeaves.sort((a, b) {
+                  final byStatus = rank(a).compareTo(rank(b));
+                  if (byStatus != 0) return byStatus;
+                  final aTime = when(a);
+                  final bTime = when(b);
+                  if (aTime != null && bTime != null)
+                    return bTime.compareTo(aTime);
+                  return 0;
+                });
+
+                // حساب الإحصائيات
+                final pendingCount = allLeaves
+                    .where((r) => r['status'] == 'pending')
+                    .length;
+                final approvedCount = allLeaves
+                    .where((r) => r['status'] == 'approved')
+                    .length;
+                final rejectedCount = allLeaves
+                    .where((r) => r['status'] == 'rejected')
+                    .length;
+
+                // المقترح 5: احتساب رصيد الإجازات السنوي المستهلك والمتبقي للعام الحالي
+                final currentYear = DateTime.now().year;
+                // TAS-313: السنوية بس، بنفس تعريف مسير الرواتب.
+                final usedLeaveDaysThisYear =
+                    PayrollDayRules.usedAnnualLeaveDaysInYear(
+                      allLeaves,
+                      currentYear,
+                    );
+                final remainingBalance =
+                    (_annualLeaveQuota - usedLeaveDaysThisYear).clamp(
+                      0,
+                      _annualLeaveQuota,
+                    );
+                _currentRemainingBalance = remainingBalance;
+
+                // فلترة القائمة حسب التبويب
+                final filteredLeaves = allLeaves.where((req) {
+                  final status = (req['status'] ?? 'pending').toString();
+                  if (_selectedStatusFilter != 'all' &&
+                      status != _selectedStatusFilter) {
+                    return false;
+                  }
+                  return true;
+                }).toList();
+
+                return M3Refresh(
+                  onRefresh: _refresh,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      // ── 1. Leave Balance & KPI Summary Cards ──
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                           child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                Symbols.event_busy_rounded,
-                                size: 56,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(height: TashilSpacing.lg),
-                              Text(
-                                _selectedStatusFilter == 'all'
-                                    ? AppLocalizations.of(context)!.reqEmptyAll
-                                    : AppLocalizations.of(context)!
-                                          .reqEmptyFilter,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
+                              // كارت رصيد الإجازات السنوي أو كارت فترة التجربة (الإجازات الأسبوعية فقط)
+                              if (_isAnnualLeaveEnabled)
+                                _buildAnnualBalanceCard(
+                                  usedDays: usedLeaveDaysThisYear,
+                                  remainingDays: remainingBalance,
+                                  totalQuota: _annualLeaveQuota,
+                                  colorScheme: colorScheme,
+                                )
+                              else
+                                _buildProbationWeeklyLeavesCard(
+                                  colorScheme: colorScheme,
+                                  theme: theme,
+                                  isArabic: isArabic,
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                AppLocalizations.of(context)!.reqEmptyHint,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: TashilSpacing.lg),
-                              FilledButton.tonalIcon(
-                                key: const Key('requests_empty_new'),
-                                onPressed: () =>
-                                    _showCreateRequestDialog(context),
-                                icon: const Icon(Symbols.add_rounded),
-                                label: Text(
-                                  AppLocalizations.of(context)!.newRequest,
-                                ),
-                              ),
                             ],
                           ),
                         ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          TashilSpacing.page,
-                          TashilSpacing.xs,
-                          TashilSpacing.page,
-                          96,
-                        ),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate((context, index) {
-                            final req = filteredLeaves[index];
-                            return _buildRequestCard(
-                              req: req,
-                              colorScheme: colorScheme,
-                              theme: theme,
-                              isArabic: isArabic,
-                            );
-                          }, childCount: filteredLeaves.length),
+                      ),
+
+                      // ── 2. Filter Button Group (مجموعة أزرار متصلة بدون سكرول) ──
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            vertical: TashilSpacing.xs,
+                          ),
+                          child: _buildFilterButtonGroup(
+                            totalCount: allLeaves.length,
+                            pendingCount: pendingCount,
+                            approvedCount: approvedCount,
+                            rejectedCount: rejectedCount,
+                            colorScheme: colorScheme,
+                          ),
                         ),
                       ),
-                  ],
-                ),
-              );
-            },
+
+                      // ── 3. List of Requests ──
+                      if (filteredLeaves.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Symbols.event_busy_rounded,
+                                  size: 56,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(height: TashilSpacing.lg),
+                                Text(
+                                  _selectedStatusFilter == 'all'
+                                      ? AppLocalizations.of(
+                                          context,
+                                        )!.reqEmptyAll
+                                      : AppLocalizations.of(
+                                          context,
+                                        )!.reqEmptyFilter,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  AppLocalizations.of(context)!.reqEmptyHint,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: TashilSpacing.lg),
+                                FilledButton.tonalIcon(
+                                  key: const Key('requests_empty_new'),
+                                  onPressed: () =>
+                                      _showCreateRequestDialog(context),
+                                  icon: const Icon(Symbols.add_rounded),
+                                  label: Text(
+                                    AppLocalizations.of(context)!.newRequest,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            TashilSpacing.page,
+                            TashilSpacing.xs,
+                            TashilSpacing.page,
+                            96,
+                          ),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              index,
+                            ) {
+                              final req = filteredLeaves[index];
+                              return _buildRequestCard(
+                                req: req,
+                                colorScheme: colorScheme,
+                                theme: theme,
+                                isArabic: isArabic,
+                              );
+                            }, childCount: filteredLeaves.length),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -489,8 +600,9 @@ class _DelegateLeavesAndRequestsScreenState
     ),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: onContainer),
+      style: Theme.of(
+        context,
+      ).textTheme.labelMedium?.copyWith(color: onContainer),
     ),
   );
 
@@ -924,7 +1036,10 @@ class _DelegateLeavesAndRequestsScreenState
 
       showTashilSnackBarOn(messenger, l10n.requestCancelled);
     } catch (e, st) {
-      showTashilSnackBarOn(messenger, l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')));
+      showTashilSnackBarOn(
+        messenger,
+        l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')),
+      );
     }
   }
 
@@ -1250,7 +1365,12 @@ class _DelegateLeavesAndRequestsScreenState
             } catch (e, st) {
               setDlgState(() => isSubmitting = false);
               if (context.mounted) {
-                showTashilSnackBar(context, l10n.sendRequestFailed(reportProblemCode(e, st, 'sendRequest')));
+                showTashilSnackBar(
+                  context,
+                  l10n.sendRequestFailed(
+                    reportProblemCode(e, st, 'sendRequest'),
+                  ),
+                );
               }
             }
           }

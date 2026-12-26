@@ -40,13 +40,16 @@ class _MockMarkRead extends Mock implements MarkNotificationRead {}
 
 class _MockMarkAll extends Mock implements MarkAllNotificationsRead {}
 
-class _FakeDeleteParams extends Fake implements DeleteNotificationForUserParams {}
+class _FakeDeleteParams extends Fake
+    implements DeleteNotificationForUserParams {}
 
 class _FakeGetParams extends Fake implements GetNotificationsParams {}
 
 Future<void> confirmDialog(WidgetTester t) async {
   final dialog = find.byKey(const Key('deleteNotificationDialog'));
-  await t.tap(find.descendant(of: dialog, matching: find.byType(TextButton)).last);
+  await t.tap(
+    find.descendant(of: dialog, matching: find.byType(TextButton)).last,
+  );
   await t.pumpAndSettle();
 }
 
@@ -149,7 +152,9 @@ void main() {
       find.descendant(of: dialog, matching: find.byType(FilledButton)),
       findsNothing,
     );
-    await t.tap(find.descendant(of: dialog, matching: find.byType(TextButton)).first);
+    await t.tap(
+      find.descendant(of: dialog, matching: find.byType(TextButton)).first,
+    );
     await t.pumpAndSettle();
     expect(dialog, findsNothing);
     verifyNever(() => bloc.add(any(that: isA<DeleteNotificationRequested>())));
@@ -163,9 +168,13 @@ void main() {
     await t.tap(find.text('حذف الإشعار').last);
     await t.pumpAndSettle();
     final dialog = find.byKey(const Key('deleteNotificationDialog'));
-    await t.tap(find.descendant(of: dialog, matching: find.byType(TextButton)).last);
+    await t.tap(
+      find.descendant(of: dialog, matching: find.byType(TextButton)).last,
+    );
     await t.pumpAndSettle();
-    verify(() => bloc.add(any(that: isA<DeleteNotificationRequested>()))).called(1);
+    verify(
+      () => bloc.add(any(that: isA<DeleteNotificationRequested>())),
+    ).called(1);
     // TAS-661: no «تم حذف الإشعار» at the tap; it waits for the result.
     expect(find.text('تم حذف الإشعار'), findsNothing);
   });
@@ -180,16 +189,23 @@ void main() {
       deleteOne = _MockDelete();
       when(() => deleteOne(any())).thenAnswer((_) async => result);
       final getAll = _MockGetAll();
-      when(() => getAll(any()))
-          .thenAnswer((_) async => Right([notificationOf('penalty')]));
-      final real = NotificationBloc(
-        getNotifications: getAll,
-        getUnreadCount: _MockUnread(),
-        markNotificationRead: _MockMarkRead(),
-        markAllNotificationsRead: _MockMarkAll(),
-        deleteNotificationForUser: deleteOne,
-        deleteAllNotificationsForUser: _MockDeleteAll(),
-      )..add(const LoadNotifications(delegateUid: 'seed-fake-d', organizationId: 'org'));
+      when(
+        () => getAll(any()),
+      ).thenAnswer((_) async => Right([notificationOf('penalty')]));
+      final real =
+          NotificationBloc(
+            getNotifications: getAll,
+            getUnreadCount: _MockUnread(),
+            markNotificationRead: _MockMarkRead(),
+            markAllNotificationsRead: _MockMarkAll(),
+            deleteNotificationForUser: deleteOne,
+            deleteAllNotificationsForUser: _MockDeleteAll(),
+          )..add(
+            const LoadNotifications(
+              delegateUid: 'seed-fake-d',
+              organizationId: 'org',
+            ),
+          );
       addTearDown(real.close);
       await t.pumpWidget(
         MaterialApp(
@@ -233,8 +249,13 @@ void main() {
       ('⋮ menu', confirmFromMenu),
       ('swipe', confirmFromSwipe),
     ]) {
-      testWidgets('$name: failure shows the error, never «تم حذف الإشعار»', (t) async {
-        final real = await pumpReal(t, const Left(ServerFailure('permission-denied')));
+      testWidgets('$name: failure shows the error, never «تم حذف الإشعار»', (
+        t,
+      ) async {
+        final real = await pumpReal(
+          t,
+          const Left(ServerFailure('permission-denied')),
+        );
         await confirm(t);
         verify(() => deleteOne(any())).called(1);
         expect(find.text('تم حذف الإشعار'), findsNothing);
@@ -254,15 +275,20 @@ void main() {
     }
   });
 
-  testWidgets('each kind has its own colour family and a label (TAS-387)', (t) async {
+  testWidgets('each kind has its own colour family and a label (TAS-387)', (
+    t,
+  ) async {
     // Penalty = needs attention (error), task = work (primary).
     final cs = AppTheme.lightTheme().colorScheme;
     Future<Color?> fillFor(String type) async {
       await pump(t, type: type);
       await t.pumpAndSettle();
-      final box = t.widget<Container>(find.byKey(const Key('notificationTypeIcon')));
+      final box = t.widget<Container>(
+        find.byKey(const Key('notificationTypeIcon')),
+      );
       return (box.decoration as BoxDecoration).color;
     }
+
     expect(await fillFor('penalty'), cs.error);
     expect(find.text('محتاج انتباهك'), findsOneWidget);
     expect(await fillFor('task'), cs.primary);

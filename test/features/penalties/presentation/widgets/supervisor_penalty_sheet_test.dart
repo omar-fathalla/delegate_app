@@ -104,41 +104,137 @@ void main() {
     });
   });
 
-  testWidgets('a refusal shows inside the sheet (TAS-432)', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
-        home: Scaffold(
-          body: SupervisorPenaltySheet(
-            delegate: _d(),
-            supervisor: sup,
-            submitOverride: (_) async => throw FirebaseFunctionsException(
-              code: 'permission-denied',
-              message: 'إضافة الجزاء لمشرف الشركة بس.',
+  // TAS-432 (Grok review, point 1): open the sheet through the real
+  // show() path, so it sits in a modal route above a page Scaffold. A
+  // SnackBar from the sheet would land in that page Scaffold, behind the
+  // modal barrier, and a plain find.text would still find it. So the error
+  // must be a descendant of the sheet, and no SnackBar may exist.
+  for (final desktop in [false, true]) {
+    testWidgets(
+      'a refusal shows inside the ${desktop ? 'dialog' : 'modal sheet'} '
+      'opened by show() (TAS-432)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = desktop
+            ? const Size(1200, 900)
+            : const Size(400, 900);
+        addTearDown(tester.view.reset);
+        const refusal = 'المندوب مش موجود في شركتك.';
+        bool? result = false;
+        var resolved = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ar'),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: TextButton(
+                    key: const Key('open_penalty_sheet'),
+                    onPressed: () async {
+                      result = await SupervisorPenaltySheet.show(
+                        context,
+                        delegate: _d(),
+                        supervisor: sup,
+                        submitOverride: (_) async =>
+                            throw FirebaseFunctionsException(
+                              code: 'not-found',
+                              message: refusal,
+                            ),
+                      );
+                      resolved = true;
+                    },
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+        await tester.tap(find.byKey(const Key('open_penalty_sheet')));
+        await tester.pumpAndSettle();
+
+        // The real modal route: bottom sheet on a phone, Dialog on desktop.
+        expect(find.byType(desktop ? Dialog : BottomSheet), findsOneWidget);
+        final sheet = find.byType(SupervisorPenaltySheet);
+        expect(
+          find.ancestor(
+            of: sheet,
+            matching: find.byType(desktop ? Dialog : BottomSheet),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.enterText(
+          find.byKey(const Key('supervisor_penalty_title')),
+          'تأخير',
+        );
+        await tester.enterText(
+          find.byKey(const Key('supervisor_penalty_amount')),
+          '25',
+        );
+        await tester.tap(find.byKey(const Key('supervisor_penalty_submit')));
+        await tester.pumpAndSettle();
+
+        // The error is inside the sheet, not anywhere in the tree.
+        final error = find.descendant(
+          of: sheet,
+          matching: find.byKey(const Key('supervisor_penalty_error')),
+        );
+        expect(error, findsOneWidget);
+        expect(tester.widget<Text>(error).data, refusal);
+        expect(
+          find.descendant(of: sheet, matching: find.text(refusal)),
+          findsOneWidget,
+        );
+        // Nothing behind the barrier: one copy of the text, no SnackBar.
+        expect(find.text(refusal), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+
+        // The sheet stays open, the data is kept, the button works again.
+        expect(resolved, isFalse);
+        expect(result, isFalse);
+        expect(sheet, findsOneWidget);
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('supervisor_penalty_title')),
+              )
+              .controller!
+              .text,
+          'تأخير',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const Key('supervisor_penalty_amount')),
+              )
+              .controller!
+              .text,
+          '25',
+        );
+        expect(
+          tester
+              .widget<ButtonStyleButton>(
+                find.byKey(const Key('supervisor_penalty_submit')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+      },
     );
-    await tester.enterText(
-      find.byKey(const Key('supervisor_penalty_title')),
-      'تأخير',
-    );
-    await tester.enterText(
-      find.byKey(const Key('supervisor_penalty_amount')),
-      '1',
-    );
-    await tester.tap(find.byKey(const Key('supervisor_penalty_submit')));
-    await tester.pump();
-    expect(find.byKey(const Key('supervisor_penalty_error')), findsOneWidget);
-    expect(find.text('إضافة الجزاء لمشرف الشركة بس.'), findsOneWidget);
-  });
+  }
 
   testWidgets('validates, then sends the penalty to the callable', (
     tester,
   ) async {
     Map<String, dynamic>? sent;
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -188,7 +284,10 @@ void main() {
     final sent = <Map<String, dynamic>>[];
     var fail = true;
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -239,7 +338,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),
@@ -328,7 +430,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Scaffold(
           body: SupervisorPenaltySheet(
             delegate: _d(),

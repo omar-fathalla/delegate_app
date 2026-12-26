@@ -28,6 +28,18 @@ const _tonalAllowlist = <String, (int, String)>{
     'print / share in the page header row above the invoice card, and the '
         'pagination bar of the transactions list',
   ),
+  'lib/features/admin/presentation/widgets/supervisor_list_parts.dart': (
+    1,
+    'filter next to the search bar (TAS-1130)',
+  ),
+  'lib/features/admin/presentation/widgets/supervisor_attendance_view.dart': (
+    1,
+    'export next to the search bar (TAS-1130)',
+  ),
+  'lib/features/admin/presentation/widgets/supervisor_adjustments_view.dart': (
+    1,
+    'export next to the search bar (TAS-1130)',
+  ),
   'lib/features/attendance/presentation/pages/attendance_screen.dart': (
     1,
     'close button of a full-screen overlay',
@@ -54,8 +66,6 @@ const _tonalAllowlist = <String, (int, String)>{
         'grid / refresh in the filter toolbar, and delete / share in the '
             'full-screen photo viewer (no red override)',
       ),
-  'lib/features/private_label/presentation/widgets/private_label_capture_sheet.dart':
-      (1, 'barcode scan next to a dropdown in a sheet'),
   'lib/features/tasks/presentation/pages/task_details_screen.dart': (
     1,
     'AppBar action',

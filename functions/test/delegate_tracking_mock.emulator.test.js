@@ -5,6 +5,8 @@
  *
  *   npm run test:e2e:tas713-mock-alert
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -14,11 +16,9 @@ const CO = "seed-fake-tas713-co";
 const CO_DXB = "seed-fake-tas713-dxb";
 
 test("fake-GPS alert: once per company day, server-only, retried safely", {skip: !live}, async (t) => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas713"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas713"});
   const {handleTrackingWrite} = require("../lib/delegate_tracking_verify");
-  const {Timestamp} = admin.firestore;
-  const db = admin.firestore();
+  const db = getFirestore();
   const at = (iso) => Timestamp.fromDate(new Date(iso));
 
   await db.doc(`organizations/${ORG}/branches/b1`).set({name: "فرع وهمي",

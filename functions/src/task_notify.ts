@@ -10,7 +10,8 @@
  *   functions:tashil-mobile-notifications:onTaskUpdated
  * Never deploy suspendExpiredSubscriptions with these.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   assignmentNeedsCompanyDelegates,
@@ -24,7 +25,7 @@ import {
 import {syncTaskImageGrants} from "./task_image_access";
 import {taskImagePathsFromTask} from "./task_image_access_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const NOTIFY_TITLE = "مهمة جديدة";
 const BATCH_LIMIT = 400;
@@ -197,7 +198,7 @@ async function writeTaskNotifications(args: {
 }): Promise<number> {
   const {recipientIds, organizationId, companyId, taskId, title, senderName, senderRole} = args;
   if (recipientIds.length === 0) return 0;
-  const db = admin.firestore();
+  const db = getFirestore();
   const body = notifyBody(title);
   let written = 0;
   for (let i = 0; i < recipientIds.length; i += BATCH_LIMIT) {
@@ -214,7 +215,7 @@ async function writeTaskNotifications(args: {
         type: "task",
         taskId,
         isRead: false,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
         ...(senderName ? {senderName, createdByName: senderName} : {}),
         ...(senderRole ? {senderRole} : {}),
       });
@@ -235,13 +236,13 @@ export const onTaskCreated = functions.firestore
     const createdBy = String(task.createdBy || "").trim();
 
     try {
-      const {ids: recipientIds, users} = await resolveRecipients(admin.firestore(), task.assignedTo, {
+      const {ids: recipientIds, users} = await resolveRecipients(getFirestore(), task.assignedTo, {
         companyId,
         organizationId,
         createdBy,
       });
       try {
-        await syncTaskImageGrants(admin.firestore(), {
+        await syncTaskImageGrants(getFirestore(), {
           afterPaths: taskImagePathsFromTask(task),
           createdBy,
           recipientIds,
@@ -256,7 +257,7 @@ export const onTaskCreated = functions.firestore
         console.log("No recipients for new task:", taskId, "assignedTo=", task.assignedTo);
         return null;
       }
-      const sender = await senderFields(admin.firestore(), task, users);
+      const sender = await senderFields(getFirestore(), task, users);
       const n = await writeTaskNotifications({
         recipientIds,
         organizationId,
@@ -291,12 +292,12 @@ export const onTaskUpdated = functions.firestore
       if (before.assignedTo === after.assignedTo) {
         if (imagesChanged) {
           try {
-            const {ids} = await resolveRecipients(admin.firestore(), after.assignedTo, {
+            const {ids} = await resolveRecipients(getFirestore(), after.assignedTo, {
               companyId,
               organizationId,
               createdBy,
             });
-            await syncTaskImageGrants(admin.firestore(), {
+            await syncTaskImageGrants(getFirestore(), {
               afterPaths,
               beforePaths,
               createdBy,
@@ -311,7 +312,7 @@ export const onTaskUpdated = functions.firestore
         }
         return null;
       }
-      const db = admin.firestore();
+      const db = getFirestore();
       const beforeAssigned = before.assignedTo;
       const afterAssigned = after.assignedTo;
       const needDelegates = assignmentNeedsCompanyDelegates(beforeAssigned) ||

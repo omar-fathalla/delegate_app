@@ -18,14 +18,17 @@ class CheckIn implements UseCase<Attendance, CheckInParams> {
   Future<Either<Failure, Attendance>> call(CheckInParams params) async {
     if (params.currentHistory != null) {
       // 1. Guard against checking in while another session is still active (unclosed)
-      final activeAttendance = params.currentHistory!.cast<Attendance?>().firstWhere(
-        (attendance) => attendance?.checkOutTime == null,
-        orElse: () => null,
-      );
+      final activeAttendance = params.currentHistory!
+          .cast<Attendance?>()
+          .firstWhere(
+            (attendance) => attendance?.checkOutTime == null,
+            orElse: () => null,
+          );
 
       if (activeAttendance != null) {
         final now = DateTime.now();
-        final isToday = activeAttendance.checkInTime.year == now.year &&
+        final isToday =
+            activeAttendance.checkInTime.year == now.year &&
             activeAttendance.checkInTime.month == now.month &&
             activeAttendance.checkInTime.day == now.day;
 
@@ -76,7 +79,8 @@ class CheckIn implements UseCase<Attendance, CheckInParams> {
           branchName: params.branchName!,
         );
         final hasVisitedToday = params.currentHistory!.any((attendance) {
-          final isSameDay = attendance.checkInTime.year == now.year &&
+          final isSameDay =
+              attendance.checkInTime.year == now.year &&
               attendance.checkInTime.month == now.month &&
               attendance.checkInTime.day == now.day;
           if (!isSameDay) return false;

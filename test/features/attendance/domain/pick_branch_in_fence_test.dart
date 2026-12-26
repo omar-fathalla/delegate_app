@@ -32,6 +32,28 @@ BranchFenceResult _pick(
 );
 
 void main() {
+  group('BranchFenceResult.displayDistance (TAS-982)', () {
+    test('session on A (44 m), B nearer (6 m): card shows 44 m', () {
+      // A at 0.044, B at -0.006: both inside, B is the nearest.
+      final r = _pick([_b('A', 0.044), _b('B', -0.006)], activeId: 'A');
+      expect(r.best!.branch.id, 'A');
+      expect(r.displayDistance(6), closeTo(44, 0.001));
+    });
+
+    test('ambiguous keeps the nearest distance', () {
+      final r = _pick([_b('A', 0.044), _b('B', -0.006)]);
+      expect(r.outcome, BranchFenceOutcome.ambiguous);
+      expect(r.displayDistance(6), closeTo(6, 0.001));
+    });
+
+    test('outside every branch falls back to the nearest distance', () {
+      final r = _pick([_b('far', 5)]);
+      expect(r.outcome, BranchFenceOutcome.none);
+      expect(r.displayDistance(5000), 5000);
+      expect(r.displayDistance(null), isNull);
+    });
+  });
+
   group('pickBranchInFence (TAS-734)', () {
     test('two overlapping branches, farther one listed last: nearest wins', () {
       // Old screen loop kept the LAST branch inside the fence ("far").

@@ -995,8 +995,10 @@ service cloud.firestore {
           // that person (adversarial S2). The old chain only refused that on
           // the 1000-expression budget (TAS-291).
           || (!(r in ['', 'delegate'])
-            && ((u.get('phoneNumber', '') != '' && d.get('phoneNumber', '') == u.get('phoneNumber', ''))
-              || (u.get('email', '') != '' && d.get('email', '') == u.get('email', ''))));
+            && ((u.get('phoneNumber', '') is string && u.get('phoneNumber', '') != ''
+                && d.get('phoneNumber', '') == u.get('phoneNumber', ''))
+              || (u.get('email', '') is string && u.get('email', '') != ''
+                && d.get('email', '') == u.get('email', ''))));
       }
 
       function companyStaffWriterRoleList() {
@@ -1141,6 +1143,11 @@ service cloud.firestore {
         (isCompanyScopedStaff() && companyScoped())
       );
 
+      function ownUserByField(key) {
+        let v = userDoc().get(key, '');
+        return v is string && v != '' && resource.data.get(key, '') == v;
+      }
+
       // Phone/email lookups after sign-in, and the admin directory for
       // global staff. Unauthenticated list is denied (staffPhoneLookup).
       allow list: if signedIn() && (staffToken()
@@ -1149,12 +1156,11 @@ service cloud.firestore {
         isGlobalStaff() ||
         (isOrgScopedStaff() && orgScoped()) ||
         (isCompanyScopedStaff() && companyScoped()) ||
-        (userExists()
-          && userDoc().keys().hasAll(['phoneNumber'])
-          && resource.data.phoneNumber == userDoc().phoneNumber) ||
-        (userExists()
-          && userDoc().keys().hasAll(['email'])
-          && resource.data.email == userDoc().email)
+        // TAS-968: own record by a real phone / email only. An empty or null
+        // value on the caller's users doc listed every users doc with the
+        // same '' / null, any company.
+        (userExists() && ownUserByField('phoneNumber')) ||
+        (userExists() && ownUserByField('email'))
       ));
 
       // New staff accounts come from the createStaffUser function (Admin SDK).
@@ -1766,11 +1772,14 @@ service cloud.firestore {
           // broadcasts 'all' / 'supervisor_<co>' / 'phone_<n>'. Staff: the
           // auth uid (cheap compare before the users/{uid} get). Delegate:
           // one of its own ids, after the scope checks (same membership doc).
-          allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
-            ? (request.resource.data.get('requestedBy', '') == request.auth.uid
-              && staffTargetOk(orgId, compId, true))
-            : (delegateInOrg(orgId) && delegateInCompany(compId)
-              && ownsDelegateId(request.resource.data.get('requestedBy', ''))));
+          // TAS-972: the same requester check decides the owner's cancel.
+          function photoRequesterOk(rb) {
+            return staffToken()
+              ? (rb == request.auth.uid && staffTargetOk(orgId, compId, true))
+              : (delegateInOrg(orgId) && delegateInCompany(compId) && ownsDelegateId(rb));
+          }
+          allow create: if signedIn() && photoCreateDataOk(orgId, compId)
+            && photoRequesterOk(request.resource.data.get('requestedBy', ''));
           // Approving or toggling isSupervisorEnabled is super-admin,
           // technical support, or marketing-promotion (Mohamed 2026-11-10
           // 22:14), with marketing-promotion scoped to their org and to
@@ -1787,6 +1796,16 @@ service cloud.firestore {
             || isGlobalStaff()
           );
           allow delete: if isGlobalStaff() || photoPromotionDeleteOnNested(orgId, compId);
+          // TAS-972 (decision: yes): the requester cancels its own request
+          // while it is still pending (HR web/app «إلغاء الطلب» deletes the
+          // doc). Same principal as the create above: staff by the auth uid
+          // in requestedBy and staffTargetOk, a delegate token by one of its
+          // own ids. pending first: once marketing approved or rejected it,
+          // the delete is refused (no race with the review, no photos lost).
+          // A deleted request no longer blocks a new one: the callable's
+          // check reads the company's pending / approved docs (TAS-905).
+          allow delete: if signedIn() && resource.data.get('status', '') == 'pending'
+            && photoRequesterOk(resource.data.get('requestedBy', ''));
 
           match /captured_photos/{photoId} {
             // TAS-369: a delegate writes its own photos only, and a late
@@ -1809,6 +1828,13 @@ service cloud.firestore {
                 && ownsDelegateId(request.resource.data.get('delegateUID', ''))
                 && capturedPhotoTimeOk()));
             allow update: if false;
+            // TAS-972: path-scoped list for the company's staff (and global
+            // staff), so the cancel / delete flow can list a permission's
+            // photos before deleting it (deletePermission step 1). Company
+            // staff already read these docs through the collection-group
+            // rule (same company); an unfiltered nested list could not be
+            // proven there.
+            allow read: if signedIn() && staffToken() && staffTargetOk(orgId, compId, false);
             // TAS-402 (user decision 2026-11-27): branch marketing (`marketing`)
             // may not delete delegates' field photos, though it is org-scoped
             // staff. Promotion marketing and admins keep the delete.
@@ -1873,7 +1899,8 @@ service cloud.firestore {
             : 0;
         }
         function taskSenderKeys() {
-          return ['title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt'];
+          return ['title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt',
+            'checklist', 'checklistIds', 'requireAllChecklistItems'];
         }
         function taskTouchesSenderKeys() {
           return request.resource.data.diff(resource.data).affectedKeys().hasAny(taskSenderKeys());
@@ -1967,15 +1994,50 @@ service cloud.firestore {
         }
         // TAS-368: a delegate never cancels (that is the sender's call) and
         // never names someone else as the one who finished it.
+        // TAS-1105: a delegate ticks one step a write: one key of
+        // checklistDone (named by checklistLastItem, an id the sender put in
+        // checklistIds), set to {at: now, by: itself} or removed.
+        function taskChecklistTickOk(ch) {
+          let d = request.resource.data;
+          let ids = resource.data.get('checklistIds', []);
+          let k = d.get('checklistLastItem', '');
+          let done = d.get('checklistDone', {});
+          let dk = done.diff(resource.data.get('checklistDone', {})).affectedKeys();
+          return !ch.hasAny(['checklistDone', 'checklistLastItem'])
+            || (k in ids && done.keys().hasOnly(ids) && dk.hasOnly([k]) && dk.hasAll([k])
+              && resource.data.get('status', '') in ['pending', 'inProgress']
+              && (!(k in done) || (done[k].keys().hasOnly(['at', 'by'])
+                && done[k].at == request.time && ownsDelegateId(done[k].by))));
+        }
+        // TAS-1105: «تم» waits for every step when the sender asked for it.
+        function taskChecklistAllowsDone() {
+          let d = request.resource.data;
+          return d.get('requireAllChecklistItems', false) != true
+            || d.get('status', '') != 'completed'
+            || resource.data.get('status', '') == 'completed'
+            || d.get('checklistDone', {}).keys().hasAll(d.get('checklistIds', []));
+        }
         function taskDelegateCanUpdate() {
           let ch = request.resource.data.diff(resource.data).affectedKeys();
           return taskDelegateTarget()
             && taskKeepsSender()
-            && ch.hasOnly(['status', 'notes', 'completedAt', 'completedBy'])
+            && ch.hasOnly(['status', 'notes', 'completedAt', 'completedBy',
+              'checklistDone', 'checklistLastItem'])
+            && taskChecklistTickOk(ch)
+            && taskChecklistAllowsDone()
             // The app's whole-doc save sends completedBy: null; a name is not allowed.
             && (!ch.hasAny(['completedBy']) || request.resource.data.completedBy == null)
             && (!ch.hasAny(['status'])
               || request.resource.data.status in ['pending', 'inProgress', 'completed']);
+        }
+        // TAS-1109: staff never tick for a delegate; the sender only drops
+        // the ticks of steps it removed (keys go away, none added or changed).
+        function taskStaffTicksOk() {
+          let dd = request.resource.data.get('checklistDone', {})
+            .diff(resource.data.get('checklistDone', {}));
+          return dd.addedKeys().size() == 0 && dd.changedKeys().size() == 0
+            && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['checklistLastItem']);
         }
         function taskStaffCanUpdate() {
           let scope = taskStaffScope(resource.data.get('companyId', ''));
@@ -1986,6 +2048,7 @@ service cloud.firestore {
             && (scope == 1 || (taskKeepsSender()
               && (isSender || !taskTouchesSenderKeys())))
             && taskImageChangeOk()
+            && taskStaffTicksOk()
             && canAssign;
         }
         function taskCanUpdate() {
@@ -2007,7 +2070,10 @@ service cloud.firestore {
         );
         allow create: if signedIn()
           && taskStaffScope(request.resource.data.get('companyId', '')) > 0
-          && incomingTaskImageOk();
+          && incomingTaskImageOk()
+          // TAS-1105: at most 20 steps, and no ticks on a new task.
+          && request.resource.data.get('checklistIds', []).size() <= 20
+          && !('checklistDone' in request.resource.data);
         // Staff keep status/priority edits; message content and the image
         // only by the sender (global staff keep moderation access).
         // Delegates: status/notes only, never the sender's content.
@@ -2127,15 +2193,19 @@ service cloud.firestore {
                   'marketingPromotion', 'marketing_promotion',
                   'marketing-promotion', 'marketingpromotion']
                 && proofSectorCoOk(taskCo, ud))
-              : assigned == request.auth.uid && role in [
+              // Field delegate of the task's chain and company, or an
+              // assignee by users doc. Either is enough: a delegate whose
+              // users doc names another chain was refused when the users-doc
+              // check shadowed the delegate one (prod 2026-12-21).
+              : proofDelegateIn(taskCo) && ownsDelegateId(assigned)
+                || assigned == request.auth.uid && role in [
                   'delegate', 'promoter', 'field_delegate', 'field-delegate',
                   'marketing', 'marketingPromotion', 'marketing_promotion',
                   'marketing-promotion', 'marketingpromotion',
                   'branches_marketing_manager', 'branches-marketing-manager',
                   'branches_marketing', 'branchesMarketingManager',
                   'branches-marketing', 'branchesmarketingmanager']
-                ? proofStaffCoOk(taskCo, ud)
-              : proofDelegateIn(taskCo) && ownsDelegateId(assigned);
+                && proofStaffCoOk(taskCo, ud);
           }
           // Own doc, not held, path shape, at most 3, and (B1) the caller
           // is an assignee/recipient in the task's org and company, the task
@@ -2145,18 +2215,17 @@ service cloud.firestore {
             let taskCo = task.get('companyId', '');
             let data = request.resource.data;
             // TAS-28: the match already checked isSelfId(uploaderUid).
-            let uid = uploaderUid;
             let ud = taskUserData();
             return task.get('status', '') != 'cancelled'
               && taskCo is string && taskCo != ''
               && data.keys().hasOnly(
                 ['uploadedBy', 'uploadedByName', 'companyUID', 'taskId', 'imagePaths'])
-              && data.get('uploadedBy', '') == uid
+              && data.get('uploadedBy', '') == uploaderUid
               && data.get('companyUID', '') == taskCo
               && data.get('taskId', taskId) == taskId
               && proofNameOk(data)
               && proofPathsOk(data.get('imagePaths', null),
-                '^task_proof/' + taskCo + '/' + uid + '/proof_' + uid + '_[^_]+$')
+                '^task_proof/' + taskCo + '/' + uploaderUid + '/proof_' + uploaderUid + '_[^_]+$')
               && proofAssignedOk(task.get('assignedTo', ''), taskCo, ud)
               && !proofCallerBlocked(taskCo, ud);
           }
@@ -2785,15 +2854,32 @@ service cloud.firestore {
     // and never changes or goes away (it is the trace of a paid day). A later
     // correction of that session is a new adjustment log; the other logs keep
     // their current rules.
+    // TAS-1104: a `regularization` log (an approved attendance correction
+    // request, reviewAttendanceRegularization) is server-only too.
     match /attendance_adjustment_logs/{logId} {
+      function serverOnly(d) {
+        return d.get('type', '') in ['manual_entry', 'regularization'];
+      }
       allow read: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()));
-      allow create: if signedIn() && request.resource.data.get('type', '') != 'manual_entry'
+      allow create: if signedIn() && !serverOnly(request.resource.data)
         && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
-      allow update: if resource.data.get('type', '') != 'manual_entry'
-        && request.resource.data.get('type', '') != 'manual_entry'
+      allow update: if !serverOnly(resource.data) && !serverOnly(request.resource.data)
         && (isGlobalStaff() || (isHR() && companyScoped()));
-      allow delete: if resource.data.get('type', '') != 'manual_entry'
+      allow delete: if !serverOnly(resource.data)
         && (isGlobalStaff() || (isHR() && companyScoped()));
+    }
+
+    // TAS-1104: attendance correction requests. Written only by the
+    // submit / review / cancel callables (attendance_regularization.ts).
+    // The delegate reads its own; the company's staff read the company's
+    // (the same company roles as the adjustment logs above).
+    match /attendance_regularization_requests/{requestId} {
+      allow read: if signedIn() && (ownsDelegateId(resource.data.delegateUID) || isGlobalStaff()
+        || (isCompanyScopedStaff() && companyScoped()));
+      allow write: if false;
+    }
+    match /attendance_regularization_locks/{lockId} {
+      allow read, write: if false;
     }
 
     // ==================== MOBILE: BRANCHES, NOTIFICATIONS, TOKENS ====================
@@ -3004,24 +3090,97 @@ service cloud.firestore {
           ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
           : resource.data.get('delegateUid', '') in roleBroadcastTargets()
             ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-            : staffToken() && isOrgScopedStaff() && !orgScoped()
-              ? canReadNotificationOtherChain()
+            : staffToken()
+              ? (isCompanyBroadcastTarget()
+                ? canReadCompanyBroadcastStaff(userRole())
+                : canReadNotificationStaff(userRole()))
+              : isDelegate()
+                ? canReadDelegatesCompanyBroadcast()
+                : canReadNotificationGeneral());
+      }
+
+      // TAS-1092: a delegate token reaches this only for a delegates_<co>
+      // doc (the allow's delegateTokenBroadcastTarget; 'all' / 'delegates'
+      // and the role broadcasts are decided above, and this function has
+      // no other caller). It reads its own companies' delegates_<co>,
+      // decided in this small step: through canReadNotificationGeneral the
+      // list ran into the 1000-expression budget. company_<co> (penalty
+      // summaries for company staff, penalty_remote_data_source.dart) is
+      // never a delegate's: refused by that allow condition.
+      function canReadDelegatesCompanyBroadcast() {
+        return !isPrivilegedStaffAlert()
+          && delegateInCompany(resource.data.delegateUid.replace('^delegates_', ''));
+      }
+
+      // TAS-995: the company broadcast (delegateUid == 'company_' + company)
+      // read by a staff token is decided here in one small step: global
+      // staff read it, company staff only their own company's. Through
+      // canReadNotificationStaff / canReadNotificationGeneral the HR list
+      // query hit the 1000-expression budget before TAS-968 (HR web never
+      // showed it: queryAllSettled swallowed the refusal), and a get of the
+      // doc still did. No privileged-alert check: functions write those per
+      // recipient uid (privilegedAlertDoc), never to company_<co>. Org
+      // admins / marketing are not company staff and stay refused (TAS-969:
+      // they read only docs sent to their own phone; a company broadcast has
+      // no phone). Delegate tokens never read it (TAS-1092).
+      function isCompanyBroadcastTarget() {
+        let t = resource.data.get('delegateUid', '');
+        return t is string && t.matches('company_.+');
+      }
+
+      function canReadCompanyBroadcastStaff(r) {
+        let co = callerCompany();
+        return r in staffRoleListGlobal()
+          || (r in staffRoleListCompany() && co != ''
+            && resource.data.delegateUid == 'company_' + co);
+      }
+
+      // TAS-968 / TAS-969: a staff token is routed by its role, read once
+      // (r): global staff read everything (as canReadNotificationGeneral's
+      // first branch), org-scoped staff and company staff outside their
+      // company go to the small helpers below, the rest to the general one.
+      function canReadNotificationStaff(r) {
+        return r in staffRoleListGlobal()
+          || (r in orgAdminRoleList().concat(marketingRoles())
+            ? canReadNotificationOrgStaff()
+            : (r in staffRoleListCompany() && !companyScoped())
+              ? canReadNotificationOtherCompany()
               : canReadNotificationGeneral());
       }
 
-      // TAS-853: an org admin or marketing token on a doc of another chain.
-      // Once 'all'/'delegates' and the role broadcasts are decided above,
-      // canReadNotificationGeneral grants it only its own phone number, so
-      // decide that here: another chain's doc is refused by this condition,
-      // not by the 1000-expression budget. Its own chain's docs still go
-      // through canReadNotificationGeneral, unchanged. Only a real phone on
-      // the users doc matches: an empty or null one would match a doc with
-      // no phoneNumber, '' or null.
-      function canReadNotificationOtherChain() {
+      // TAS-853 / TAS-969: an org admin or marketing staff token on a doc
+      // that is not its own (canReadOwnNotification, a separate allow) and
+      // not a broadcast ('all'/'delegates' and the role broadcasts are
+      // decided above). Any chain, its own included: it reads only a doc
+      // sent to its own phone number. Before, a doc of its own chain went to
+      // canReadNotificationGeneral's orgScoped() branch and was refused by
+      // the 1000-expression budget, not by a rule; no client needs that read
+      // (user decision via TAS-969: a chain admin or marketing does not read
+      // another admin's or a delegate's personal notification). Only a real
+      // phone on the users doc matches: an empty or null one would match a
+      // doc with no phoneNumber, '' or null.
+      function canReadNotificationOrgStaff() {
+        return !isPrivilegedStaffAlert() && userExists() && notifSentToCallerPhone();
+      }
+
+      // TAS-968: a company-scoped staff token (HR, company admin,
+      // accountant, branches marketing) on a doc outside its company. Of
+      // canReadNotificationGeneral only its company's supervisor / company
+      // broadcast ids and its own real phone can grant that; decided here so
+      // the rest is refused by this condition, not by the 1000-expression
+      // budget (an empty phone matched '' docs of any company before).
+      function canReadNotificationOtherCompany() {
+        let co = callerCompany();
+        return !isPrivilegedStaffAlert() && (
+          (co != '' && resource.data.get('delegateUid', '') in ['company_' + co, 'supervisor_' + co])
+          || (userExists() && notifSentToCallerPhone()));
+      }
+
+      // TAS-968: the caller's real phone on its users doc equals the doc's
+      // phoneNumber. Its own function so the let runs only when reached.
+      function notifSentToCallerPhone() {
         let p = userDoc().get('phoneNumber', '');
-        return !isPrivilegedStaffAlert() && userExists()
-          && p is string && p != ''
-          && resource.data.get('phoneNumber', '') == p;
+        return p is string && p != '' && resource.data.get('phoneNumber', '') == p;
       }
 
       // TAS-339: repeated helpers are bound once with let (lazy, same values),
@@ -3029,7 +3188,6 @@ service cloud.firestore {
       // exactly the matching isX() helper (isX() is userRole() in that list).
       function canReadNotificationGeneral() {
         let co = callerCompany();
-        let dlg = isDelegate();
         let cs = isCompanyScopedStaff();
         let csc = companyScoped();
         let r = userRole();
@@ -3039,14 +3197,17 @@ service cloud.firestore {
           !isPrivilegedStaffAlert() && (
           resource.data.get('delegateUid', '') == 'all'
           || resource.data.get('delegateUid', '') == 'delegates'
-          || (dlg && resource.data.get('delegateUid', '') == 'delegates_' + co)
-          || (dlg && resource.data.get('delegateUid', '') == 'company_' + co)
+          // TAS-1092: delegate tokens are decided by
+          // canReadDelegatesCompanyBroadcast; no dlg branches here.
           || (cs && resource.data.delegateUid == 'company_' + co)
           || (cs && resource.data.delegateUid == 'supervisor_' + co)
           || (cs && resource.data.delegateUid == 'all_company_supervisors' && csc)
           || (cs && csc)
-          || (isOrgScopedStaff() && orgScoped())
-          || (userExists() && userDoc().keys().hasAll(['phoneNumber']) && resource.data.phoneNumber == userDoc().phoneNumber)
+          // TAS-969: org-scoped staff tokens are decided by
+          // canReadNotificationOrgStaff; no orgScoped() branch here.
+          // TAS-968: only a real phone matches ('' or null on the users doc
+          // matched any doc with phoneNumber '' or null, any company).
+          || (userExists() && notifSentToCallerPhone())
           || (r in superAdminRoleList() && resource.data.delegateUid in ['super-admin', 'super_admin', 'superAdmin', 'role_super_admin'])
           || (r in techRoleList() && resource.data.delegateUid in ['technicalSupport', 'technical-support', 'technical_support', 'role_technical_support'])
           || (r in orgAdminRoleList() && resource.data.delegateUid in ['organizationAdmin', 'organization-admin', 'organization_admin'])
@@ -3091,7 +3252,12 @@ service cloud.firestore {
         let d = request.resource.data;
         let co = dataHasString(d, 'companyUID') ? d.companyUID
           : (dataHasString(d, 'companyId') ? d.companyId : '');
+        // TAS-885: mock_location_alert comes from onDelegateTrackingWritten
+        // only (TAS-713, live on prod since 2026-12-14). Older apps still
+        // send it from the phone inside try/catch, so the refusal does not
+        // crash them and the supervisor still gets the server's alert.
         return isDelegate()
+          && d.get('type', '') != 'mock_location_alert'
           && dataHasString(d, 'createdBy')
           && isSelfId(d.createdBy)
           && co != ''
@@ -3201,13 +3367,14 @@ service cloud.firestore {
       allow read: if canReadCompanySupervisorBroadcast();
       // TAS-413: a delegate token reads its own notifications (above), its
       // company supervisors' broadcast (above, supervisor delegates) and the
-      // app / delegates / company broadcasts here; anything else (a
-      // colleague's notification) is refused by this rule, not by running
-      // the staff helpers into the 1000-expression budget.
+      // app / delegates / delegates_<co> broadcasts here; anything else (a
+      // colleague's notification, TAS-1092: the company_<co> penalty
+      // summaries for company staff) is refused by this rule, not by
+      // running the staff helpers into the 1000-expression budget.
       function delegateTokenBroadcastTarget() {
         let t = resource.data.get('delegateUid', '');
         return t is string && (t in ['all', 'delegates']
-          || t.matches('^(delegates_|company_).+'));
+          || t.matches('^delegates_.+'));
       }
       allow read: if (staffToken() || delegateTokenBroadcastTarget()) && canReadNotification();
       allow create: if canCreateNotification();
@@ -3242,16 +3409,24 @@ service cloud.firestore {
 
       // TAS-258: one doc per app install, so every device of the user gets
       // pushes. Owner only (no staff reads); functions read it via Admin SDK.
+      // TAS-1090: new app versions save their Firebase Installation ID as
+      // `fid`; old versions keep writing `token`. Exactly one of the two.
       match /devices/{deviceId} {
+        // One push target (string, 1..max chars) when the field is present.
+        function okTarget(d, k, max) {
+          return !(k in d) || (d[k] is string && d[k].size() > 0 && d[k].size() <= max);
+        }
+        function okDevice(d) {
+          return d.keys().hasOnly(['token', 'fid', 'platform', 'updatedAt'])
+            && (('token' in d) != ('fid' in d))
+            && okTarget(d, 'token', 4096)
+            && okTarget(d, 'fid', 256)
+            && (!('platform' in d) || d.platform in ['android', 'ios']);
+        }
         allow read, delete: if signedIn() && ownsDelegateId(tokenId);
         allow create, update: if signedIn()
           && deviceId.size() <= 128
-          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
-          && request.resource.data.token is string
-          && request.resource.data.token.size() > 0
-          && request.resource.data.token.size() <= 4096
-          && (!('platform' in request.resource.data)
-            || request.resource.data.platform in ['android', 'ios'])
+          && okDevice(request.resource.data)
           && ownsDelegateId(tokenId);
       }
     }
@@ -3675,7 +3850,11 @@ service cloud.firestore {
           'refusedAfterReversal', 'duplicatePayments', 'partialReversals',
           // TAS-666: written by onDeleteDelegateRequestCreated and
           // approveDelegateDeleteRequest only.
-          'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview'];
+          'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview',
+          // TAS-984: the super admin's «محتاج مراجعة» decision, written by
+          // resolveNeedsReviewRequest only (a forged one would silence the
+          // Paymob refund flag and hide the request from the tab).
+          'reviewResolution'];
       }
 
       function orgCompanyCheckKeysLocked() {
@@ -4025,11 +4204,13 @@ service cloud.firestore {
               : (subscriptionPaymentUntouched() ? requestStaffUpdateOk(requestId) : false))
           : false)
         : false;
-      allow delete: if isSuperAdmin()
-        || (isOrgAdmin()
-          && (resource.data.get('organizationUID', '') == callerOrg()
-            || resource.data.get('organizationId', '') == callerOrg())
-          && !isBaseChainOrg(callerOrg()));
+      // TAS-915: no client deletes a request. Since TAS-860 the app leaves
+      // delegate_requests to onDelegateLinkDeleted (live on prod since
+      // 2026-12-14; it closes them by id and by identity), and the web never
+      // deletes them. Older store versions still try in the profile delete
+      // step 3, inside try/catch, so the refusal is swallowed and the rest of
+      // the delete runs. Clean-ups go through Admin SDK scripts.
+      allow delete: if false;
 
       match /paymob_checkout_attempts/{attemptId} {
         allow read, write: if false;
@@ -4119,7 +4300,7 @@ service cloud.firestore {
       // company: the wallet stays (or starts) on the caller's companyUID.
       function walletPayrollKeys() {
         return ['monthlyAllocation', 'baseSalary', 'dailyShiftHours', 'customHourlyRate',
-          'payrollCalculationMode', 'companyUID', 'companyName', 'userName', 'userPhone',
+          'payrollCalculationMode', 'weeklyOffMode', 'weeklyOffDay', 'companyUID', 'companyName', 'userName', 'userPhone',
           'updatedAt', 'updatedBy'];
       }
 
@@ -4127,9 +4308,12 @@ service cloud.firestore {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let co = u.get('companyUID', '');
         let d = request.resource.data;
-        return co is string && co != ''
+        return signedIn() && co is string && co != ''
           && u.get('role', '') in companyAdminHrRoles()
           && d.get('companyUID', '') == co
+          // TAS-1116: weekly day off, a fixed weekday (1-7) or any day.
+          && d.get('weeklyOffMode', 'fixed') in ['fixed', 'flexible']
+          && d.get('weeklyOffDay', 5) in [1, 2, 3, 4, 5, 6, 7]
           && (isCreate
             ? d.keys().hasOnly(walletPayrollKeys())
             : resource.data.get('companyUID', '') == co
@@ -4150,8 +4334,8 @@ service cloud.firestore {
       allow create, update: if signedIn() && (
         isGlobalStaff() || isAccountant()
       );
-      allow create: if signedIn() && walletPayrollWriteOk(true);
-      allow update: if signedIn() && walletPayrollWriteOk(false);
+      allow create: if walletPayrollWriteOk(true);
+      allow update: if walletPayrollWriteOk(false);
       allow delete: if isGlobalStaff() || isAccountant();
       match /transactions/{transactionId} {
         allow read: if signedIn() && (
@@ -4443,20 +4627,15 @@ service cloud.firestore {
     // Public subscription flags (advance renewal, etc.). Clients may read
     // only this doc; every other config/* stays deny-all. Do not put secrets
     // or bypass lists here.
-    // TAS-75: emergency session reset (session_management_service). Every
-    // signed-in app reads it at start; only a super admin writes it from
-    // «إدارة جلسات المناديب».
-    match /system_config/session_control {
-      allow read: if knownIdentity();
-      allow write: if isSuperAdmin();
-    }
-
-    // TAS-362: start date of the «forgotten session = zero hours» rule
-    // (missingCheckOutRuleFrom). Payroll and attendance screens read it;
-    // only a super admin sets it (no date = the old full-shift rule).
-    match /system_config/attendance_rules {
-      allow read: if knownIdentity();
-      allow write: if isSuperAdmin();
+    // Public settings every signed-in app reads; only a super admin writes.
+    // - session_control (TAS-75): emergency session reset, read at start.
+    // - attendance_rules (TAS-362): start date of the «forgotten session =
+    //   zero hours» rule (no date = the old full-shift rule).
+    // - help_videos (TAS-1106): list of «شرح التطبيق». Drafts are hidden by
+    //   the app only, so nothing secret goes in it.
+    match /system_config/{docId} {
+      allow read: if docId in ['session_control', 'attendance_rules', 'help_videos'] && knownIdentity();
+      allow write: if docId in ['session_control', 'attendance_rules', 'help_videos'] && isSuperAdmin();
     }
 
     match /config/subscriptions {
@@ -4509,6 +4688,30 @@ service cloud.firestore {
           && rawClaim('companyId') != ''
           && rawClaim('companyId') == resource.data.companyUID));
       allow create, update, delete: if false;
+    }
+
+    // TAS-850: the delegate's GPS and monitoring consent (PDPL 151/2020).
+    // One document per decision, append-only: the signed-in delegate creates
+    // their own (uid = Auth uid), nobody edits or deletes. Read: the owner,
+    // super admin and technical support (claims only, no get(), TAS-542).
+    match /employee_consents/{consentId} {
+      allow read: if signedIn() && (
+        resource.data.uid == request.auth.uid
+        || rawClaim('role') in superAdminRoleList()
+        || rawClaim('role') in techRoleList());
+      allow create: if isDelegate()
+        && request.resource.data.keys().hasOnly(['uid', 'event',
+          'consentVersion', 'language', 'deviceId', 'box1', 'box2', 'box3',
+          'delegateId', 'companyId', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.event in ['accept', 'withdraw']
+        // A missing field fails these checks, so no hasAll() is needed.
+        && request.resource.data.consentVersion is string
+        && request.resource.data.box1 is bool
+        && request.resource.data.box2 is bool
+        && request.resource.data.box3 is bool
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // TrustedTimeService writes a serverTimestamp probe, then reads it

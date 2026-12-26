@@ -90,7 +90,10 @@ void main() {
       screen = HrWebHeaderBridgeScope(bridge: bridge, child: screen);
     }
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Directionality(textDirection: TextDirection.rtl, child: screen),
       ),
     );

@@ -12,14 +12,14 @@
  * transaction as the payment itself, so the record cannot be lost when a
  * retried webhook comes back `duplicate`.
  */
-import * as admin from "firebase-admin";
+import {DocumentReference, DocumentSnapshot, Firestore, Transaction} from "firebase-admin/firestore";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 
 export const PAYMENT_HISTORY = "company_payment_history";
 /** Names kept on the entry for display; delegateCount always has the full count. */
 export const MAX_HISTORY_DELEGATE_NAMES = 50;
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 type Data = Record<string, unknown>;
 
 export type HistoryStatus =
@@ -276,9 +276,9 @@ export function foldHistoryEvent(
  * read with `tx.get` before any write in that transaction.
  */
 export function applyHistoryEventTx(
-  tx: admin.firestore.Transaction,
-  ref: admin.firestore.DocumentReference,
-  prevSnap: admin.firestore.DocumentSnapshot | null,
+  tx: Transaction,
+  ref: DocumentReference,
+  prevSnap: DocumentSnapshot | null,
   base: Data,
   ev: HistoryEvent,
   now: Date = new Date(),
@@ -295,7 +295,7 @@ export function applyHistoryEventTx(
  * (paymentStatus "pending"), where the current attempt has no outcome yet.
  */
 export function closeCurrentAttemptTx(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   req: Data,
@@ -498,7 +498,7 @@ export async function recordStaleAttemptTransaction(db: Db, p: {
 export async function recordRefundSuspensionInHistory(
   db: Db,
   requestId: string,
-  ref: admin.firestore.DocumentReference,
+  ref: DocumentReference,
 ): Promise<void> {
   const req = await db.collection("delegate_requests").doc(requestId).get();
   const rs = req.get("refundSuspension");

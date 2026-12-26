@@ -40,6 +40,9 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 
 const PROD = "practice-firebase-72df1";
 const SOURCE = "backfill-tas674";
@@ -81,28 +84,28 @@ function writeNew(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 1), {mode: 0o600});
 }
 
-async function listAllUsers(admin) {
+async function listAllUsers() {
   const users = [];
   let token;
   do {
-    const page = await admin.auth().listUsers(1000, token);
+    const page = await getAuth().listUsers(1000, token);
     users.push(...page.users);
     token = page.pageToken;
   } while (token);
   return users;
 }
 
-async function rollback(admin, o, log) {
+async function rollback(o, log) {
   const backup = JSON.parse(fs.readFileSync(o.rollback, "utf8"));
   if (backup.project !== o.project) throw new Error(`backup is for ${backup.project}, not ${o.project}`);
-  const db = admin.firestore();
+  const db = getFirestore();
   let restored = 0; let conflicts = 0; let missing = 0; let membershipsDeleted = 0;
   for (const r of backup.rows) {
-    const u = await admin.auth().getUser(r.uid).catch(() => null);
+    const u = await getAuth().getUser(r.uid).catch(() => null);
     if (!u) { missing++; continue; }
     const now = u.customClaims || {};
     if (JSON.stringify(now) !== JSON.stringify(r.after) && !o.force) { conflicts++; continue; }
-    await admin.auth().setCustomUserClaims(r.uid, r.before && Object.keys(r.before).length ? r.before : null);
+    await getAuth().setCustomUserClaims(r.uid, r.before && Object.keys(r.before).length ? r.before : null);
     restored++;
     if (!r.membershipExisted) {
       const ref = db.collection("delegate_memberships").doc(r.delegateId);
@@ -122,20 +125,19 @@ async function run(argv, deps = {}) {
   const o = parseArgs(argv);
   checkProject(o, deps.env || process.env);
   const log = deps.log || ((m) => { if (!o.quiet) console.log(m); });
-  const admin = deps.admin || require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: o.project});
+  if (!getApps().length) initializeApp({projectId: o.project});
   const L = deps.logic || require("../lib/delegate_login_logic");
-  const db = admin.firestore();
+  const db = getFirestore();
   fs.mkdirSync(o.out, {recursive: true, mode: 0o700});
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 
-  if (o.rollback) return rollback(admin, o, log);
+  if (o.rollback) return rollback(o, log);
 
   const delegateSnap = await db.collectionGroup("delegates").get();
   const rows = delegateSnap.docs.map((d) => ({path: d.ref.path, id: d.id, data: d.data()}));
   const index = L.indexDelegateDocs(rows);
 
-  let users = await listAllUsers(admin);
+  let users = await listAllUsers();
   if (o.uids.length) users = users.filter((u) => o.uids.includes(u.uid));
   const candidates = users.filter((u) => index.byId.has(u.uid) || index.byDlgUid.has(u.uid));
   // users/{uid} role, for isStaffAccountRecord (same check as the login).
@@ -185,7 +187,7 @@ async function run(argv, deps = {}) {
   for (const r of toSet) {
     try {
       // Fresh read right before the write: a login meanwhile wins.
-      const fresh = await admin.auth().getUser(r.uid);
+      const fresh = await getAuth().getUser(r.uid);
       const before = fresh.customClaims || {};
       if (typeof before.role === "string" && before.role) { raced++; continue; }
       const mRef = db.collection("delegate_memberships").doc(r.delegateId);
@@ -194,9 +196,9 @@ async function run(argv, deps = {}) {
       writeNew(backupFile, backup);
       if (!mSnap.exists) {
         await mRef.set({...r.membership, source: SOURCE,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+          updatedAt: FieldValue.serverTimestamp()});
       }
-      await admin.auth().setCustomUserClaims(r.uid, r.claims);
+      await getAuth().setCustomUserClaims(r.uid, r.claims);
       written++;
     } catch (e) {
       failed++;
@@ -205,7 +207,7 @@ async function run(argv, deps = {}) {
   writeNew(backupFile, backup);
   let verified = 0;
   for (const r of toSet) {
-    const c = ((await admin.auth().getUser(r.uid).catch(() => null)) || {}).customClaims || {};
+    const c = ((await getAuth().getUser(r.uid).catch(() => null)) || {}).customClaims || {};
     if (c.role === "delegate" && c.delegateId === r.delegateId) verified++;
   }
   const out = {...summary, written, raced, failed, verified, backupFile,

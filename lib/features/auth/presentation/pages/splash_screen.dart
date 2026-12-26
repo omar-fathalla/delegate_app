@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,6 +17,7 @@ import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/tashil_m3.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -50,8 +52,10 @@ class _SplashScreenState extends State<SplashScreen>
   /// auto-login touches Firestore. A blocked build goes to the update page;
   /// a slow or failed fetch lets the app continue as before (fail-open).
   Future<void> _continueAfterVersionGate() async {
-    await AppVersionGate.ready
-        .timeout(AppVersionGate.splashWait, onTimeout: () {});
+    await AppVersionGate.ready.timeout(
+      AppVersionGate.splashWait,
+      onTimeout: () {},
+    );
     if (!mounted) return;
     if (AppVersionGate.isBlocked) {
       context.go(AppVersionGate.routePath);
@@ -84,11 +88,14 @@ class _SplashScreenState extends State<SplashScreen>
 
           // تهيئة الإشعارات في الخلفية بعد اكتمال الانتقال
           Future.delayed(const Duration(milliseconds: 1500), () {
-            sl<PushNotificationService>().initialize(delegate.uid).catchError((
-              e,
-            ) {
-              debugPrint('FCM Init Error: $e');
-            });
+            sl<PushNotificationService>()
+                .initialize(
+                  delegate.uid,
+                  helpAudience: HelpAudience.of(delegate.role),
+                )
+                .catchError((e) {
+                  debugPrint('FCM Init Error: $e');
+                });
           });
         } else if (state is AuthDeviceMismatchState) {
           context.go('/login');
@@ -112,7 +119,8 @@ class _SplashScreenState extends State<SplashScreen>
         } else if (state is AuthUnauthenticated) {
           if (state.fromLogout) return;
           final message = state.message;
-          final delegateBlocked = WebRuntimePolicy.isWeb &&
+          final delegateBlocked =
+              WebRuntimePolicy.isWeb &&
               (message == WebRuntimePolicy.delegateLoginWebMessage ||
                   message == WebRuntimePolicy.delegateLoginWebMessageEn);
           if (delegateBlocked) {
@@ -124,8 +132,7 @@ class _SplashScreenState extends State<SplashScreen>
           if (kind != null) {
             // TAS-449: held or signed out by the administration.
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              final nav =
-                  appRouter.routerDelegate.navigatorKey.currentContext;
+              final nav = appRouter.routerDelegate.navigatorKey.currentContext;
               if (nav != null && nav.mounted) {
                 showDelegateMessage(nav, kind, detail: state.detail);
               }
@@ -145,71 +152,77 @@ class _SplashScreenState extends State<SplashScreen>
       },
       child: Theme(
         data: tashilAuthTheme(context),
-        child: Builder(builder: (context) {
-          final brand = kTashilBrandScheme;
-          final text = Theme.of(context).textTheme;
-          return Scaffold(
-            backgroundColor: brand.primary,
-            body: SizedBox(
-              width: double.infinity,
-              child: SafeArea(
-                child: Stack(
-                  children: [
-                    Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const TashilLogoTile(size: 112),
-                          const SizedBox(height: 12),
-                          FadeTransition(
-                            opacity: _fadeAnimation,
-                            child: Column(
-                              children: [
-                                Text('تسهيل',
+        child: Builder(
+          builder: (context) {
+            final brand = kTashilBrandScheme;
+            final text = Theme.of(context).textTheme;
+            return Scaffold(
+              backgroundColor: brand.primary,
+              body: SizedBox(
+                width: double.infinity,
+                child: SafeArea(
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const TashilLogoTile(size: 112),
+                            const SizedBox(height: 12),
+                            FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'تسهيل',
                                     style: text.headlineLarge?.copyWith(
-                                        color: brand.onPrimary,
-                                        fontWeight: FontWeight.w700)),
-                                Text('تطبيق الموظفين',
+                                      color: brand.onPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    'تطبيق الموظفين',
                                     style: text.bodyLarge?.copyWith(
-                                        color: brand.onPrimary)),
-                              ],
+                                      color: brand.onPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // §39: only when start-up takes longer than 1s, show the
-                    // loading indicator below the logo (kept off-centre so the
-                    // logo stays aligned with the native splash frame).
-                    PositionedDirectional(
-                      start: 0,
-                      end: 0,
-                      bottom: 120,
-                      child: Center(
-                        // TAS-349 (C-31): the kit indicator, contained so it
-                        // reads on the primary splash (reduced motion
-                        // handled inside the kit widget).
-                        child: const DelayedLoadingIndicator(
-                          key: Key('splash_loading_indicator'),
-                          delay: Duration(seconds: 1),
-                          contained: true,
+                          ],
                         ),
                       ),
-                    ),
-                    PositionedDirectional(
-                      start: 0,
-                      end: 0,
-                      bottom: 32,
-                      child: TashilVersionText(
-                        color: brand.onPrimary,
+                      // §39: only when start-up takes longer than 1s, show the
+                      // loading indicator below the logo (kept off-centre so the
+                      // logo stays aligned with the native splash frame).
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 120,
+                        child: Center(
+                          // TAS-349 (C-31): the kit indicator, contained so it
+                          // reads on the primary splash (reduced motion
+                          // handled inside the kit widget).
+                          child: const DelayedLoadingIndicator(
+                            key: Key('splash_loading_indicator'),
+                            delay: Duration(seconds: 1),
+                            contained: true,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 32,
+                        child: TashilVersionText(color: brand.onPrimary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        }),
+            );
+          },
+        ),
       ),
     );
   }

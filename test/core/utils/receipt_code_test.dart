@@ -21,6 +21,9 @@ void main() {
   });
 
   test('the message is the user wording', () {
-    expect(kReceiptCodeUsedMessage, 'الرقم ده مستخدم قبل كده، برجاء التواصل مع الإدارة');
+    expect(
+      kReceiptCodeUsedMessage,
+      'الرقم ده مستخدم قبل كده، برجاء التواصل مع الإدارة',
+    );
   });
 }

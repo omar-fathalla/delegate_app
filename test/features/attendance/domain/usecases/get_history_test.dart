@@ -111,11 +111,14 @@ void main() {
     expect(result, const Left(tFailure));
   });
 
-  test('GetHistoryParams props should contain userId, organizationId, nationalityID, and phoneNumber', () {
-    const params = GetHistoryParams(
-      userId: tUserId,
-      organizationId: tOrganizationId,
-    );
-    expect(params.props, [tUserId, tOrganizationId, null, null]);
-  });
+  test(
+    'GetHistoryParams props should contain userId, organizationId, nationalityID, and phoneNumber',
+    () {
+      const params = GetHistoryParams(
+        userId: tUserId,
+        organizationId: tOrganizationId,
+      );
+      expect(params.props, [tUserId, tOrganizationId, null, null]);
+    },
+  );
 }

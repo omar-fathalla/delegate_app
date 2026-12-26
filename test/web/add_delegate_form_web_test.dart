@@ -13,7 +13,6 @@ import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
-import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_desktop_layout.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
@@ -149,8 +148,10 @@ Future<void> _pump(
 
 Future<void> _fill(WidgetTester t) async {
   // TAS-640: the personal fields are kit fields (TashilTextFormField).
-  Finder field(String key) =>
-      find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField));
+  Finder field(String key) => find.descendant(
+    of: find.byKey(Key(key)),
+    matching: find.byType(TextField),
+  );
   await t.enterText(field('add_delegate_first_name_field'), 'أحمد');
   await t.enterText(field('add_delegate_second_name_field'), 'محمود');
   await t.enterText(field('add_delegate_third_name_field'), 'السيد');
@@ -325,10 +326,7 @@ void main() {
       find.byKey(const ValueKey('add_delegate_base_chain_note')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(AddDelegateChainGrid.optionKey('fake-org-0')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('chain_option_fake-org-0')), findsNothing);
     expect(find.text('السلسلة الأساسية'), findsOneWidget);
     expect(find.text(_fakeChains[0]), findsWidgets);
     await _shot(t, 'add-delegate-1440');
@@ -371,60 +369,6 @@ void main() {
     await t.tap(find.text('الرئيسية').first);
     await t.pumpAndSettle();
     expect(tabs, isNotEmpty);
-  });
-
-  testWidgets('duplicate chains are disabled with a neutral note', (t) async {
-    WebRuntimePolicy.debugIsWebOverride = true;
-    t.view.physicalSize = const Size(900, 520);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.resetPhysicalSize);
-    addTearDown(t.view.resetDevicePixelRatio);
-    final chains = [
-      for (var i = 0; i < 9; i++) ChainOption(uid: 'c$i', name: _fakeChains[i]),
-    ];
-    final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
-    await t.pumpWidget(
-      RepaintBoundary(
-        key: _shotKey,
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: theme.copyWith(
-            textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
-          ),
-          locale: const Locale('ar'),
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Scaffold(
-              backgroundColor: theme.colorScheme.surfaceContainerLowest,
-              body: Padding(
-                padding: const EdgeInsets.all(24),
-                child: AddDelegateChainGrid(
-                  chains: chains,
-                  selectedUids: const {'c0', 'c1', 'c3'},
-                  duplicateUids: const {'c0'},
-                  onChanged: (_) {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await t.pumpAndSettle();
-    final dup = t.widget<Checkbox>(
-      find.descendant(
-        of: find.byKey(AddDelegateChainGrid.optionKey('c0')),
-        matching: find.byType(Checkbox),
-      ),
-    );
-    expect(dup.onChanged, isNull);
-    final note = t.widget<Text>(find.byKey(AddDelegateChainGrid.warningKey));
-    final cs = theme.colorScheme;
-    expect(note.style?.color, cs.onSurfaceVariant);
-    expect(find.text('2 مختارة'), findsOneWidget);
-    await _shot(t, 'add-delegate-duplicate');
   });
 
   // TAS-601 review: the mobile form after the text-style cleanup, on a
@@ -571,7 +515,10 @@ void main() {
       final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
       await t.pumpWidget(
         MediaQuery(
-          data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(scale),
+          ),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: theme.copyWith(
@@ -639,9 +586,7 @@ void main() {
       expectLabelsWhole(t);
     });
 
-    testWidgets('web form column x2.0: names stacked, labels whole', (
-      t,
-    ) async {
+    testWidgets('web form column x2.0: names stacked, labels whole', (t) async {
       await pumpScaled(t, const Size(1440, 3000), 2.0, web: true);
       expect(t.takeException(), isNull);
       expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));

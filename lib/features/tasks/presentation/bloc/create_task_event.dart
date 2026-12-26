@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:equatable/equatable.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 
@@ -26,6 +27,10 @@ class CreateTaskSubmitted extends CreateTaskEvent {
   /// TAS-368: a proof photo is required before «تم».
   final bool proofRequired;
 
+  /// TAS-1105: steps for a task sent to one delegate (empty otherwise).
+  final List<TaskChecklistItem> checklist;
+  final bool requireAllChecklistItems;
+
   const CreateTaskSubmitted({
     required this.organizationId,
     required this.title,
@@ -41,6 +46,8 @@ class CreateTaskSubmitted extends CreateTaskEvent {
     this.imagePath,
     this.imagePaths = const [],
     this.proofRequired = false,
+    this.checklist = const [],
+    this.requireAllChecklistItems = false,
   });
 
   @override
@@ -58,6 +65,8 @@ class CreateTaskSubmitted extends CreateTaskEvent {
     imageUrl,
     imagePath,
     imagePaths,
+    checklist,
+    requireAllChecklistItems,
   ];
 }
 

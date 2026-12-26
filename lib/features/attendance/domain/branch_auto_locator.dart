@@ -79,6 +79,19 @@ class BranchFenceResult {
   });
 
   bool get isInside => outcome != BranchFenceOutcome.none;
+
+  /// Distance the attendance card shows next to the branch name (TAS-982).
+  ///
+  /// When a branch was picked it is that branch's distance, so the name and
+  /// the meters always belong to the same branch (the open session's branch
+  /// can win over a nearer one). When ambiguous, [best] is the nearest
+  /// branch, so it is the nearest distance as before. Outside every branch
+  /// it falls back to [nearestDistance].
+  double? displayDistance(double? nearestDistance) {
+    final d = isInside ? best?.distance : null;
+    if (d != null && d.isFinite) return d;
+    return nearestDistance;
+  }
 }
 
 /// Picks the branch the delegate is checking in or out at (TAS-734).

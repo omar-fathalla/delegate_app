@@ -8,6 +8,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas676 "node --test functions/test/check_delegate_duplicate.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -26,10 +28,9 @@ const NID_UAE = "784199000081801"; // TAS-818: Emirates ID stored digits only
 
 test("company staff learn a chain duplicate without reading it; scope and rate limit hold",
   {skip: !live}, async () => {
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas676"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas676"});
     const {checkDelegateDuplicate} = require("../lib/check_delegate_duplicate");
-    const db = admin.firestore();
+    const db = getFirestore();
 
     const del = (org, co, id, data) =>
       db.doc(`organizations/${org}/companies/${co}/delegates/${id}`).set({

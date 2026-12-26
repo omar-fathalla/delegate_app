@@ -157,15 +157,42 @@ void main() {
     },
   );
 
-  test('callable not deployed yet: old direct write', () async {
-    final server = _FakeServer(fs, error: const AttendanceServerUnavailable())
-      ..write = false;
-    final ds = AttendanceRemoteDataSourceImpl(firestore: fs, serverApi: server);
-    final id = await checkIn(ds);
-    final rec = (await fs.collection(kAttendanceCollection).doc(id).get())
-        .data()!;
-    expect(rec['type'], 'check_in');
-    expect(rec.containsKey('source'), isFalse);
+  test(
+    'TAS-361: callable not deployed: a clear message, nothing written',
+    () async {
+      final server = _FakeServer(fs, error: const AttendanceServerUnavailable())
+        ..write = false;
+      final ds = AttendanceRemoteDataSourceImpl(
+        firestore: fs,
+        serverApi: server,
+      );
+      await expectLater(
+        checkIn(ds),
+        throwsA(
+          isA<ServerFailure>().having(
+            (f) => f.message,
+            'message',
+            kAttendanceServiceUnavailableMessage,
+          ),
+        ),
+      );
+      expect((await fs.collection(kAttendanceCollection).get()).docs, isEmpty);
+    },
+  );
+
+  test('TAS-361: no server API at all: refused, nothing written', () async {
+    final ds = AttendanceRemoteDataSourceImpl(firestore: fs);
+    await expectLater(
+      checkIn(ds),
+      throwsA(
+        isA<ServerFailure>().having(
+          (f) => f.message,
+          'message',
+          kAttendanceServiceUnavailableMessage,
+        ),
+      ),
+    );
+    expect((await fs.collection(kAttendanceCollection).get()).docs, isEmpty);
   });
 
   test(
@@ -210,15 +237,56 @@ void main() {
   );
 
   test(
-    'legacy branch without id: old direct write, the server is not called',
+    'TAS-361: legacy branch without id: refused with a message, no write',
     () async {
       final server = _FakeServer(fs);
       final ds = AttendanceRemoteDataSourceImpl(
         firestore: fs,
         serverApi: server,
       );
-      await checkIn(ds, branchId: null);
+      await expectLater(
+        checkIn(ds, branchId: null),
+        throwsA(
+          isA<ServerFailure>().having(
+            (f) => f.message,
+            'message',
+            kCheckInNoBranchIdMessage,
+          ),
+        ),
+      );
       expect(server.calls.containsKey('in'), isFalse);
+      expect((await fs.collection(kAttendanceCollection).get()).docs, isEmpty);
+    },
+  );
+
+  test(
+    'TAS-361: check-out with the callable missing: message, no direct batch',
+    () async {
+      final server = _FakeServer(fs);
+      final ds = AttendanceRemoteDataSourceImpl(
+        firestore: fs,
+        serverApi: server,
+      );
+      final id = await checkIn(ds);
+      server.error = const AttendanceServerUnavailable();
+      await expectLater(
+        ds.checkOut(id, 'org1', 30.06, 31.25),
+        throwsA(
+          isA<ServerFailure>().having(
+            (f) => f.message,
+            'message',
+            kAttendanceServiceUnavailableMessage,
+          ),
+        ),
+      );
+      final rec = (await fs.collection(kAttendanceCollection).doc(id).get())
+          .data()!;
+      expect(rec.containsKey('checkOutTime'), isFalse);
+      expect(
+        (await fs.collection(kAttendanceCollection).doc('${id}_out').get())
+            .exists,
+        isFalse,
+      );
     },
   );
 

@@ -113,9 +113,10 @@ async function main() {
   const apply = args.includes("--apply");
   const adminPath = process.env.FIREBASE_ADMIN_PATH ||
     path.resolve(__dirname, "../../functions/node_modules/firebase-admin");
-  const admin = require(adminPath);
-  admin.initializeApp({projectId: project});
-  const db = admin.firestore();
+  const {initializeApp} = require(path.join(adminPath, "lib/app"));
+  const {FieldValue, getFirestore} = require(path.join(adminPath, "lib/firestore"));
+  initializeApp({projectId: project});
+  const db = getFirestore();
 
   const paused = await db.collection("delegate_tracking").where("isTrackingEnabled", "==", false).get();
   const audits = (await db.collection("security_audit_logs")
@@ -157,7 +158,7 @@ async function main() {
       action: "restore_tracking_switch",
       delegateId: x.id,
       reason: x.why,
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
     });
     await new Promise((r) => setTimeout(r, 1500));
     const after = (await ref.get()).get("verifiedAt");

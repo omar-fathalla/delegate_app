@@ -273,8 +273,11 @@ void main() {
         'الخصومات',
         'الصافي',
       ]) {
-        expect(find.byKey(Key('payroll_col_$title')), findsOneWidget,
-            reason: title);
+        expect(
+          find.byKey(Key('payroll_col_$title')),
+          findsOneWidget,
+          reason: title,
+        );
       }
       expect(find.byType(HrTableRow), findsNWidgets(2));
       // Name sub-line carries the role and the phone.
@@ -292,8 +295,10 @@ void main() {
       final pill = t.widget<Container>(
         find.byKey(const Key('payroll_net_fake-d1')),
       );
-      expect((pill.decoration! as BoxDecoration).color,
-          status.successContainer);
+      expect(
+        (pill.decoration! as BoxDecoration).color,
+        status.successContainer,
+      );
       final label = t.widget<Text>(
         find.descendant(
           of: find.byKey(const Key('payroll_net_fake-d1')),
@@ -301,12 +306,16 @@ void main() {
         ),
       );
       expect(label.style!.color, status.onSuccessContainer);
-      expect(label.style!.fontFeatures,
-          contains(const FontFeature.tabularFigures()));
+      expect(
+        label.style!.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
       expect(label.data, endsWith('ج.م'));
     });
 
-    testWidgets('deductions: minus sign and neutral when greater than 0', (t) async {
+    testWidgets('deductions: minus sign and neutral when greater than 0', (
+      t,
+    ) async {
       await _pump(t);
       final ctx = t.element(find.byKey(const Key('payroll_web_body')));
       final scheme = Theme.of(ctx).colorScheme;
@@ -336,6 +345,86 @@ void main() {
       expect(find.byType(Dialog), findsOneWidget);
     });
 
+    testWidgets('the weekly day off is saved and shown again (TAS-1116)', (
+      t,
+    ) async {
+      Future<Map<String, dynamic>> wallet() async =>
+          (await fs.collection('user_wallets').doc('fake-d1').get()).data()!;
+      Future<void> openSheet() async {
+        await t.tap(find.byKey(const Key('payroll_actions_fake-d1')));
+        await t.pumpAndSettle();
+        await t.tap(find.text('تعديل الراتب'));
+        await t.pumpAndSettle();
+      }
+
+      Future<void> save() async {
+        await t.tap(find.text('حفظ'));
+        await t.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+      }
+
+      final day = find.byKey(const Key('salary_day_off_weekday'));
+      int? shownDay() => t.widget<DropdownMenu<int>>(day).initialSelection;
+
+      await _pump(t);
+      // No setting: Friday, and saving the salary does not write the fields.
+      await openSheet();
+      expect(shownDay(), DateTime.friday);
+      await save();
+      expect((await wallet()).containsKey('weeklyOffMode'), isFalse);
+
+      await openSheet();
+      await t.tap(find.text('يوم مفتوح'));
+      await t.pumpAndSettle();
+      expect(day, findsNothing);
+      expect(find.textContaining('من السبت للجمعة'), findsOneWidget);
+      await save();
+      expect((await wallet())['weeklyOffMode'], 'flexible');
+
+      await openSheet();
+      expect(day, findsNothing);
+      await t.tap(find.text('يوم ثابت'));
+      await t.pumpAndSettle();
+      await t.tap(day);
+      await t.pumpAndSettle();
+      await t.tap(find.text('الأحد').last);
+      await t.pumpAndSettle();
+      await save();
+      expect((await wallet())['weeklyOffMode'], 'fixed');
+      expect((await wallet())['weeklyOffDay'], DateTime.sunday);
+
+      await openSheet();
+      expect(shownDay(), DateTime.sunday);
+    });
+
+    testWidgets('changing the day off mode closes the keyboard (TAS-1116)', (
+      t,
+    ) async {
+      await _pump(t);
+      await t.tap(find.byKey(const Key('payroll_actions_fake-d1')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('تعديل الراتب'));
+      await t.pumpAndSettle();
+      await t.showKeyboard(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(EditableText),
+            )
+            .first,
+      );
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isTrue);
+
+      await t.tap(find.byKey(const Key('salary_day_off_weekday')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('الأحد').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('يوم مفتوح'));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+    });
+
     testWidgets('tapping a row opens the delegate details', (t) async {
       await _pump(t);
       await t.tap(find.text('منى خالد إبراهيم'));
@@ -349,7 +438,9 @@ void main() {
       final bridge = HrWebHeaderBridge();
       await _pump(t, bridge: bridge);
       expect(
-        t.widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2'))).data,
+        t
+            .widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2')))
+            .data,
         '0 ج.م',
       );
 
@@ -366,7 +457,9 @@ void main() {
       await t.runAsync(reload!);
       await t.pumpAndSettle();
       expect(
-        t.widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2'))).data,
+        t
+            .widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2')))
+            .data,
         '\u2066\u2212150\u2069 ج.م',
       );
 

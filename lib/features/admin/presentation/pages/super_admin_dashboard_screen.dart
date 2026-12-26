@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -27,7 +28,6 @@ import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules
 import 'package:delegate_app/features/penalties/presentation/pages/admin_penalties_list_page.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/super_admin_wallets_screen.dart';
-import 'package:delegate_app/features/private_label/presentation/pages/super_admin_private_label_permissions_screen.dart';
 import 'manage_admins_screen.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
@@ -38,6 +38,10 @@ class SuperAdminDashboardScreen extends StatefulWidget {
   final VoidCallback? onNavigateToSendNotification;
   final VoidCallback? onNavigateToAntiFraud;
 
+  /// TAS-994: injectable for widget tests; defaults to the app instances.
+  final FirebaseFirestore? firestore;
+  final FirebaseAuth? auth;
+
   const SuperAdminDashboardScreen({
     super.key,
     required this.delegate,
@@ -46,10 +50,18 @@ class SuperAdminDashboardScreen extends StatefulWidget {
     this.onNavigateToCreateAdmin,
     this.onNavigateToSendNotification,
     this.onNavigateToAntiFraud,
+    this.firestore,
+    this.auth,
   });
 
+  /// TAS-994: the stats cache is static, so widget tests clear it in setUp.
+  @visibleForTesting
+  static void resetCacheForTesting() =>
+      _SuperAdminDashboardScreenState._resetCache();
+
   @override
-  State<SuperAdminDashboardScreen> createState() => _SuperAdminDashboardScreenState();
+  State<SuperAdminDashboardScreen> createState() =>
+      _SuperAdminDashboardScreenState();
 }
 
 class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
@@ -59,8 +71,20 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   static Map<String, dynamic>? _cachedAdminStats;
   static DateTime? _cachedAdminStatsTime;
 
+  /// Kept across tab rebuilds on purpose; cleared only by tests.
+  static void _resetCache() {
+    _cachedSupportStats = null;
+    _cachedSupportStatsTime = null;
+    _cachedAdminStats = null;
+    _cachedAdminStatsTime = null;
+  }
+
+  late final FirebaseFirestore _db =
+      widget.firestore ?? FirebaseFirestore.instance;
+  late final FirebaseAuth _auth = widget.auth ?? FirebaseAuth.instance;
+
   bool _isLoading = true;
-  String? _errorMessage;
+  bool _statsLoadFailed = false;
 
   // Electronic Payment Receipt Stats
   int _electronicWithImageCount = 0;
@@ -105,7 +129,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
   Future<void> _refreshPendingDelegateRequestsCount() async {
     try {
-      final count = await countPendingDelegateRequests(FirebaseFirestore.instance);
+      final count = await countPendingDelegateRequests(_db);
       if (mounted) {
         setState(() {
           _pendingDelegateRequestsCount = count;
@@ -125,7 +149,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
   Future<void> _refreshDelegateStats() async {
     final stats = await loadSuperAdminDelegateStats(
-      FirebaseFirestore.instance,
+      _db,
       widget.delegate.organizationUID,
     );
     _applyDelegateStats(stats);
@@ -159,24 +183,37 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     if (widget.delegate.role == UserRole.technicalSupport) {
       if (_cachedSupportStats != null) {
         _totalFeedbacksCount = _cachedSupportStats!['totalFeedbacksCount'] ?? 0;
-        _pendingFeedbacksCount = _cachedSupportStats!['pendingFeedbacksCount'] ?? 0;
-        _inProgressFeedbacksCount = _cachedSupportStats!['inProgressFeedbacksCount'] ?? 0;
-        _resolvedFeedbacksCount = _cachedSupportStats!['resolvedFeedbacksCount'] ?? 0;
-        _recentFeedbacks = List<FeedbackModel>.from(_cachedSupportStats!['recentFeedbacks'] ?? []);
+        _pendingFeedbacksCount =
+            _cachedSupportStats!['pendingFeedbacksCount'] ?? 0;
+        _inProgressFeedbacksCount =
+            _cachedSupportStats!['inProgressFeedbacksCount'] ?? 0;
+        _resolvedFeedbacksCount =
+            _cachedSupportStats!['resolvedFeedbacksCount'] ?? 0;
+        _recentFeedbacks = List<FeedbackModel>.from(
+          _cachedSupportStats!['recentFeedbacks'] ?? [],
+        );
         _isLoading = false;
       }
     } else {
       if (_cachedAdminStats != null) {
-        _electronicWithImageCount = _cachedAdminStats!['electronicWithImageCount'] ?? 0;
+        _electronicWithImageCount =
+            _cachedAdminStats!['electronicWithImageCount'] ?? 0;
         _electronicEmptyCount = _cachedAdminStats!['electronicEmptyCount'] ?? 0;
-        _electronicApprovedCount = _cachedAdminStats!['electronicApprovedCount'] ?? 0;
-        _deductedFromCompanyCount = _cachedAdminStats!['deductedFromCompanyCount'] ?? 0;
+        _electronicApprovedCount =
+            _cachedAdminStats!['electronicApprovedCount'] ?? 0;
+        _deductedFromCompanyCount =
+            _cachedAdminStats!['deductedFromCompanyCount'] ?? 0;
         _totalDelegatesCount = _cachedAdminStats!['totalDelegatesCount'] ?? 0;
         _totalFeedbacksCount = _cachedAdminStats!['totalFeedbacksCount'] ?? 0;
-        _pendingFeedbacksCount = _cachedAdminStats!['pendingFeedbacksCount'] ?? 0;
-        _inProgressFeedbacksCount = _cachedAdminStats!['inProgressFeedbacksCount'] ?? 0;
-        _resolvedFeedbacksCount = _cachedAdminStats!['resolvedFeedbacksCount'] ?? 0;
-        _recentFeedbacks = List<FeedbackModel>.from(_cachedAdminStats!['recentFeedbacks'] ?? []);
+        _pendingFeedbacksCount =
+            _cachedAdminStats!['pendingFeedbacksCount'] ?? 0;
+        _inProgressFeedbacksCount =
+            _cachedAdminStats!['inProgressFeedbacksCount'] ?? 0;
+        _resolvedFeedbacksCount =
+            _cachedAdminStats!['resolvedFeedbacksCount'] ?? 0;
+        _recentFeedbacks = List<FeedbackModel>.from(
+          _cachedAdminStats!['recentFeedbacks'] ?? [],
+        );
         _isLoading = false;
       }
     }
@@ -189,27 +226,36 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     }
 
     // If we already have fresh cached data and it's not a manual pull-to-refresh, don't show loading spinner
-    final cacheTime = isSupport ? _cachedSupportStatsTime : _cachedAdminStatsTime;
-    final hasCache = isSupport ? (_cachedSupportStats != null) : (_cachedAdminStats != null);
-    final isCacheFresh = cacheTime != null && DateTime.now().difference(cacheTime).inMinutes < 5;
+    final cacheTime = isSupport
+        ? _cachedSupportStatsTime
+        : _cachedAdminStatsTime;
+    final hasCache = isSupport
+        ? (_cachedSupportStats != null)
+        : (_cachedAdminStats != null);
+    final isCacheFresh =
+        cacheTime != null && DateTime.now().difference(cacheTime).inMinutes < 5;
 
-    if (hasCache && isCacheFresh && !isPullToRefresh) {
+    // A retry after an error always reloads, even with a fresh cache.
+    if (hasCache && isCacheFresh && !isPullToRefresh && !_statsLoadFailed) {
       return;
     }
 
-    if (!hasCache && !isPullToRefresh) {
+    if (_statsLoadFailed || (!hasCache && !isPullToRefresh)) {
       setState(() {
         _isLoading = true;
-        _errorMessage = null;
+        _statsLoadFailed = false;
       });
     }
 
     try {
-      final firestore = FirebaseFirestore.instance;
+      final firestore = _db;
 
       if (isSupport) {
         // Fast Technical Support path: Fetch ONLY feedback stats and top 4 recent items
-        final totalCountQuery = await firestore.collection('feedbacks').count().get();
+        final totalCountQuery = await firestore
+            .collection('feedbacks')
+            .count()
+            .get();
         final pendingCountQuery = await firestore
             .collection('feedbacks')
             .where('status', isEqualTo: 'pending')
@@ -274,7 +320,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
       List<FeedbackModel> recentFeedbacks = [];
 
       try {
-        final totalCountQuery = await firestore.collection('feedbacks').count().get();
+        final totalCountQuery = await firestore
+            .collection('feedbacks')
+            .count()
+            .get();
         final pendingCountQuery = await firestore
             .collection('feedbacks')
             .where('status', isEqualTo: 'pending')
@@ -308,7 +357,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
       // 2. If pull to refresh, refresh delegates explicitly
       if (isPullToRefresh) {
-        _applyDelegateStats(await loadSuperAdminDelegateStats(firestore, orgUID));
+        _applyDelegateStats(
+          await loadSuperAdminDelegateStats(firestore, orgUID),
+        );
       }
 
       _cachedAdminStats = {
@@ -331,10 +382,17 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (e, st) {
+      // TAS-994: the raw exception goes to the log, never to the screen.
+      developer.log(
+        'Super admin dashboard stats failed to load',
+        name: 'SuperAdminDashboard',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         setState(() {
-          _errorMessage = 'فشل تحميل الإحصائيات: $e';
+          _statsLoadFailed = true;
           _isLoading = false;
         });
       }
@@ -342,14 +400,16 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   }
 
   void _openAdminFeedbacks(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BlocProvider(
-          create: (_) => di.sl<AdminFeedbackBloc>(),
-          child: const AdminFeedbacksScreen(),
-        ),
-      ),
-    ).then((_) => _loadStats());
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => BlocProvider(
+              create: (_) => di.sl<AdminFeedbackBloc>(),
+              child: const AdminFeedbacksScreen(),
+            ),
+          ),
+        )
+        .then((_) => _loadStats());
   }
 
   @override
@@ -361,25 +421,32 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_errorMessage != null) {
+    if (_statsLoadFailed) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline_rounded, size: 64, color: colorScheme.error),
+              Icon(
+                Icons.error_outline_rounded,
+                size: 64,
+                color: colorScheme.error,
+              ),
               const SizedBox(height: 16),
               Text(
-                _errorMessage!,
+                AppLocalizations.of(context)!.sadStatsLoadFailed,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: _loadStats,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة المحاولة'),
+                label: Text(AppLocalizations.of(context)!.retry),
               ),
             ],
           ),
@@ -392,8 +459,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     }
 
     final screenWidth = MediaQuery.of(context).size.width;
-    final statAspectRatio = screenWidth < 360 ? 1.0 : (screenWidth < 400 ? 1.15 : 1.25);
-    final actionAspectRatio = screenWidth < 360 ? 1.9 : (screenWidth < 400 ? 2.1 : 2.35);
+    final statAspectRatio = screenWidth < 360
+        ? 1.0
+        : (screenWidth < 400 ? 1.15 : 1.25);
+    final actionAspectRatio = screenWidth < 360
+        ? 1.9
+        : (screenWidth < 400 ? 2.1 : 2.35);
 
     return RefreshIndicator(
       onRefresh: () => _loadStats(isPullToRefresh: true),
@@ -418,7 +489,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'أهلاً بك، ${widget.delegate.firstName}',
+                        AppLocalizations.of(
+                          context,
+                        )!.sadWelcome(widget.delegate.firstName),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -428,14 +501,18 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     const SizedBox(width: 12),
                     Builder(
                       builder: (context) {
-                        final photoUrl = widget.delegate.personalPhotoUrl ??
+                        final photoUrl =
+                            widget.delegate.personalPhotoUrl ??
                             (widget.delegate.documents
-                                .where((d) =>
-                                    d.documentKey == DocumentKey.personalPhoto &&
-                                    d.displayUrl.isNotEmpty)
+                                .where(
+                                  (d) =>
+                                      d.documentKey ==
+                                          DocumentKey.personalPhoto &&
+                                      d.displayUrl.isNotEmpty,
+                                )
                                 .firstOrNull
                                 ?.displayUrl) ??
-                            FirebaseAuth.instance.currentUser?.photoURL;
+                            _auth.currentUser?.photoURL;
 
                         return Container(
                           decoration: BoxDecoration(
@@ -460,7 +537,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'إحصائيات إيصالات الدفع الإلكتروني والنظام لحظة بلحظة مع التحديث المباشر.',
+                  AppLocalizations.of(context)!.sadReceiptsIntro,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -476,10 +553,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 22),
+                  Icon(
+                    Icons.receipt_long_rounded,
+                    color: colorScheme.primary,
+                    size: 22,
+                  ),
                   const SizedBox(width: 8),
                   Text(
-                    'إحصائيات إيصالات الدفع',
+                    AppLocalizations.of(context)!.sadReceiptsStatsTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -491,7 +572,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -506,7 +589,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      '$_totalDelegatesCount مندوب',
+                      AppLocalizations.of(
+                        context,
+                      )!.sadDelegatesCount(_totalDelegatesCount),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -530,53 +615,61 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: statAspectRatio,
             children: [
               _buildStatCard(
-                title: 'مرفوعة بالصورة',
+                title: AppLocalizations.of(context)!.sadUploadedWithPhoto,
                 value: _electronicWithImageCount.toString(),
-                subtitle: 'إيصال دفع إلكتروني مخزن',
+                subtitle: AppLocalizations.of(context)!.sadUploadedWithPhotoSub,
                 icon: Icons.photo_library_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
               ),
               _buildStatCard(
-                title: 'ملفات فارغة / معلقة',
+                title: AppLocalizations.of(context)!.sadEmptyPending,
                 value: _electronicEmptyCount.toString(),
-                subtitle: 'بدون صورة أو لم يتم الرفع',
+                subtitle: AppLocalizations.of(context)!.sadEmptyPendingSub,
                 icon: Icons.hourglass_empty_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
               ),
               _buildStatCard(
-                title: 'إيصالات معتمدة',
+                title: AppLocalizations.of(context)!.sadApprovedReceipts,
                 value: _electronicApprovedCount.toString(),
-                subtitle: 'تمت مراجعتها واعتمادها',
+                subtitle: AppLocalizations.of(context)!.sadApprovedReceiptsSub,
                 icon: Icons.verified_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
               ),
               _buildStatCard(
-                title: 'خصم من الشركة',
+                title: AppLocalizations.of(context)!.sadCompanyDeduction,
                 value: _deductedFromCompanyCount.toString(),
-                subtitle: 'مندوب بنظام الخصم',
+                subtitle: AppLocalizations.of(context)!.sadCompanyDeductionSub,
                 icon: Icons.account_balance_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -591,7 +684,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               Icon(Icons.bolt_rounded, color: colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text(
-                'إجراءات سريعة',
+                AppLocalizations.of(context)!.sadQuickActions,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -610,17 +703,21 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: actionAspectRatio,
             children: [
               _buildActionButton(
-                label: 'طلبات اشتراك المناديب',
+                label: AppLocalizations.of(
+                  context,
+                )!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => DelegateSubscriptionRequestsPage(
-                        currentAdmin: widget.delegate,
-                      ),
-                    ),
-                  ).then((_) => _refreshPendingDelegateRequestsCount());
+                  Navigator.of(context)
+                      .push(
+                        MaterialPageRoute(
+                          builder: (_) => DelegateSubscriptionRequestsPage(
+                            currentAdmin: widget.delegate,
+                          ),
+                        ),
+                      )
+                      .then((_) => _refreshPendingDelegateRequestsCount());
                 },
               ),
               // TAS-979: the only mobile entry to company search / details.
@@ -631,64 +728,73 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () => context.push('/admin/company-search'),
               ),
               _buildActionButton(
-                label: 'تقرير الإيصالات',
+                label: AppLocalizations.of(context)!.sadReceiptsReport,
                 icon: Icons.receipt_long_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
               ),
               _buildActionButton(
-                label: 'التقرير المالي للاشتراكات',
+                label: AppLocalizations.of(
+                  context,
+                )!.sadSubscriptionsFinancialReport,
                 icon: Icons.payments_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminSubscriptionFinancialReportScreen(
-                        adminDelegate: widget.delegate,
-                      ),
+                      builder: (_) =>
+                          SuperAdminSubscriptionFinancialReportScreen(
+                            adminDelegate: widget.delegate,
+                          ),
                     ),
                   );
                 },
               ),
               // TAS-711: «يخصم من الشركة» balances and «تم التحصيل».
               _buildActionButton(
-                label: CompanyBillingPage.title,
+                label: AppLocalizations.of(context)!.dsrCompanyBillingTooltip,
                 icon: Icons.account_balance_wallet_rounded,
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CompanyBillingPage()),
-                  );
-                },
-              ),
-              _buildActionButton(
-                label: 'الصور وأذونات التصوير',
-                icon: Icons.photo_library_rounded,
-                onTap: () {
-                  Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPhotosAndPermissionsScreen(delegate: widget.delegate),
+                      builder: (_) => const CompanyBillingPage(),
                     ),
                   );
                 },
               ),
               _buildActionButton(
-                label: 'إضافة فرع',
+                label: AppLocalizations.of(context)!.sadPhotosAndPermissions,
+                icon: Icons.photo_library_rounded,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SuperAdminPhotosAndPermissionsScreen(
+                        delegate: widget.delegate,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              _buildActionButton(
+                label: AppLocalizations.of(context)!.sadAddBranch,
                 icon: Icons.add_location_alt_rounded,
                 onTap: widget.onNavigateToAddBranch,
               ),
               _buildActionButton(
-                label: 'إنشاء أدمن جديد',
+                label: AppLocalizations.of(context)!.sadCreateAdmin,
                 icon: Icons.admin_panel_settings_rounded,
                 onTap: widget.onNavigateToCreateAdmin,
               ),
               // TAS-50: only a super-admin edits the shared catalog.
               if (widget.delegate.role == UserRole.superAdmin)
                 _buildActionButton(
-                  label: 'إعدادات الغرامات',
+                  label: AppLocalizations.of(context)!.sadFinesSettings,
                   icon: Icons.gavel_rounded,
                   onTap: () {
                     Navigator.of(context).push(
@@ -701,7 +807,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   },
                 ),
               _buildActionButton(
-                label: 'إدارة المحافظ والمستحقات',
+                label: AppLocalizations.of(context)!.sadWalletsAndDues,
                 icon: Icons.account_balance_wallet_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -714,25 +820,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إدارة المديرين والدعم الفني',
+                label: AppLocalizations.of(context)!.sadManagersAndSupport,
                 icon: Icons.manage_accounts_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const ManageAdminsScreen(),
-                    ),
-                  );
-                },
-              ),
-              _buildActionButton(
-                label: 'صلاحيات Private Label',
-                icon: Icons.sell_rounded,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SuperAdminPrivateLabelPermissionsScreen(
-                        adminDelegate: widget.delegate,
-                      ),
                     ),
                   );
                 },
@@ -774,7 +867,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'أهلاً بك، ${widget.delegate.firstName}',
+                        AppLocalizations.of(
+                          context,
+                        )!.sadWelcome(widget.delegate.firstName),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -784,14 +879,18 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     const SizedBox(width: 12),
                     Builder(
                       builder: (context) {
-                        final photoUrl = widget.delegate.personalPhotoUrl ??
+                        final photoUrl =
+                            widget.delegate.personalPhotoUrl ??
                             (widget.delegate.documents
-                                .where((d) =>
-                                    d.documentKey == DocumentKey.personalPhoto &&
-                                    d.displayUrl.isNotEmpty)
+                                .where(
+                                  (d) =>
+                                      d.documentKey ==
+                                          DocumentKey.personalPhoto &&
+                                      d.displayUrl.isNotEmpty,
+                                )
                                 .firstOrNull
                                 ?.displayUrl) ??
-                            FirebaseAuth.instance.currentUser?.photoURL;
+                            _auth.currentUser?.photoURL;
 
                         return Container(
                           decoration: BoxDecoration(
@@ -805,7 +904,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                             imageUrl: photoUrl,
                             fallbackText: widget.delegate.firstName,
                             radius: 24,
-                            backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
+                            backgroundColor: colorScheme.primary.withValues(
+                              alpha: 0.15,
+                            ),
                             foregroundColor: colorScheme.primary,
                             fallbackIcon: Icons.support_agent_rounded,
                           ),
@@ -816,7 +917,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'لوحة متابعة المقترحات والشكاوى وبلاغات مشاكل الفروع والمستخدمين.',
+                  AppLocalizations.of(context)!.sadFeedbackIntro,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -829,10 +930,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
           // Statistics Header Title
           Row(
             children: [
-              Icon(Icons.mark_chat_unread_rounded, color: colorScheme.primary, size: 22),
+              Icon(
+                Icons.mark_chat_unread_rounded,
+                color: colorScheme.primary,
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Text(
-                'إحصائيات إدارة المقترحات والشكاوى',
+                AppLocalizations.of(context)!.sadFeedbackStatsTitle,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -848,33 +953,35 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: MediaQuery.of(context).size.width < 360 ? 1.0 : (MediaQuery.of(context).size.width < 400 ? 1.15 : 1.25),
+            childAspectRatio: MediaQuery.of(context).size.width < 360
+                ? 1.0
+                : (MediaQuery.of(context).size.width < 400 ? 1.15 : 1.25),
             children: [
               _buildStatCard(
-                title: 'إجمالي المقترحات',
+                title: AppLocalizations.of(context)!.sadTotalSuggestions,
                 value: _totalFeedbacksCount.toString(),
-                subtitle: 'مقترح وشكوى مبعوثة',
+                subtitle: AppLocalizations.of(context)!.sadTotalSuggestionsSub,
                 icon: Icons.feedback_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildStatCard(
-                title: 'قيد المراجعة',
+                title: AppLocalizations.of(context)!.sadUnderReview,
                 value: _pendingFeedbacksCount.toString(),
-                subtitle: 'في انتظار رد الدعم الفني',
+                subtitle: AppLocalizations.of(context)!.sadUnderReviewSub,
                 icon: Icons.pending_actions_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildStatCard(
-                title: 'قيد المعالجة',
+                title: AppLocalizations.of(context)!.sadInProgress,
                 value: _inProgressFeedbacksCount.toString(),
-                subtitle: 'جاري العمل عليها',
+                subtitle: AppLocalizations.of(context)!.sadInProgressSub,
                 icon: Icons.work_history_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildStatCard(
-                title: 'تم الحل والمكالمة',
+                title: AppLocalizations.of(context)!.sadResolved,
                 value: _resolvedFeedbacksCount.toString(),
-                subtitle: 'مقترح وشكوى مكتملة',
+                subtitle: AppLocalizations.of(context)!.sadResolvedSub,
                 icon: Icons.check_circle_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
@@ -888,7 +995,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               Icon(Icons.bolt_rounded, color: colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text(
-                'إجراءات سريعة',
+                AppLocalizations.of(context)!.sadQuickActions,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -904,24 +1011,30 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: MediaQuery.of(context).size.width < 360 ? 1.9 : (MediaQuery.of(context).size.width < 400 ? 2.1 : 2.35),
+            childAspectRatio: MediaQuery.of(context).size.width < 360
+                ? 1.9
+                : (MediaQuery.of(context).size.width < 400 ? 2.1 : 2.35),
             children: [
               _buildActionButton(
-                label: 'طلبات اشتراك المناديب',
+                label: AppLocalizations.of(
+                  context,
+                )!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => DelegateSubscriptionRequestsPage(
-                        currentAdmin: widget.delegate,
-                      ),
-                    ),
-                  ).then((_) => _refreshPendingDelegateRequestsCount());
+                  Navigator.of(context)
+                      .push(
+                        MaterialPageRoute(
+                          builder: (_) => DelegateSubscriptionRequestsPage(
+                            currentAdmin: widget.delegate,
+                          ),
+                        ),
+                      )
+                      .then((_) => _refreshPendingDelegateRequestsCount());
                 },
               ),
               _buildActionButton(
-                label: 'إدارة جلسات المناديب',
+                label: AppLocalizations.of(context)!.sadDelegateSessions,
                 icon: Icons.sync_lock_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -934,42 +1047,48 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إدارة المقترحات',
+                label: AppLocalizations.of(context)!.sadManageSuggestions,
                 icon: Icons.feedback_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildActionButton(
-                label: 'كشف التزييف والأجهزة',
+                label: AppLocalizations.of(context)!.sadFakeDetection,
                 icon: Icons.security_rounded,
-                onTap: widget.onNavigateToAntiFraud ?? () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AntiFraudAuditScreen(
-                        delegate: widget.delegate,
-                        showAppBar: true,
-                      ),
-                    ),
-                  );
-                },
+                onTap:
+                    widget.onNavigateToAntiFraud ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AntiFraudAuditScreen(
+                            delegate: widget.delegate,
+                            showAppBar: true,
+                          ),
+                        ),
+                      );
+                    },
               ),
               _buildActionButton(
-                label: 'بث الإشعارات السحابية',
+                label: AppLocalizations.of(context)!.sadBroadcastNotifications,
                 icon: Icons.campaign_rounded,
-                onTap: widget.onNavigateToSendNotification ?? () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SendNotificationScreen(senderDelegate: widget.delegate),
-                    ),
-                  );
-                },
+                onTap:
+                    widget.onNavigateToSendNotification ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SendNotificationScreen(
+                            senderDelegate: widget.delegate,
+                          ),
+                        ),
+                      );
+                    },
               ),
               _buildActionButton(
-                label: 'إنشاء أدمن جديد',
+                label: AppLocalizations.of(context)!.sadCreateAdmin,
                 icon: Icons.admin_panel_settings_rounded,
                 onTap: widget.onNavigateToCreateAdmin,
               ),
               _buildActionButton(
-                label: 'إدارة التسويق',
+                label: AppLocalizations.of(context)!.sadMarketingManagement,
                 icon: Icons.campaign_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -980,19 +1099,21 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إضافة فرع',
+                label: AppLocalizations.of(context)!.sadAddBranch,
                 icon: Icons.add_location_alt_rounded,
                 onTap: widget.onNavigateToAddBranch,
               ),
               _buildActionButton(
-                label: 'سجل الغرامات والمخالفات',
+                label: AppLocalizations.of(context)!.sadFinesLog,
                 icon: Icons.receipt_long_rounded,
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => BlocProvider(
                         create: (_) => di.sl<PenaltyBloc>(),
-                        child: AdminPenaltiesListPage(adminDelegate: widget.delegate),
+                        child: AdminPenaltiesListPage(
+                          adminDelegate: widget.delegate,
+                        ),
                       ),
                     ),
                   );
@@ -1001,7 +1122,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               // TAS-50: only a super-admin edits the shared catalog.
               if (widget.delegate.role == UserRole.superAdmin)
                 _buildActionButton(
-                  label: 'إعدادات الغرامات',
+                  label: AppLocalizations.of(context)!.sadFinesSettings,
                   icon: Icons.gavel_rounded,
                   onTap: () {
                     Navigator.of(context).push(
@@ -1023,10 +1144,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.history_rounded, color: colorScheme.primary, size: 24),
+                  Icon(
+                    Icons.history_rounded,
+                    color: colorScheme.primary,
+                    size: 24,
+                  ),
                   const SizedBox(width: 8),
                   Text(
-                    'أحدث المقترحات والشكاوى الواردة',
+                    AppLocalizations.of(context)!.sadLatestFeedback,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1035,7 +1160,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               ),
               TextButton(
                 onPressed: () => _openAdminFeedbacks(context),
-                child: const Text('عرض الكل'),
+                child: Text(AppLocalizations.of(context)!.sadViewAll),
               ),
             ],
           ),
@@ -1045,12 +1170,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             Card(
               elevation: 0,
               color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
                   child: Text(
-                    'لا توجد مقترحات أو شكاوى مسجلة حتى الآن',
+                    AppLocalizations.of(context)!.sadNoFeedback,
                     style: TextStyle(color: colorScheme.onSurfaceVariant),
                   ),
                 ),
@@ -1058,14 +1185,23 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             )
           else
             ..._recentFeedbacks.map((f) {
-              final statusColor = _getFeedbackStatusColor(colorScheme, f.status);
+              final isArabic =
+                  Localizations.localeOf(context).languageCode == 'ar';
+              final statusColor = _getFeedbackStatusColor(
+                colorScheme,
+                f.status,
+              );
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 elevation: 0,
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: InkWell(
                   onTap: () => _openAdminFeedbacks(context),
@@ -1078,13 +1214,19 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer.withValues(alpha: 0.6),
+                                color: colorScheme.primaryContainer.withValues(
+                                  alpha: 0.6,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                f.type.labelAr,
+                                // TAS-994: the label follows the app language.
+                                f.type.getLabel(isArabic),
                                 style: TextStyle(
                                   color: colorScheme.onPrimaryContainer,
                                   fontWeight: FontWeight.bold,
@@ -1094,14 +1236,19 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                             ),
                             const Spacer(),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: statusColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                                border: Border.all(
+                                  color: statusColor.withValues(alpha: 0.35),
+                                ),
                               ),
                               child: Text(
-                                f.status.labelAr,
+                                f.status.getLabel(isArabic),
                                 style: TextStyle(
                                   color: statusColor,
                                   fontSize: 11,
@@ -1114,7 +1261,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         const SizedBox(height: 8),
                         Text(
                           f.userName,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -1129,7 +1278,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         Text(
                           dateFormat.format(f.createdAt),
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            ),
                           ),
                         ),
                       ],
@@ -1143,7 +1294,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     );
   }
 
-  Color _getFeedbackStatusColor(ColorScheme colorScheme, FeedbackStatus status) {
+  Color _getFeedbackStatusColor(
+    ColorScheme colorScheme,
+    FeedbackStatus status,
+  ) {
     switch (status) {
       case FeedbackStatus.pending:
         return colorScheme.tertiary;
@@ -1168,7 +1322,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final iconBgColor = tonalColor?.withValues(alpha: 0.12) ?? colorScheme.primaryContainer.withValues(alpha: 0.6);
+    final iconBgColor =
+        tonalColor?.withValues(alpha: 0.12) ??
+        colorScheme.primaryContainer.withValues(alpha: 0.6);
     final iconColor = tonalColor ?? colorScheme.primary;
 
     return Card(

@@ -10,20 +10,27 @@
  * TAS-365: a penalty created ISSUED (createSupervisorPenalty) also notifies
  * its delegate here (penalty_delegate_notify). A normal penalty starts
  * PENDING_BRANCHES_MARKETING, and the delegate hears when it is issued.
+ *
+ * TAS-1138: the company's staff are notified by name here too.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {penaltyCurrency} from "./company_currency";
 import {notifyPenaltyChange} from "./penalty_delegate_notify";
 import {
   ManagerUser,
+  penaltyCompanyId,
+  penaltyCompanyNotification,
+  penaltyCompanyNotificationId,
+  penaltyCompanyRecipients,
   penaltyManagerNotification,
   penaltyManagerNotificationId,
   penaltyManagerRecipients,
   penaltyOrganizationId,
 } from "./penalty_notify_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 async function loadOrganizationUsers(
   db: FirebaseFirestore.Firestore,
@@ -37,12 +44,39 @@ async function loadOrganizationUsers(
   return [...single.docs, ...multi.docs].map((d) => ({id: d.id, data: d.data()}));
 }
 
+async function loadCompanyUsers(
+  db: FirebaseFirestore.Firestore,
+  company: string,
+): Promise<ManagerUser[]> {
+  const users = db.collection("users");
+  const [byUid, byId] = await Promise.all([
+    users.where("companyUID", "==", company).get(),
+    users.where("companyId", "==", company).get(),
+  ]);
+  return [...byUid.docs, ...byId.docs].map((d) => ({id: d.id, data: d.data()}));
+}
+
+/** True when written, false when a retried event already wrote it. */
+async function createOnce(
+  db: FirebaseFirestore.Firestore,
+  id: string,
+  doc: Record<string, unknown>,
+): Promise<boolean> {
+  try {
+    await db.collection("notifications").doc(id).create({...doc, createdAt: FieldValue.serverTimestamp()});
+    return true;
+  } catch (e) {
+    if ((e as {code?: number}).code !== 6) throw e; // 6 = ALREADY_EXISTS
+    return false;
+  }
+}
+
 export const onPenaltyCreated = functions.firestore
   .document("penalties/{penaltyId}")
   .onCreate(async (snap, context) => {
     const penaltyId = context.params.penaltyId as string;
     const penalty = snap.data() || {};
-    const db = admin.firestore();
+    const db = getFirestore();
     // TAS-767: the company's currency, read once for every notification.
     const currency = await penaltyCurrency(db, penalty);
     const del = await notifyPenaltyChange(db, penaltyId, null, penalty,
@@ -56,17 +90,19 @@ export const onPenaltyCreated = functions.firestore
     const recipients = penaltyManagerRecipients(await loadOrganizationUsers(db, org), penalty);
     let written = 0;
     for (const r of recipients) {
-      const ref = db.collection("notifications").doc(penaltyManagerNotificationId(penaltyId, r.uid));
-      try {
-        await ref.create({
-          ...penaltyManagerNotification(penaltyId, penalty, r, currency),
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        written++;
-      } catch (e) {
-        // ALREADY_EXISTS on a retried event: that manager was notified.
-        if ((e as {code?: number}).code !== 6) throw e;
-      }
+      if (await createOnce(db, penaltyManagerNotificationId(penaltyId, r.uid),
+        penaltyManagerNotification(penaltyId, penalty, r, currency))) written++;
     }
-    functions.logger.info("onPenaltyCreated", {penaltyId, recipients: recipients.length, written});
+    const company = penaltyCompanyId(penalty);
+    const managers = new Set(recipients.map((r) => r.uid));
+    const staff = company && penalty.isConfidential !== true ?
+      penaltyCompanyRecipients(await loadCompanyUsers(db, company), penalty)
+        .filter((uid) => !managers.has(uid)) : [];
+    let staffWritten = 0;
+    for (const uid of staff) {
+      if (await createOnce(db, penaltyCompanyNotificationId(penaltyId, uid),
+        penaltyCompanyNotification(penaltyId, penalty, uid, currency))) staffWritten++;
+    }
+    functions.logger.info("onPenaltyCreated", {penaltyId, recipients: recipients.length, written,
+      staff: staff.length, staffWritten});
   });

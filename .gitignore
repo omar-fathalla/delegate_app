@@ -98,6 +98,8 @@ functions/backfill-report*.json
 *-report*.json
 *-rollback*.json
 *-review*.txt
+# Help video entries are source, named after their id (delegate-photo-report).
+!functions/scripts/help-videos/*.json
 # TAS-524: backup of private company fields (real values)
 **/tas524-backup-*.json
 

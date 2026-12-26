@@ -47,6 +47,18 @@ void main() {
         );
       });
 
+      // TAS-1082: no GPS consent is not «could not find you».
+      test('no GPS consent: the paused-consent message', () {
+        expect(
+          m(LocationFailureKind.consentMissing),
+          l10n.employeeConsentGpsPaused,
+        );
+        expect(
+          m(LocationFailureKind.consentMissing),
+          isNot(l10n.attLocationUnknown),
+        );
+      });
+
       test('other errors, mock location, web: neutral, no GPS advice', () {
         expect(m(LocationFailureKind.error), l10n.attLocationUnknown);
         expect(m(null), l10n.attLocationUnknown);

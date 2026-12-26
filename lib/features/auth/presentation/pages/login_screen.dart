@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/core/widgets/organization_selector_sheet.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -37,6 +38,7 @@ import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// SharedPreferences key for the last account type picked on login.
 const kLoginModePrefKey = 'login_selected_mode';
 
@@ -96,7 +98,9 @@ class _LoginScreenState extends State<LoginScreen>
     // TAS-76: drop the previous session's Firestore cache (marked at logout)
     // before this login reads anything.
     if (!kIsWeb && sl.isRegistered<SharedPreferences>()) {
-      unawaited(FirestoreCacheReset(prefs: sl<SharedPreferences>()).runIfPending());
+      unawaited(
+        FirestoreCacheReset(prefs: sl<SharedPreferences>()).runIfPending(),
+      );
     }
     // Entrance: sheet slides up 500ms emphasizedDecel (starts +100ms),
     // rows stagger 50ms each (fade + 16px rise, 200ms).
@@ -785,13 +789,13 @@ class _LoginScreenState extends State<LoginScreen>
           maxLength: delegateIdMaxDigits,
           // Egyptian IDs are 14 digits; only an Emirates ID (784…) is 15,
           // so the counter shows /14 unless the typed ID starts with 784.
-          buildCounter: (
-            context, {
-            required currentLength,
-            required isFocused,
-            required maxLength,
-          }) =>
-              Text(
+          buildCounter:
+              (
+                context, {
+                required currentLength,
+                required isFocused,
+                required maxLength,
+              }) => Text(
                 '$currentLength/${delegateIdDisplayLength(_passwordController.text)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -945,7 +949,7 @@ class _LoginScreenState extends State<LoginScreen>
         color: colorScheme.onSurfaceVariant,
         isArabic: isArabic,
       ),
-      if (AppEnv.isDev)
+      if (AppEnv.showDevUi)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
@@ -1027,11 +1031,10 @@ class _LoginScreenState extends State<LoginScreen>
               : null,
         );
       } else if (!WebRuntimePolicy.isWeb) {
-        showTashilSnackBar(context, localizedAuthError(
-                l10n,
-                message: state.message,
-                code: state.code,
-              ));
+        showTashilSnackBar(
+          context,
+          localizedAuthError(l10n, message: state.message, code: state.code),
+        );
       }
     } else if (state is AuthOrganizationSelectionRequired) {
       _showOrganizationSelector(context, state.delegates, state.rememberMe);
@@ -1050,9 +1053,14 @@ class _LoginScreenState extends State<LoginScreen>
 
       // تهيئة الإشعارات في الخلفية بعد اكتمال الانتقال لتجنب تجميد الواجهة أو قفل حوار الأذونات
       Future.delayed(const Duration(milliseconds: 1500), () {
-        sl<PushNotificationService>().initialize(delegate.uid).catchError((e) {
-          debugPrint('FCM Init Error: $e');
-        });
+        sl<PushNotificationService>()
+            .initialize(
+              delegate.uid,
+              helpAudience: HelpAudience.of(delegate.role),
+            )
+            .catchError((e) {
+              debugPrint('FCM Init Error: $e');
+            });
       });
     }
   }
@@ -1315,12 +1323,16 @@ class _LoginScreenState extends State<LoginScreen>
           header: [
             Text(
               AppLocalizations.of(context)!.selectOrganization,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
             ),
             const SizedBox(height: 8),
             Text(
               AppLocalizations.of(context)!.multipleOrgsChoose,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
           ],

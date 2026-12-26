@@ -53,7 +53,8 @@ void main() {
 
   tearDown(() {
     WebRuntimePolicy.debugIsWebOverride = null;
-    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+    final view =
+        TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
     view.resetPhysicalSize();
     view.resetDevicePixelRatio();
   });
@@ -68,24 +69,31 @@ void main() {
     WebRuntimePolicy.debugIsWebOverride = web;
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
-    await t.pumpWidget(MaterialApp(
-      themeMode: themeMode,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF6750A4)),
-      darkTheme: ThemeData(
-        colorSchemeSeed: const Color(0xFF6750A4),
-        brightness: Brightness.dark,
+    await t.pumpWidget(
+      MaterialApp(
+        themeMode: themeMode,
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF6750A4)),
+        darkTheme: ThemeData(
+          colorSchemeSeed: const Color(0xFF6750A4),
+          brightness: Brightness.dark,
+        ),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: locale,
+        home: BlocProvider<AuthBloc>.value(
+          value: bloc,
+          child: const LoginScreen(),
+        ),
       ),
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: locale,
-      home: BlocProvider<AuthBloc>.value(value: bloc, child: const LoginScreen()),
-    ));
+    );
     await t.pumpAndSettle();
   }
 
   Finder tab(LoginMode m) => find.byKey(ValueKey('group_item_$m'));
 
-  testWidgets('web staff form has no delegate choice and can submit', (t) async {
+  testWidgets('web staff form has no delegate choice and can submit', (
+    t,
+  ) async {
     await pump(t, web: true);
     expect(find.text('مندوب'), findsNothing);
     expect(find.text('موظف إداري'), findsNothing);
@@ -93,8 +101,13 @@ void main() {
     expect(find.byKey(const ValueKey('login_mode_switch')), findsNothing);
     expect(find.text('تسجيل الدخول للموظفين الإداريين'), findsOneWidget);
     expect(find.byKey(const ValueKey('login_national_id')), findsNothing);
-    expect(find.byKey(const ValueKey('login_web_delegate_notice')), findsNothing);
-    final submit = t.widget<FilledButton>(find.byKey(const ValueKey('login_submit')));
+    expect(
+      find.byKey(const ValueKey('login_web_delegate_notice')),
+      findsNothing,
+    );
+    final submit = t.widget<FilledButton>(
+      find.byKey(const ValueKey('login_submit')),
+    );
     expect(submit.onPressed, isNotNull);
     verifyNever(() => bloc.add(any()));
   });
@@ -106,14 +119,19 @@ void main() {
     expect(find.text('Sign in for administrative staff'), findsOneWidget);
     expect(find.text('مندوب'), findsNothing);
     expect(find.text(WebRuntimePolicy.delegateLoginWebMessageEn), findsNothing);
-    final submit = t.widget<FilledButton>(find.byKey(const ValueKey('login_submit')));
+    final submit = t.widget<FilledButton>(
+      find.byKey(const ValueKey('login_submit')),
+    );
     expect(submit.onPressed, isNotNull);
   });
 
   testWidgets('web staff form signs in with LoginMode.staff', (t) async {
     await pump(t, web: true);
     await t.enterText(find.byKey(const ValueKey('login_phone')), '01000000000');
-    await t.enterText(find.byKey(const ValueKey('login_staff_password')), 'fake-pass-123');
+    await t.enterText(
+      find.byKey(const ValueKey('login_staff_password')),
+      'fake-pass-123',
+    );
     await t.ensureVisible(find.byKey(const ValueKey('login_submit')));
     await t.tap(find.byKey(const ValueKey('login_submit')));
     await t.pump();
@@ -131,18 +149,28 @@ void main() {
     );
   });
 
-  testWidgets('mobile (not web) is unchanged: delegate fields, no notice', (t) async {
+  testWidgets('mobile (not web) is unchanged: delegate fields, no notice', (
+    t,
+  ) async {
     await pump(t, web: false);
-    expect(find.byKey(const ValueKey('login_web_delegate_notice')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('login_web_delegate_notice')),
+      findsNothing,
+    );
     expect(find.byKey(const ValueKey('login_national_id')), findsOneWidget);
     expect(t.getSize(find.byType(Scaffold).first).width, 1280);
   });
 
   // TAS-188: brand hero with the branch map, form in a side sheet.
-  testWidgets('wide web login shows the hero map, pins and side sheet', (t) async {
+  testWidgets('wide web login shows the hero map, pins and side sheet', (
+    t,
+  ) async {
     await pump(t, web: true, size: const Size(1440, 900));
     expect(find.byKey(const ValueKey('login_web_map')), findsOneWidget);
-    expect(find.byKey(const ValueKey('login_web_brand_header')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('login_web_brand_header')),
+      findsOneWidget,
+    );
     expect(find.text('نظام الموارد البشرية'), findsOneWidget);
     expect(find.text('فريقك في الفروع في نظام واحد'), findsOneWidget);
     for (final pin in kHrLoginMapPins) {
@@ -154,26 +182,43 @@ void main() {
     final sheet = t.getRect(find.byKey(const ValueKey('login_web_sheet')));
     expect(sheet.left, 16);
     expect(sheet.width, 520);
-    final headline = t.getRect(find.byKey(const ValueKey('login_web_headline')));
+    final headline = t.getRect(
+      find.byKey(const ValueKey('login_web_headline')),
+    );
     expect(headline.left, greaterThan(sheet.right));
   });
 
-  testWidgets('form shows the country picker, the remember label and support buttons', (t) async {
-    await pump(t, web: true);
-    expect(find.byKey(const ValueKey('phone_country_picker')), findsOneWidget);
-    expect(find.text('+20'), findsOneWidget);
-    expect(find.text('رقم الجوال المسجَّل في الشركة'), findsOneWidget);
-    expect(find.text('البقاء متصلاً على هذا الجهاز'), findsOneWidget);
-    expect(find.text('تذكرني'), findsNothing);
-    expect(find.byKey(const ValueKey('login_support_whatsapp')), findsOneWidget);
-    expect(find.byKey(const ValueKey('login_support_button')), findsOneWidget);
-    expect(find.byKey(const ValueKey('login_caps_lock_hint')), findsNothing);
-  });
+  testWidgets(
+    'form shows the country picker, the remember label and support buttons',
+    (t) async {
+      await pump(t, web: true);
+      expect(
+        find.byKey(const ValueKey('phone_country_picker')),
+        findsOneWidget,
+      );
+      expect(find.text('+20'), findsOneWidget);
+      expect(find.text('رقم الجوال المسجَّل في الشركة'), findsOneWidget);
+      expect(find.text('البقاء متصلاً على هذا الجهاز'), findsOneWidget);
+      expect(find.text('تذكرني'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('login_support_whatsapp')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('login_support_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('login_caps_lock_hint')), findsNothing);
+    },
+  );
 
   testWidgets('phone without the leading zero signs in', (t) async {
     await pump(t, web: true);
     await t.enterText(find.byKey(const ValueKey('login_phone')), '1000000000');
-    await t.enterText(find.byKey(const ValueKey('login_staff_password')), 'fake-pass-123');
+    await t.enterText(
+      find.byKey(const ValueKey('login_staff_password')),
+      'fake-pass-123',
+    );
     await t.tap(find.byKey(const ValueKey('login_submit')));
     await t.pump();
     final captured = verify(() => bloc.add(captureAny())).captured;
@@ -199,11 +244,16 @@ void main() {
     expect(sheet.width, 440);
   });
 
-  testWidgets('narrow web keeps the stacked layout with the support footer', (t) async {
+  testWidgets('narrow web keeps the stacked layout with the support footer', (
+    t,
+  ) async {
     await pump(t, web: true, size: const Size(600, 1400));
     expect(t.takeException(), isNull);
     expect(find.byKey(const ValueKey('login_web_map')), findsNothing);
-    expect(find.byKey(const ValueKey('login_support_whatsapp')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('login_support_whatsapp')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('login_submit')), findsOneWidget);
   });
 

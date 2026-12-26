@@ -58,15 +58,15 @@ bash scripts/ci/install_git_hooks.sh
 
 ## 5. Push and PR
 
-- Push only when the user says so. The `pre-push` hook runs a fast check (`flutter analyze` + changed test files) and refuses pushes to `dev` / `main`; `TASHIL_PREPUSH=full` runs the full local CI instead.
+- Push the work branch without asking (TAS-812). The `pre-push` hook runs a fast check (`flutter analyze` + changed test files) and refuses pushes to `dev` / `main`; `TASHIL_PREPUSH=full` runs the full local CI instead.
 - Open the PR to `dev` as a draft; mark it ready when the work is done.
 
 ## 6. Finish
 
-Run the `pr-gate` skill on the PR. Merge only with the user's yes, and only through:
+Run the `pr-gate` skill on the PR. Merge to `dev` once CI is green, without asking (TAS-812), and only through:
 
 ```bash
 bash scripts/ci/merge_guard.sh <pr> --merge
 ```
 
-After the merge, remove the worktree (`git worktree remove ../worktrees/<name>`) once the user agrees.
+After the merge, remove the worktree without asking (user rule 2026-12-21): `git worktree remove ../worktrees/<name>`, never `--force`, and only when the tree is clean, nothing is unpushed and nothing still runs from it.

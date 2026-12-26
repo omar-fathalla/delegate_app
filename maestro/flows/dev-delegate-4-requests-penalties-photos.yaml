@@ -54,18 +54,8 @@ appId: com.tashil.delegate.dev
     timeout: 30000
 # Open the penalty card (expands it).
 - tapOn: ".*تأخير عن الشيفت \\(تجريبي TAS-410\\).*"
-- tapOn: "لائحة المخالفات.*"
-- extendedWaitUntil:
-    visible: ".*واقعة سرقة.*"
-    timeout: 30000
-# Category chips and search.
-- tapOn: "سرقة / تلفيات.*"
-- assertVisible: ".*واقعة سرقة.*"
-- tapOn: "الكل.*"
-- tapOn: "ابحث في اللائحة"
-- inputText: "TAS"
-- hideKeyboard
-- tapOn: "رجوع|Back"
+# TAS-1117: no link to the fines catalog for the delegate.
+- assertNotVisible: "لائحة المخالفات.*"
 - tapOn: "رجوع|Back"
 
 # ── Photo reports (view) ──────────────────────────────────────────────

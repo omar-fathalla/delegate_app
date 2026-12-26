@@ -58,7 +58,9 @@ class DeviceBindingService {
   static final DeviceInfoPlugin _deviceInfoPlugin = DeviceInfoPlugin();
 
   /// TAS-261: Android's Settings.Secure.ANDROID_ID through MainActivity.
-  static const MethodChannel _deviceIdChannel = MethodChannel('tashil/device_id');
+  static const MethodChannel _deviceIdChannel = MethodChannel(
+    'tashil/device_id',
+  );
 
   /// Prefix of the new Android device id, so the server can tell it from the
   /// legacy Build.ID value and migrate an old binding once.
@@ -93,7 +95,9 @@ class DeviceBindingService {
   /// ThisDeviceOnly: a backup restored on another iPhone does not carry the
   /// id (and so the binding) to that phone. Not synchronizable (no iCloud).
   static const FlutterSecureStorage _keychain = FlutterSecureStorage(
-    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
   );
 
   /// TAS-409: choice of the iOS ids, with the Keychain passed in for tests.
@@ -121,7 +125,8 @@ class DeviceBindingService {
       debugPrint('Keychain read failed, using IDFV: $e');
       return vendorOnly;
     }
-    if (stored.startsWith(iosKeychainPrefix) && stored.length > iosKeychainPrefix.length) {
+    if (stored.startsWith(iosKeychainPrefix) &&
+        stored.length > iosKeychainPrefix.length) {
       return {'deviceId': stored, 'legacyDeviceId': vendor};
     }
 
@@ -153,10 +158,12 @@ class DeviceBindingService {
     if (bound == current) return true;
     // TAS-409: an old build, or a Keychain error, sends the IDFV that the
     // bound ikc_ id was made from (same install).
-    if (current.isNotEmpty && bound == '$iosKeychainPrefix$current') return true;
+    if (current.isNotEmpty && bound == '$iosKeychainPrefix$current')
+      return true;
     // TAS-409: an IDFV binding whose ikc_ id was made on an earlier install
     // (the server moves it once: requested === "ikc_" + stored).
-    if (_idfvPattern.hasMatch(bound) && current == '$iosKeychainPrefix$bound') return true;
+    if (_idfvPattern.hasMatch(bound) && current == '$iosKeychainPrefix$bound')
+      return true;
     final legacy = legacyDeviceId.trim();
     return legacy.isNotEmpty &&
         !bound.startsWith(androidIdPrefix) &&
@@ -185,7 +192,8 @@ class DeviceBindingService {
         final androidInfo = await _deviceInfoPlugin.androidInfo;
         String androidId = '';
         try {
-          androidId = (await _deviceIdChannel.invokeMethod<String>('androidId')) ?? '';
+          androidId =
+              (await _deviceIdChannel.invokeMethod<String>('androidId')) ?? '';
         } catch (_) {}
         final ids = androidIds(androidId: androidId, buildId: androidInfo.id);
         deviceId = ids['deviceId']!;
@@ -193,13 +201,15 @@ class DeviceBindingService {
         brand = androidInfo.brand;
         final model = androidInfo.model;
         deviceModel = brand.isNotEmpty ? '$brand $model'.trim() : model;
-        osVersion = 'Android ${androidInfo.version.release} (SDK ${androidInfo.version.sdkInt})';
+        osVersion =
+            'Android ${androidInfo.version.release} (SDK ${androidInfo.version.sdkInt})';
       } else if (Platform.isIOS) {
         final iosInfo = await _deviceInfoPlugin.iosInfo;
         final ids = await iosIds(
           identifierForVendor: iosInfo.identifierForVendor ?? '',
           readKeychain: () => _keychain.read(key: _iosKeychainKey),
-          writeKeychain: (value) => _keychain.write(key: _iosKeychainKey, value: value),
+          writeKeychain: (value) =>
+              _keychain.write(key: _iosKeychainKey, value: value),
         );
         deviceId = ids['deviceId']!;
         legacyDeviceId = ids['legacyDeviceId']!;
@@ -285,7 +295,9 @@ class DeviceBindingService {
     }
 
     // 5. الحالة الثالثة: محاولة فتح من جهاز مختلف! (Device Mismatch / Unauthorized)
-    debugPrint('UNAUTHORIZED DEVICE MISMATCH for delegate: ${delegate.fullName}. Bound: $boundDeviceModel ($boundDeviceId) vs Current: $currentDeviceModel ($currentDeviceId)');
+    debugPrint(
+      'UNAUTHORIZED DEVICE MISMATCH for delegate: ${delegate.fullName}. Bound: $boundDeviceModel ($boundDeviceId) vs Current: $currentDeviceModel ($currentDeviceId)',
+    );
 
     // توثيق المحاولة في سجل الأمان وكشف التزييف تلقائياً
     _logUnauthorizedDeviceAttempt(
@@ -297,10 +309,13 @@ class DeviceBindingService {
 
     return DeviceVerificationResult(
       status: DeviceVerificationStatus.mismatched,
-      boundDeviceModel: boundDeviceModel.isNotEmpty ? boundDeviceModel : 'جهاز معتمد سابق',
+      boundDeviceModel: boundDeviceModel.isNotEmpty
+          ? boundDeviceModel
+          : 'جهاز معتمد سابق',
       currentDeviceModel: currentDeviceModel,
       currentDeviceId: currentDeviceId,
-      message: 'هذا الحساب مقترن بجهاز آخر ($boundDeviceModel). يُرجى استخدام جهازك المعتمد أو التواصل مع الدعم الفني.',
+      message:
+          'هذا الحساب مقترن بجهاز آخر ($boundDeviceModel). يُرجى استخدام جهازك المعتمد أو التواصل مع الدعم الفني.',
     );
   }
 
@@ -332,7 +347,9 @@ class DeviceBindingService {
         adminUid: adminUid,
       );
     } catch (e) {
-      debugPrint('Mirrored device fields were left for the server to replace: $e');
+      debugPrint(
+        'Mirrored device fields were left for the server to replace: $e',
+      );
     }
   }
 
@@ -373,8 +390,11 @@ class DeviceBindingService {
     // TAS-75: no unscoped collection-group scan to find the doc. The rules
     // deny that list, and the approved device_unbind_requests doc already
     // tells the server to replace the binding.
-    debugPrint('Device binding mirror skipped for $delegateUid: no org/company.');
+    debugPrint(
+      'Device binding mirror skipped for $delegateUid: no org/company.',
+    );
   }
+
   static Future<void> _logUnauthorizedDeviceAttempt({
     required Delegate delegate,
     required String boundDeviceModel,
@@ -457,7 +477,8 @@ class DeviceBindingService {
       String devId = currentDeviceId ?? '';
       if (devModel.isEmpty || devId.isEmpty) {
         final details = await getCurrentDeviceDetails();
-        if (devModel.isEmpty) devModel = details['deviceModel'] ?? 'Unknown Device';
+        if (devModel.isEmpty)
+          devModel = details['deviceModel'] ?? 'Unknown Device';
         if (devId.isEmpty) devId = details['deviceId'] ?? '';
       }
 
@@ -494,6 +515,7 @@ class DeviceBindingService {
       final v = (user[a] ?? user[b] ?? '').toString().trim();
       return v == 'all' ? '' : v;
     }
+
     final org = pick('organizationUID', 'organizationId');
     final co = pick('companyUID', 'companyId');
     return {
@@ -514,7 +536,9 @@ class DeviceBindingService {
     final ref = db.collection('device_unbind_requests').doc(requestId);
     return db.runTransaction((tx) async {
       final snap = await tx.get(ref);
-      final status = snap.exists ? (snap.data()?['status'] ?? '').toString() : '';
+      final status = snap.exists
+          ? (snap.data()?['status'] ?? '').toString()
+          : '';
       if (status != 'pending') throw UnbindRequestClosedException(status);
       tx.update(ref, decision);
     });
@@ -556,7 +580,9 @@ class DeviceBindingService {
         firestore: db,
       );
     } catch (e) {
-      debugPrint('Mirrored device fields were left for the server to replace: $e');
+      debugPrint(
+        'Mirrored device fields were left for the server to replace: $e',
+      );
     }
   }
 

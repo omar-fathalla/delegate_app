@@ -33,21 +33,25 @@ void main() {
         upload: ({required delegateUid, required kind, required file}) async {
           throw DelegateProfileEditException('storage down');
         },
-        edit: ({
-          String? fullName,
-          String? phoneNumber,
-          String? personalPhotoPath,
-          String? nationalIdFrontPath,
-          String? nationalIdBackPath,
-        }) async {
-          editedName = fullName ?? '';
-          editedPhone = phoneNumber ?? '';
-          photoUrl = personalPhotoPath ?? '';
-        },
+        edit:
+            ({
+              String? fullName,
+              String? phoneNumber,
+              String? personalPhotoPath,
+              String? nationalIdFrontPath,
+              String? nationalIdBackPath,
+            }) async {
+              editedName = fullName ?? '';
+              editedPhone = phoneNumber ?? '';
+              photoUrl = personalPhotoPath ?? '';
+            },
         delegateUid: 'd1',
         fullName: 'أحمد علي',
         phoneNumber: '01000000022',
-        personalPhoto: XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'p.jpg'),
+        personalPhoto: XFile.fromData(
+          Uint8List.fromList([1, 2, 3]),
+          name: 'p.jpg',
+        ),
       );
       expect(result.saved, isTrue);
       expect(result.imagesFailed, isTrue);
@@ -57,31 +61,39 @@ void main() {
       expect(result.message, contains('تم حفظ الاسم ورقم الموبايل'));
     });
 
-    test('does not call edit when only images were picked and all uploads fail', () async {
-      var editCalled = false;
-      try {
-        await saveDelegateProfileEdit(
-          upload: ({required delegateUid, required kind, required file}) async {
-            throw DelegateProfileEditException('no web File');
-          },
-          edit: ({
-            String? fullName,
-            String? phoneNumber,
-            String? personalPhotoPath,
-            String? nationalIdFrontPath,
-            String? nationalIdBackPath,
-          }) async {
-            editCalled = true;
-          },
-          delegateUid: 'd1',
-          personalPhoto: XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'p.jpg'),
-        );
-        fail('expected throw');
-      } on DelegateProfileEditException catch (e) {
-        expect(e.message, 'no web File');
-        expect(editCalled, isFalse);
-      }
-    });
+    test(
+      'does not call edit when only images were picked and all uploads fail',
+      () async {
+        var editCalled = false;
+        try {
+          await saveDelegateProfileEdit(
+            upload:
+                ({required delegateUid, required kind, required file}) async {
+                  throw DelegateProfileEditException('no web File');
+                },
+            edit:
+                ({
+                  String? fullName,
+                  String? phoneNumber,
+                  String? personalPhotoPath,
+                  String? nationalIdFrontPath,
+                  String? nationalIdBackPath,
+                }) async {
+                  editCalled = true;
+                },
+            delegateUid: 'd1',
+            personalPhoto: XFile.fromData(
+              Uint8List.fromList([1, 2, 3]),
+              name: 'p.jpg',
+            ),
+          );
+          fail('expected throw');
+        } on DelegateProfileEditException catch (e) {
+          expect(e.message, 'no web File');
+          expect(editCalled, isFalse);
+        }
+      },
+    );
 
     test('uploads with the provided XFile and then edits URLs', () async {
       final kinds = <String>[];
@@ -94,15 +106,16 @@ void main() {
           expect(await file.readAsBytes(), [9, 8, 7]);
           return 'https://firebasestorage.googleapis.com/v0/b/tashil-dev.appspot.com/o/$kind';
         },
-        edit: ({
-          String? fullName,
-          String? phoneNumber,
-          String? personalPhotoPath,
-          String? nationalIdFrontPath,
-          String? nationalIdBackPath,
-        }) async {
-          savedPhoto = personalPhotoPath;
-        },
+        edit:
+            ({
+              String? fullName,
+              String? phoneNumber,
+              String? personalPhotoPath,
+              String? nationalIdFrontPath,
+              String? nationalIdBackPath,
+            }) async {
+              savedPhoto = personalPhotoPath;
+            },
         delegateUid: 'd1',
         personalPhoto: file,
       );
@@ -124,63 +137,75 @@ void main() {
       String? nationalIdBackPath,
     }) async {}
 
-    test('a successful save has no Arabic message the screen would show',
-        () async {
-      final result = await saveDelegateProfileEdit(
-        upload: ({required delegateUid, required kind, required file}) async =>
-            'p',
-        edit: noEdit,
-        delegateUid: 'd1',
-        fullName: 'Maria Santos',
-      );
-      expect(result.saved, isTrue);
-      expect(result.issue, isNull);
-      final shown = delegateProfileEditText(
-        issue: result.issue,
-        message: null,
-        fallback: 'Delegate changes saved in all chains.',
-        imageUnreadable: 'x',
-        imagesFailed: 'x',
-        noChanges: 'x',
-        textSavedImagesFailed: 'x',
-      );
-      expect(shown, 'Delegate changes saved in all chains.');
-    });
+    test(
+      'a successful save has no Arabic message the screen would show',
+      () async {
+        final result = await saveDelegateProfileEdit(
+          upload:
+              ({required delegateUid, required kind, required file}) async =>
+                  'p',
+          edit: noEdit,
+          delegateUid: 'd1',
+          fullName: 'Maria Santos',
+        );
+        expect(result.saved, isTrue);
+        expect(result.issue, isNull);
+        final shown = delegateProfileEditText(
+          issue: result.issue,
+          message: null,
+          fallback: 'Delegate changes saved in all chains.',
+          imageUnreadable: 'x',
+          imagesFailed: 'x',
+          noChanges: 'x',
+          textSavedImagesFailed: 'x',
+        );
+        expect(shown, 'Delegate changes saved in all chains.');
+      },
+    );
 
-    test('name saved and photo failed is tagged textSavedImagesFailed',
-        () async {
-      final result = await saveDelegateProfileEdit(
-        upload: ({required delegateUid, required kind, required file}) async {
-          throw StateError('network');
-        },
-        edit: noEdit,
-        delegateUid: 'd1',
-        fullName: 'Maria Santos',
-        personalPhoto:
-            XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'p.jpg'),
-      );
-      expect(result.imagesFailed, isTrue);
-      expect(result.issue, DelegateProfileEditIssue.textSavedImagesFailed);
-    });
-
-    test('only photos and the upload failed: imagesFailed code is thrown',
-        () async {
-      await expectLater(
-        saveDelegateProfileEdit(
+    test(
+      'name saved and photo failed is tagged textSavedImagesFailed',
+      () async {
+        final result = await saveDelegateProfileEdit(
           upload: ({required delegateUid, required kind, required file}) async {
             throw StateError('network');
           },
           edit: noEdit,
           delegateUid: 'd1',
-          idFront: XFile.fromData(Uint8List.fromList([1]), name: 'f.jpg'),
-        ),
-        throwsA(isA<DelegateProfileEditException>().having(
-          (e) => e.issue,
-          'issue',
-          DelegateProfileEditIssue.imagesFailed,
-        )),
-      );
-    });
+          fullName: 'Maria Santos',
+          personalPhoto: XFile.fromData(
+            Uint8List.fromList([1, 2, 3]),
+            name: 'p.jpg',
+          ),
+        );
+        expect(result.imagesFailed, isTrue);
+        expect(result.issue, DelegateProfileEditIssue.textSavedImagesFailed);
+      },
+    );
+
+    test(
+      'only photos and the upload failed: imagesFailed code is thrown',
+      () async {
+        await expectLater(
+          saveDelegateProfileEdit(
+            upload:
+                ({required delegateUid, required kind, required file}) async {
+                  throw StateError('network');
+                },
+            edit: noEdit,
+            delegateUid: 'd1',
+            idFront: XFile.fromData(Uint8List.fromList([1]), name: 'f.jpg'),
+          ),
+          throwsA(
+            isA<DelegateProfileEditException>().having(
+              (e) => e.issue,
+              'issue',
+              DelegateProfileEditIssue.imagesFailed,
+            ),
+          ),
+        );
+      },
+    );
 
     test('an unreadable photo keeps its own code through the save', () async {
       await expectLater(
@@ -195,27 +220,32 @@ void main() {
           delegateUid: 'd1',
           personalPhoto: XFile.fromData(Uint8List(0), name: 'p.jpg'),
         ),
-        throwsA(isA<DelegateProfileEditException>().having(
-          (e) => e.issue,
-          'issue',
-          DelegateProfileEditIssue.imageUnreadable,
-        )),
+        throwsA(
+          isA<DelegateProfileEditException>().having(
+            (e) => e.issue,
+            'issue',
+            DelegateProfileEditIssue.imageUnreadable,
+          ),
+        ),
       );
     });
 
     test('nothing changed is tagged noChanges', () async {
       await expectLater(
         saveDelegateProfileEdit(
-          upload: ({required delegateUid, required kind, required file}) async =>
-              'p',
+          upload:
+              ({required delegateUid, required kind, required file}) async =>
+                  'p',
           edit: noEdit,
           delegateUid: 'd1',
         ),
-        throwsA(isA<DelegateProfileEditException>().having(
-          (e) => e.issue,
-          'issue',
-          DelegateProfileEditIssue.noChanges,
-        )),
+        throwsA(
+          isA<DelegateProfileEditException>().having(
+            (e) => e.issue,
+            'issue',
+            DelegateProfileEditIssue.noChanges,
+          ),
+        ),
       );
     });
 
@@ -230,17 +260,23 @@ void main() {
           textSavedImagesFailed: 'TEXT_SAVED',
         );
 
-    test('each code maps to its app-language text, never the Arabic message',
-        () {
-      const arabic = 'نص عربي';
-      expect(text(DelegateProfileEditIssue.imageUnreadable, arabic),
-          'UNREADABLE');
-      expect(text(DelegateProfileEditIssue.imagesFailed, arabic), 'IMAGES');
-      expect(text(DelegateProfileEditIssue.noChanges, arabic), 'NOCHANGE');
-      expect(text(DelegateProfileEditIssue.textSavedImagesFailed, arabic),
-          'TEXT_SAVED');
-      expect(text(DelegateProfileEditIssue.failed, arabic), 'FALLBACK');
-    });
+    test(
+      'each code maps to its app-language text, never the Arabic message',
+      () {
+        const arabic = 'نص عربي';
+        expect(
+          text(DelegateProfileEditIssue.imageUnreadable, arabic),
+          'UNREADABLE',
+        );
+        expect(text(DelegateProfileEditIssue.imagesFailed, arabic), 'IMAGES');
+        expect(text(DelegateProfileEditIssue.noChanges, arabic), 'NOCHANGE');
+        expect(
+          text(DelegateProfileEditIssue.textSavedImagesFailed, arabic),
+          'TEXT_SAVED',
+        );
+        expect(text(DelegateProfileEditIssue.failed, arabic), 'FALLBACK');
+      },
+    );
 
     test('a server text with no code is shown as is, empty falls back', () {
       expect(text(null, 'Delegate is suspended'), 'Delegate is suspended');

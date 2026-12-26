@@ -75,7 +75,7 @@ class SearchResultsSection extends StatelessWidget {
       padding: const EdgeInsets.all(TashilSpacing.xl),
       child: Column(
         children: [
-          const LoadingIndicator(),
+          const TashilLoadingIndicator(),
           const SizedBox(height: TashilSpacing.md),
           Text(
             'جاري البحث...',

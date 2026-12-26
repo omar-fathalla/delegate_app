@@ -138,6 +138,10 @@ class LoadAllFavoriteBranchesAttendance extends MarketingEvent {
   });
 
   @override
-  List<Object?> get props => [favoriteBranches, organizationId, date, forceRefresh];
+  List<Object?> get props => [
+    favoriteBranches,
+    organizationId,
+    date,
+    forceRefresh,
+  ];
 }
-

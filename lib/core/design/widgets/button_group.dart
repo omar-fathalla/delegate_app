@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../bidi.dart';
 import '../motion.dart';
 
 /// M3 Expressive **button groups**
@@ -63,6 +64,7 @@ class ButtonGroupItem<T> {
     this.label,
     this.icon,
     this.tooltip,
+    this.badge = 0,
     this.key,
   }) : assert(label != null || icon != null);
 
@@ -76,6 +78,9 @@ class ButtonGroupItem<T> {
 
   /// Required for icon-only items (accessibility).
   final String? tooltip;
+
+  /// Count after the label (official [Badge]); nothing at 0.
+  final int badge;
 }
 
 class ButtonGroup<T> extends StatefulWidget {
@@ -90,6 +95,7 @@ class ButtonGroup<T> extends StatefulWidget {
     this.multiSelect = false,
     this.selectionRequired = true,
     this.expand = false,
+    this.dense = false,
   });
 
   final List<ButtonGroupItem<T>> items;
@@ -107,6 +113,10 @@ class ButtonGroup<T> extends StatefulWidget {
 
   /// Stretch to the available width, buttons sharing it equally.
   final bool expand;
+
+  /// Tighter padding and no check on the selected button (colour and the full
+  /// round shape still show it), so 4 counted filters fit a phone (TAS-1130).
+  final bool dense;
 
   @override
   State<ButtonGroup<T>> createState() => _ButtonGroupState<T>();
@@ -178,7 +188,11 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
       final basePad = item.label == null
           ? (size.height - size.iconSize) / 2
           // Expanded buttons share the width: keep labels from truncating.
-          : (widget.expand ? size.padding / 2 : size.padding);
+          : widget.expand
+          ? size.padding / 2
+          : widget.dense
+          ? size.padding * 0.75
+          : size.padding;
       final pad =
           basePad + (isPressed ? grow : 0) - (neighbourPressed ? grow / 2 : 0);
 
@@ -186,7 +200,8 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
           ? (scheme.primary, scheme.onPrimary)
           : (scheme.secondaryContainer, scheme.onSecondaryContainer);
 
-      final showCheck = isSelected && _connected && item.icon == null;
+      final showCheck =
+          isSelected && _connected && item.icon == null && !widget.dense;
       final content = Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -208,6 +223,10 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
                 style: size.textStyle(text)?.copyWith(color: fg),
               ),
             ),
+          if (item.badge > 0) ...[
+            SizedBox(width: size.padding / 3),
+            Badge(label: Text(Bidi.ltr('${item.badge}'))),
+          ],
         ],
       );
 
@@ -237,7 +256,10 @@ class _ButtonGroupState<T> extends State<ButtonGroup<T>> {
       button = Semantics(
         button: true,
         selected: widget.selected == null ? null : isSelected,
-        label: item.label ?? item.tooltip,
+        label: [
+          item.label ?? item.tooltip,
+          if (item.badge > 0) '${item.badge}',
+        ].nonNulls.join('\n'),
         excludeSemantics: true,
         child: button,
       );

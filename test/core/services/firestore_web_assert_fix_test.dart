@@ -66,21 +66,31 @@ void main() {
       when(() => q.get(any())).thenAnswer((inv) {
         final o = inv.positionalArguments.first as GetOptions;
         if (o.source == Source.cache) return Future.value(snap);
-        return Future.error(FirebaseException(plugin: 'x', code: 'unavailable'));
+        return Future.error(
+          FirebaseException(plugin: 'x', code: 'unavailable'),
+        );
       });
       expect(await q.getResilient(), same(snap));
     });
 
-    test('dead client error is rethrown, not retried, and flags banner', () async {
-      FirestoreResilienceHelper.debugIsWebOverride = true;
-      FirestoreClientHealth.debugIsWebOverride = true;
-      final q = _MockQuery();
-      when(() => q.get(any())).thenAnswer((_) => Future.error(Exception(
-          'FIRESTORE (12.12.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)')));
-      await expectLater(q.getResilient(), throwsException);
-      verify(() => q.get(any())).called(1);
-      expect(FirestoreClientHealth.clientDead.value, isTrue);
-    });
+    test(
+      'dead client error is rethrown, not retried, and flags banner',
+      () async {
+        FirestoreResilienceHelper.debugIsWebOverride = true;
+        FirestoreClientHealth.debugIsWebOverride = true;
+        final q = _MockQuery();
+        when(() => q.get(any())).thenAnswer(
+          (_) => Future.error(
+            Exception(
+              'FIRESTORE (12.12.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)',
+            ),
+          ),
+        );
+        await expectLater(q.getResilient(), throwsException);
+        verify(() => q.get(any())).called(1);
+        expect(FirestoreClientHealth.clientDead.value, isTrue);
+      },
+    );
   });
 
   test('mobile path unchanged: server first, then cache', () async {
@@ -90,15 +100,16 @@ void main() {
     when(() => q.get(any())).thenAnswer((inv) {
       final o = inv.positionalArguments.first as GetOptions;
       if (o.source == Source.server) {
-        return Future.error(FirebaseException(plugin: 'x', code: 'unavailable'));
+        return Future.error(
+          FirebaseException(plugin: 'x', code: 'unavailable'),
+        );
       }
       return Future.value(snap);
     });
     expect(await q.getResilient(), same(snap));
-    final sources = verify(() => q.get(captureAny()))
-        .captured
-        .map((o) => (o as GetOptions).source)
-        .toList();
+    final sources = verify(
+      () => q.get(captureAny()),
+    ).captured.map((o) => (o as GetOptions).source).toList();
     expect(sources, [Source.server, Source.cache]);
   });
 
@@ -133,19 +144,39 @@ void main() {
 
   group('FirestoreClientHealth', () {
     test('detects ca9/b815 assertion text', () {
-      expect(FirestoreClientHealth.isClientDeadError(
-          'FIRESTORE INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9)'), isTrue);
-      expect(FirestoreClientHealth.isClientDeadError('AsyncQueue is already failed'), isTrue);
-      expect(FirestoreClientHealth.isClientDeadError('permission-denied'), isFalse);
-      expect(FirestoreClientHealth.isClientDeadError('doc b815 not found'), isFalse);
+      expect(
+        FirestoreClientHealth.isClientDeadError(
+          'FIRESTORE INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9)',
+        ),
+        isTrue,
+      );
+      expect(
+        FirestoreClientHealth.isClientDeadError('AsyncQueue is already failed'),
+        isTrue,
+      );
+      expect(
+        FirestoreClientHealth.isClientDeadError('permission-denied'),
+        isFalse,
+      );
+      expect(
+        FirestoreClientHealth.isClientDeadError('doc b815 not found'),
+        isFalse,
+      );
       expect(FirestoreClientHealth.isClientDeadError('branch-ca9-id'), isFalse);
-      expect(FirestoreClientHealth.isClientDeadError(
-          'FIRESTORE (12.19.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)'), isTrue);
+      expect(
+        FirestoreClientHealth.isClientDeadError(
+          'FIRESTORE (12.19.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)',
+        ),
+        isTrue,
+      );
     });
 
     test('no-op on mobile', () {
       FirestoreClientHealth.debugIsWebOverride = false;
-      expect(FirestoreClientHealth.report('INTERNAL ASSERTION FAILED'), isFalse);
+      expect(
+        FirestoreClientHealth.report('INTERNAL ASSERTION FAILED'),
+        isFalse,
+      );
       expect(FirestoreClientHealth.clientDead.value, isFalse);
     });
 

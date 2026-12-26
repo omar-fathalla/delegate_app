@@ -40,7 +40,8 @@ class PenaltyRulesSettingsPage extends StatefulWidget {
   });
 
   @override
-  State<PenaltyRulesSettingsPage> createState() => _PenaltyRulesSettingsPageState();
+  State<PenaltyRulesSettingsPage> createState() =>
+      _PenaltyRulesSettingsPageState();
 }
 
 class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
@@ -89,58 +90,61 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
     // followed by the server's answer even when both are empty.
     _rulesSubscription = _rulesRef
         .snapshots(includeMetadataChanges: true)
-        .listen((snapshot) {
-      if (snapshot.docs.isEmpty) {
-        if (shouldAutoSeedPenaltyRules(
-          snapshotIsEmpty: true,
-          snapshotIsFromCache: snapshot.metadata.isFromCache,
-          alreadyAttempted: _autoSeedAttempted,
-        )) {
-          _autoSeedAttempted = true;
-          _runSeed();
-          return;
-        }
-        // An empty cache does not mean the server is empty: wait for the
-        // server's snapshot, and ask it once so an offline page ends on the
-        // retry state instead of a spinner.
-        if (snapshot.metadata.isFromCache) {
-          _probeServerOnce();
-          return;
-        }
-        if (_isSeeding) return;
-        if (mounted) {
-          setState(() {
-            _rules = [];
-            _isLoading = false;
-          });
-        }
-        return;
-      }
+        .listen(
+          (snapshot) {
+            if (snapshot.docs.isEmpty) {
+              if (shouldAutoSeedPenaltyRules(
+                snapshotIsEmpty: true,
+                snapshotIsFromCache: snapshot.metadata.isFromCache,
+                alreadyAttempted: _autoSeedAttempted,
+              )) {
+                _autoSeedAttempted = true;
+                _runSeed();
+                return;
+              }
+              // An empty cache does not mean the server is empty: wait for the
+              // server's snapshot, and ask it once so an offline page ends on the
+              // retry state instead of a spinner.
+              if (snapshot.metadata.isFromCache) {
+                _probeServerOnce();
+                return;
+              }
+              if (_isSeeding) return;
+              if (mounted) {
+                setState(() {
+                  _rules = [];
+                  _isLoading = false;
+                });
+              }
+              return;
+            }
 
-      // Metadata-only events (pending write confirmed, cache to server) do
-      // not change the list.
-      if (!_isLoading && snapshot.docChanges.isEmpty) return;
+            // Metadata-only events (pending write confirmed, cache to server) do
+            // not change the list.
+            if (!_isLoading && snapshot.docChanges.isEmpty) return;
 
-      // TAS-930: same order as the catalog and the record-violation sheet.
-      final list = sortPenaltyRules(
-        snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
-      );
+            // TAS-930: same order as the catalog and the record-violation sheet.
+            final list = sortPenaltyRules(
+              snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+            );
 
-      if (mounted) {
-        setState(() {
-          _rules = list;
-          _seedError = null;
-          _isLoading = false;
-        });
-      }
-    }, onError: (e) {
-      debugPrint('Error listening to penalty rules: $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    });
+            if (mounted) {
+              setState(() {
+                _rules = list;
+                _seedError = null;
+                _isLoading = false;
+              });
+            }
+          },
+          onError: (e) {
+            debugPrint('Error listening to penalty rules: $e');
+            if (mounted) {
+              setState(() {
+                _isLoading = false;
+              });
+            }
+          },
+        );
   }
 
   // TAS-866: stored data, not UI text. Stays Arabic in every language.
@@ -212,7 +216,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
     }
   }
 
-  Future<void> _toggleConfidentiality(PenaltyRuleModel rule, bool newValue) async {
+  Future<void> _toggleConfidentiality(
+    PenaltyRuleModel rule,
+    bool newValue,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context)!;
     try {
@@ -257,7 +264,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context)!;
     final isEditing = ruleToEdit != null;
-    final titleController = TextEditingController(text: ruleToEdit?.title ?? '');
+    final titleController = TextEditingController(
+      text: ruleToEdit?.title ?? '',
+    );
     final fineController = TextEditingController(
       text: ruleToEdit != null ? ruleToEdit.defaultFine.toStringAsFixed(0) : '',
     );
@@ -281,7 +290,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
             final colorScheme = theme.colorScheme;
 
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               // TAS-931: a narrower side margin than the default 40dp, so the
               // amount labels fit on a 360dp phone.
               insetPadding: const EdgeInsets.symmetric(
@@ -300,14 +311,19 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     ),
                     child: Icon(
                       isEditing ? Icons.edit_rounded : Icons.add_circle_rounded,
-                      color: isConfidential ? colorScheme.onTertiaryContainer : colorScheme.primary,
+                      color: isConfidential
+                          ? colorScheme.onTertiaryContainer
+                          : colorScheme.primary,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
                       isEditing ? l10n.prsEditRuleTitle : l10n.prsAddRuleTitle,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
                     ),
                   ),
                 ],
@@ -333,7 +349,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                           labelText: l10n.prsNameLabel,
                           hintText: l10n.prsNameHint,
                           prefixIcon: const Icon(Icons.gavel_rounded),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -349,41 +367,51 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           TextFormField(
-                              controller: fineController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                              decoration: InputDecoration(
-                                // TAS-931: wraps to a second line with a
-                                // large font instead of being cut.
-                                label: Text(l10n.prsFirstFineLabel, maxLines: 2),
-                                // TAS-767: shared rules, no currency word.
-                                prefixIcon: const Icon(Icons.attach_money_rounded),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            controller: fineController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: InputDecoration(
+                              // TAS-931: wraps to a second line with a
+                              // large font instead of being cut.
+                              label: Text(l10n.prsFirstFineLabel, maxLines: 2),
+                              // TAS-767: shared rules, no currency word.
+                              prefixIcon: const Icon(
+                                Icons.attach_money_rounded,
                               ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return l10n.prsRequired;
-                                }
-                                final val = double.tryParse(value);
-                                if (val == null || val <= 0) {
-                                  return l10n.prsInvalidAmount;
-                                }
-                                return null;
-                              },
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return l10n.prsRequired;
+                              }
+                              final val = double.tryParse(value);
+                              if (val == null || val <= 0) {
+                                return l10n.prsInvalidAmount;
+                              }
+                              return null;
+                            },
+                          ),
                           const SizedBox(height: TashilSpacing.md),
                           TextFormField(
-                              controller: repeatedFineController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                              decoration: InputDecoration(
-                                // TAS-931: wraps to a second line with a
-                                // large font instead of being cut.
-                                label: Text(l10n.prsRepeatFineLabel, maxLines: 2),
-                                prefixIcon: const Icon(Icons.repeat_rounded),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            controller: repeatedFineController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: InputDecoration(
+                              // TAS-931: wraps to a second line with a
+                              // large font instead of being cut.
+                              label: Text(l10n.prsRepeatFineLabel, maxLines: 2),
+                              prefixIcon: const Icon(Icons.repeat_rounded),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -393,7 +421,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                         decoration: InputDecoration(
                           labelText: l10n.prsCategoryLabel,
                           prefixIcon: const Icon(Icons.category_rounded),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         items: ViolationCategory.values.map((cat) {
                           return DropdownMenuItem(
@@ -414,14 +444,23 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                       ),
                       const SizedBox(height: 16),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: isConfidential
-                              ? colorScheme.tertiaryContainer.withValues(alpha: 0.25)
-                              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                              ? colorScheme.tertiaryContainer.withValues(
+                                  alpha: 0.25,
+                                )
+                              : colorScheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.3,
+                                ),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isConfidential ? colorScheme.tertiary.withValues(alpha: 0.4) : colorScheme.outlineVariant,
+                            color: isConfidential
+                                ? colorScheme.tertiary.withValues(alpha: 0.4)
+                                : colorScheme.outlineVariant,
                           ),
                         ),
                         // TAS-866: own Material so the coloured box above does
@@ -433,15 +472,22 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                             title: Row(
                               children: [
                                 Icon(
-                                  isConfidential ? Icons.lock_rounded : Icons.public_rounded,
+                                  isConfidential
+                                      ? Icons.lock_rounded
+                                      : Icons.public_rounded,
                                   size: 20,
-                                  color: isConfidential ? colorScheme.tertiary : colorScheme.onSurfaceVariant,
+                                  color: isConfidential
+                                      ? colorScheme.tertiary
+                                      : colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
                                     l10n.prsConfidentialRule,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -449,7 +495,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                             subtitle: Text(
                               l10n.prsConfidentialSwitchHint,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: isConfidential ? colorScheme.tertiary : colorScheme.onSurfaceVariant,
+                                color: isConfidential
+                                    ? colorScheme.tertiary
+                                    : colorScheme.onSurfaceVariant,
                               ),
                             ),
                             value: isConfidential,
@@ -477,10 +525,13 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     if (!formKey.currentState!.validate()) return;
 
                     final title = titleController.text.trim();
-                    final defaultFine = double.parse(fineController.text.trim());
+                    final defaultFine = double.parse(
+                      fineController.text.trim(),
+                    );
                     final repeatedText = repeatedFineController.text.trim();
-                    final double? repeatedFine =
-                        repeatedText.isNotEmpty ? double.tryParse(repeatedText) : null;
+                    final double? repeatedFine = repeatedText.isNotEmpty
+                        ? double.tryParse(repeatedText)
+                        : null;
 
                     Navigator.of(dialogContext).pop();
 
@@ -492,7 +543,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                           'repeatedFine': repeatedFine,
                           // TAS-827: an unknown (newer) type stays as stored.
                           'category': ViolationCategory.storedValue(
-                              selectedCategory, ruleToEdit.categoryRaw),
+                            selectedCategory,
+                            ruleToEdit.categoryRaw,
+                          ),
                           'isConfidential': isConfidential,
                           'updatedAt': Timestamp.now(),
                         });
@@ -505,7 +558,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                             ruleToEdit.title,
                             companyUID: widget.adminDelegate.companyUID,
                           ).get();
-                          await commitInChunks(fs, penaltiesSnap.docs, (b, doc) {
+                          await commitInChunks(fs, penaltiesSnap.docs, (
+                            b,
+                            doc,
+                          ) {
                             b.update(doc.reference, {
                               'isConfidential': isConfidential,
                               if (title != ruleToEdit.title) 'title': title,
@@ -513,7 +569,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                             });
                           });
                         } catch (err) {
-                          debugPrint('Error syncing penalties on rule edit: $err');
+                          debugPrint(
+                            'Error syncing penalties on rule edit: $err',
+                          );
                         }
                       } else {
                         final newDoc = _rulesRef.doc();
@@ -534,13 +592,18 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                         await newDoc.set(newRule.toJson());
                       }
 
-                      showTashilSnackBarOn(messenger, isEditing ? l10n.prsUpdatedSnack : l10n.prsAddedSnack);
+                      showTashilSnackBarOn(
+                        messenger,
+                        isEditing ? l10n.prsUpdatedSnack : l10n.prsAddedSnack,
+                      );
                     } catch (e) {
                       showTashilSnackBarOn(messenger, l10n.prsSaveError('$e'));
                     }
                   },
                   icon: const Icon(Icons.check_rounded),
-                  label: Text(isEditing ? l10n.prsSaveChanges : l10n.prsAddRuleButton),
+                  label: Text(
+                    isEditing ? l10n.prsSaveChanges : l10n.prsAddRuleButton,
+                  ),
                 ),
               ],
             );
@@ -642,7 +705,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
             ),
             Text(
               l10n.prsPageSubtitle,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.normal,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -661,8 +727,14 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     l10n.prsSyncBody(officialViolationsSchedule.length),
                   ),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
-                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.prsSyncAction)),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text(l10n.cancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: Text(l10n.prsSyncAction),
+                    ),
                   ],
                 ),
               );
@@ -685,7 +757,13 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
           : Column(
               children: [
                 // 1. Stats Bar
-                _buildStatsHeader(context, colorScheme, totalCount, confidentialCount, publicCount),
+                _buildStatsHeader(
+                  context,
+                  colorScheme,
+                  totalCount,
+                  confidentialCount,
+                  publicCount,
+                ),
 
                 // 2. Search & Filter Bar
                 _buildSearchAndFilters(context, colorScheme),
@@ -699,7 +777,12 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                           itemCount: filtered.length,
                           itemBuilder: (context, index) {
                             final rule = filtered[index];
-                            return _buildRuleCard(context, rule, colorScheme, theme);
+                            return _buildRuleCard(
+                              context,
+                              rule,
+                              colorScheme,
+                              theme,
+                            );
                           },
                         ),
                 ),
@@ -722,7 +805,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         children: [
@@ -790,7 +875,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
             const SizedBox(height: 2),
             Text(
               title,
-              style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 11,
+                color: colorScheme.onSurfaceVariant,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -824,8 +912,13 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                       },
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               filled: true,
               fillColor: colorScheme.surface,
             ),
@@ -851,7 +944,11 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                 ),
                 const SizedBox(width: 8),
                 FilterChip(
-                  avatar: Icon(Icons.lock_rounded, size: 16, color: colorScheme.tertiary),
+                  avatar: Icon(
+                    Icons.lock_rounded,
+                    size: 16,
+                    color: colorScheme.tertiary,
+                  ),
                   label: Text(l10n.prsFilterConfidential),
                   selected: _selectedFilter == 'confidential',
                   selectedColor: colorScheme.tertiaryContainer,
@@ -861,7 +958,11 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                 ),
                 const SizedBox(width: 8),
                 FilterChip(
-                  avatar: Icon(Icons.public_rounded, size: 16, color: colorScheme.secondary),
+                  avatar: Icon(
+                    Icons.public_rounded,
+                    size: 16,
+                    color: colorScheme.secondary,
+                  ),
                   label: Text(l10n.prsPublicShort),
                   selected: _selectedFilter == 'public',
                   selectedColor: colorScheme.secondaryContainer,
@@ -877,7 +978,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
     );
   }
 
-  void _showConfidentialityExplanation(BuildContext context, bool isConfidential) {
+  void _showConfidentialityExplanation(
+    BuildContext context,
+    bool isConfidential,
+  ) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     showDialog(
@@ -895,9 +999,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
           textAlign: TextAlign.center,
         ),
         content: Text(
-          isConfidential
-              ? l10n.prsConfidentialExplain
-              : l10n.prsPublicExplain,
+          isConfidential ? l10n.prsConfidentialExplain : l10n.prsPublicExplain,
           style: const TextStyle(fontSize: 14, height: 1.5),
           textAlign: TextAlign.center,
         ),
@@ -953,63 +1055,88 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     runSpacing: TashilSpacing.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                // Category Chip
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isConfidential
-                        ? colorScheme.tertiaryContainer.withValues(alpha: 0.7)
-                        : colorScheme.primaryContainer.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    rule.category.localizedName(l10n),
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      color: isConfidential ? colorScheme.onTertiaryContainer : colorScheme.primary,
-                    ),
-                  ),
-                ),
-
-                // Confidential / Public indicator chip (Tap to view details)
-                Tooltip(
-                  message: isConfidential
-                      ? l10n.prsConfidentialTooltip
-                      : l10n.prsPublicTooltip,
-                  child: InkWell(
-                    onTap: () => _showConfidentialityExplanation(context, isConfidential),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: isConfidential
-                            ? colorScheme.tertiary.withValues(alpha: 0.12)
-                            : colorScheme.outlineVariant.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isConfidential ? Icons.lock_rounded : Icons.lock_open_rounded,
-                            size: 13,
-                            color: isConfidential ? colorScheme.tertiary : colorScheme.onSurfaceVariant,
+                      // Category Chip
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isConfidential
+                              ? colorScheme.tertiaryContainer.withValues(
+                                  alpha: 0.7,
+                                )
+                              : colorScheme.primaryContainer.withValues(
+                                  alpha: 0.5,
+                                ),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          rule.category.localizedName(l10n),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: isConfidential
+                                ? colorScheme.onTertiaryContainer
+                                : colorScheme.primary,
                           ),
-                          const SizedBox(width: 3),
-                          Text(
-                            isConfidential ? l10n.prsConfidentialShort : l10n.prsPublicShort,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: isConfidential ? colorScheme.tertiary : colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+
+                      // Confidential / Public indicator chip (Tap to view details)
+                      Tooltip(
+                        message: isConfidential
+                            ? l10n.prsConfidentialTooltip
+                            : l10n.prsPublicTooltip,
+                        child: InkWell(
+                          onTap: () => _showConfidentialityExplanation(
+                            context,
+                            isConfidential,
+                          ),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isConfidential
+                                  ? colorScheme.tertiary.withValues(alpha: 0.12)
+                                  : colorScheme.outlineVariant.withValues(
+                                      alpha: 0.25,
+                                    ),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isConfidential
+                                      ? Icons.lock_rounded
+                                      : Icons.lock_open_rounded,
+                                  size: 13,
+                                  color: isConfidential
+                                      ? colorScheme.tertiary
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  isConfidential
+                                      ? l10n.prsConfidentialShort
+                                      : l10n.prsPublicShort,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isConfidential
+                                        ? colorScheme.tertiary
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
                     ],
                   ),
                 ),
@@ -1027,7 +1154,8 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                       activeTrackColor: colorScheme.tertiaryContainer,
                       activeThumbColor: colorScheme.tertiary,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      onChanged: (newVal) => _toggleConfidentiality(rule, newVal),
+                      onChanged: (newVal) =>
+                          _toggleConfidentiality(rule, newVal),
                     ),
                   ),
                 ),
@@ -1037,7 +1165,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                   tooltip: l10n.prsEditTooltip,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
                   icon: const Icon(Icons.edit_rounded, size: 18),
                   onPressed: () => _showAddEditRuleDialog(ruleToEdit: rule),
                 ),
@@ -1048,8 +1179,15 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                   tooltip: l10n.delete,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                  icon: Icon(Icons.delete_outline_rounded, size: 18, color: colorScheme.error),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: colorScheme.error,
+                  ),
                   onPressed: () => _confirmDeleteRule(rule),
                 ),
               ],
@@ -1073,16 +1211,25 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                 Tooltip(
                   message: l10n.prsFirstFineTooltip,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colorScheme.primary.withValues(alpha: 0.18)),
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.18),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.payments_rounded, size: 14, color: colorScheme.primary),
+                        Icon(
+                          Icons.payments_rounded,
+                          size: 14,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           // TAS-767: shared by every company, no currency word.
@@ -1102,16 +1249,27 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                   Tooltip(
                     message: l10n.prsRepeatFineTooltip,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: colorScheme.secondaryContainer.withValues(alpha: 0.35),
+                        color: colorScheme.secondaryContainer.withValues(
+                          alpha: 0.35,
+                        ),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: colorScheme.secondary.withValues(alpha: 0.25)),
+                        border: Border.all(
+                          color: colorScheme.secondary.withValues(alpha: 0.25),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.replay_rounded, size: 14, color: colorScheme.secondary),
+                          Icon(
+                            Icons.replay_rounded,
+                            size: 14,
+                            color: colorScheme.secondary,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             rule.repeatedFine!.toStringAsFixed(0),
@@ -1179,7 +1337,11 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.search_off_rounded, size: 54, color: colorScheme.outline),
+            Icon(
+              Icons.search_off_rounded,
+              size: 54,
+              color: colorScheme.outline,
+            ),
             const SizedBox(height: 12),
             Text(
               l10n.prsEmptyTitle,
@@ -1189,7 +1351,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
             Text(
               l10n.prsEmptyBody,
               textAlign: TextAlign.center,
-              style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
+              style: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
             ),
           ],
         ),

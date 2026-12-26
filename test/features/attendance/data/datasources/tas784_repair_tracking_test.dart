@@ -11,7 +11,6 @@ import 'package:delegate_app/features/tracking/data/services/delegate_tracking_s
 import 'package:delegate_app/features/tracking/domain/utils/shift_closed_on_server.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/date_symbol_data_local.dart';

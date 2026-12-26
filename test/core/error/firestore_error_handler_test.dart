@@ -42,7 +42,88 @@ void main() {
     });
   });
 
+  // TAS-978: the server was not reached: a ServerFailure subclass with the
+  // reason (screens translate it), the same Arabic text for everyone else.
+  group('unreachable codes', () {
+    const cases = {
+      'unavailable': ServerUnreachableReason.network,
+      'network-request-failed': ServerUnreachableReason.network,
+      'deadline-exceeded': ServerUnreachableReason.deadline,
+    };
+    test('the cases cover kFirestoreUnreachableCodes', () {
+      expect(cases.keys.toSet(), kFirestoreUnreachableCodes);
+    });
+    for (final entry in cases.entries) {
+      test('${entry.key} -> ServerUnreachableFailure(${entry.value.name})', () {
+        expect(
+          () => throwFirestoreFailure(
+            FirebaseException(plugin: 'cloud_firestore', code: entry.key),
+            'x',
+          ),
+          throwsA(
+            isA<ServerUnreachableFailure>()
+                .having((f) => f.reason, 'reason', entry.value)
+                .having(
+                  (f) => f.message,
+                  'message',
+                  firestoreUnreachableMessage(entry.key),
+                )
+                .having((f) => f, 'is ServerFailure', isA<ServerFailure>())
+                .having(
+                  (f) => f,
+                  'not NetworkFailure',
+                  isNot(isA<NetworkFailure>()),
+                ),
+          ),
+        );
+      });
+    }
+    test('a callable FirebaseFunctionsException (unavailable) too', () {
+      expect(
+        () => throwFirestoreFailure(
+          FirebaseException(plugin: 'cloud_functions', code: 'unavailable'),
+          'x',
+        ),
+        throwsA(
+          isA<ServerUnreachableFailure>().having(
+            (f) => f.message,
+            'message',
+            'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+          ),
+        ),
+      );
+    });
+    test('other codes are not ServerUnreachableFailure', () {
+      for (final code in ['not-found', 'internal', 'permission-denied']) {
+        try {
+          throwFirestoreFailure(
+            FirebaseException(plugin: 'cloud_firestore', code: code),
+            'x',
+          );
+        } on ServerFailure catch (f) {
+          expect(f, isNot(isA<ServerUnreachableFailure>()), reason: code);
+        }
+      }
+    });
+    test('firestoreUnreachableReason is null outside the list', () {
+      expect(firestoreUnreachableReason('not-found'), isNull);
+    });
+  });
+
   group('throwTimeoutFailure', () {
+    test('TAS-978: a ServerUnreachableFailure with reason timeout', () {
+      expect(
+        () => throwTimeoutFailure(),
+        throwsA(
+          isA<ServerUnreachableFailure>().having(
+            (f) => f.reason,
+            'reason',
+            ServerUnreachableReason.timeout,
+          ),
+        ),
+      );
+    });
+
     test('throws ServerFailure with default timeout message', () {
       expect(
         () => throwTimeoutFailure(),

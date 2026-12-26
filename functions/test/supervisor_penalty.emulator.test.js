@@ -6,15 +6,16 @@
  *
  *   npm run test:rules:tas424-penalty
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("only the company supervisor / HR records a penalty", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
   const {createSupervisorPenalty} = require("../lib/supervisor_penalty");
-  const db = admin.firestore();
+  const db = getFirestore();
   const ORG = "tas424-o1";
   const CO = "tas424-c1";
   const co = db.doc(`organizations/${ORG}/companies/${CO}`);
@@ -61,10 +62,9 @@ test("only the company supervisor / HR records a penalty", {skip: !live}, async 
 // TAS-580: one penalty per requestId; a changed retry or another writer is a
 // conflict; two calls at once write one doc; no requestId keeps the old path.
 test("same requestId writes one penalty", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
   const {createSupervisorPenalty} = require("../lib/supervisor_penalty");
-  const db = admin.firestore();
+  const db = getFirestore();
   const ORG = "tas580-o1";
   const CO = "tas580-c1";
   const co = db.doc(`organizations/${ORG}/companies/${CO}`);
@@ -113,10 +113,9 @@ test("same requestId writes one penalty", {skip: !live}, async () => {
 // TAS-827: a late-arrival penalty is written with LATE_ARRIVAL, and a retry
 // with the same requestId returns the same penalty.
 test("LATE_ARRIVAL penalty, retry returns the same doc", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
   const {createSupervisorPenalty} = require("../lib/supervisor_penalty");
-  const db = admin.firestore();
+  const db = getFirestore();
   const ORG = "tas827-o1";
   const CO = "tas827-c1";
   const co = db.doc(`organizations/${ORG}/companies/${CO}`);

@@ -29,7 +29,10 @@ void main() {
     expect(composePhone(PhoneCountry.uae, '01012345678'), '01012345678');
   });
 
-  test('empty stays empty', () => expect(composePhone(PhoneCountry.uae, '  '), ''));
+  test(
+    'empty stays empty',
+    () => expect(composePhone(PhoneCountry.uae, '  '), ''),
+  );
 
   test('country of a stored number and its local part', () {
     expect(PhoneCountry.of('0501234567'), PhoneCountry.uae);

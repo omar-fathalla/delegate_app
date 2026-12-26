@@ -47,3 +47,67 @@ test("once per period; again in a new period or after a later reset; never twice
 test("ledger id is per company and person", () => {
   assert.equal(L.ledgerId("c1", "u1"), "c1_u1");
 });
+
+// TAS-519: the activation fee moves from the web to the counter, same rules as the web.
+test("activationFee: only on a web approval write (versionRaised), deducted or back from a reset", () => {
+  const fee = (over) => L.activationFee({before: {status: "suspended"}, after: {status: "active"},
+    versionRaised: true, companyType: "Product", ...over});
+  assert.equal(fee({after: {isDeductedFromCompany: true}}), 500, "(ج) deducted, default amount");
+  assert.equal(fee({after: {isDeductedFromCompany: "Yes", paymentAmount: 200}}), 200, "web parseBool, paymentAmount");
+  assert.equal(fee({after: {isDeductedFromCompany: true}, companyType: "Advertising"}), 100, "(ص) Advertising");
+  assert.equal(fee({after: {}}), 0, "(ك) not deducted, no reset: no fee");
+  assert.equal(fee({before: {statusReason: "billing_cycle_reset"}, after: {}}), 500, "(ب) legacy reset reason");
+  assert.equal(fee({before: {holds: {billing_cycle_reset: {at: "x"}}}, after: {}}), 500, "(ب) reset hold");
+  assert.equal(fee({after: {isDeductedFromCompany: true}, versionRaised: false}), 0,
+    "(س)/(ع) setDelegateAccountStatus or idReviewRestoresActive: no version, no fee");
+  assert.equal(fee({after: {isDeductedFromCompany: false}}), 0, "(ف) the request's false wins over the delegate's true");
+  assert.equal(fee({after: {isDeductedFromCompany: true, paymentAmount: -5}}), 500, "a bad amount falls back to the default");
+});
+
+test("hadResetHold: hold or legacy statusReason, nothing else", () => {
+  assert.equal(L.hadResetHold(null), false);
+  assert.equal(L.hadResetHold({statusReason: "billing-cycle-reset"}), true);
+  assert.equal(L.hadResetHold({statusReason: "suspend"}), false);
+  assert.equal(L.hadResetHold({holds: {admin_suspend: {at: "x"}}}), false);
+});
+
+test("eventTooOld: older than an hour; no or bad time is fresh", () => {
+  const now = new Date("2027-01-01T12:00:00Z");
+  assert.equal(L.eventTooOld("2027-01-01T10:59:00Z", now), true);
+  assert.equal(L.eventTooOld("2027-01-01T11:30:00Z", now), false);
+  assert.equal(L.eventTooOld(undefined, now), false);
+  assert.equal(L.eventTooOld("garbage", now), false);
+});
+
+// TAS-519: who the seed marks as already counted this period.
+test("seedGroupFor: active, pending re-upload, hand suspensions this period; never reset / expired holds", () => {
+  const since = Date.parse("2026-12-01T00:00:00Z");
+  const g = (data, last = 0) => L.seedGroupFor(data, {sinceMs: since, lastSuspendedAtMs: last});
+  assert.deepEqual(g({status: "active"}), {group: "active"});
+  assert.deepEqual(g({status: "pending", statusReason: "supervisor_id_reupload"}), {group: "pending_reupload"}, "(ل)");
+  assert.deepEqual(g({status: "pending", statusReason: "create"}), {skip: "not_counted_status"});
+  assert.deepEqual(g({status: "suspended", holds: {admin_suspend: {at: "2026-12-05T00:00:00Z"}}}), {group: "admin_suspend_hold"});
+  assert.deepEqual(g({status: "suspended", holds: {admin_suspend: {at: "2026-11-05T00:00:00Z"}}}),
+    {skip: "suspended_before_period"});
+  assert.deepEqual(g({status: "suspended", holds: {admin_suspend: {}}}), {group: "admin_suspend_hold"}, "no time: seeded");
+  // (ق) legacy suspended by hand, no holds: seeded unless its history says before the period.
+  assert.deepEqual(g({status: "suspended", statusReason: "suspend"}), {group: "legacy_suspended"});
+  assert.deepEqual(g({status: "suspended", statusReason: "suspend"}, Date.parse("2026-11-20T00:00:00Z")),
+    {skip: "suspended_before_period"});
+  assert.deepEqual(g({status: "suspended", statusReason: "suspend"}, Date.parse("2026-12-10T00:00:00Z")),
+    {group: "legacy_suspended"});
+  // (ر) Grok 01:39 point 1: reset / expired, as a hold or a legacy reason: never seeded.
+  assert.deepEqual(g({status: "suspended", statusReason: "billing_cycle_reset"}), {skip: "legacy_reset_or_expired"});
+  assert.deepEqual(g({status: "suspended", statusReason: "subscription_expired"}), {skip: "legacy_reset_or_expired"});
+  assert.deepEqual(g({status: "suspended", holds: {billing_cycle_reset: {at: "2026-12-05T00:00:00Z"}}}),
+    {skip: "reset_or_expired_hold"});
+  assert.deepEqual(g({status: "suspended", holds: {admin_suspend: {at: "2026-12-05T00:00:00Z"},
+    subscription_expired: {at: "x"}}}), {skip: "reset_or_expired_hold"});
+  assert.deepEqual(g({status: "rejected"}), {skip: "not_counted_status"});
+});
+
+test("lastSuspendedAtMs: latest move into suspended", () => {
+  assert.equal(L.lastSuspendedAtMs([]), 0);
+  assert.equal(L.lastSuspendedAtMs([{to: "suspended", at: "2026-12-01T00:00:00Z"}, {to: "active", at: "2026-12-09T00:00:00Z"},
+    {to: "suspended", at: "2026-12-05T00:00:00Z"}]), Date.parse("2026-12-05T00:00:00Z"));
+});

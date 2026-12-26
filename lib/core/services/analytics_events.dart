@@ -55,10 +55,7 @@ abstract final class AnalyticsUserProperties {
   /// (the salt ships in the app), only for grouping; see the docs.
   static const String companyIdHash = 'company_id_hash';
 
-  /// `true` / `false` only: the user has private-label access or not.
-  static const String privateLabel = 'private_label';
-
-  static const List<String> all = [role, companyIdHash, privateLabel];
+  static const List<String> all = [role, companyIdHash];
 }
 
 /// Fixed parameter values.
@@ -92,10 +89,6 @@ abstract final class AnalyticsValues {
   // app_update_prompt.platform
   static const String android = 'android';
   static const String ios = 'ios';
-
-  // true / false (user property private_label)
-  static const String yes = 'true';
-  static const String no = 'false';
 }
 
 /// Parameter names and the only values each one may carry.
@@ -144,6 +137,7 @@ abstract final class AnalyticsParams {
     'delegate_national_id_review',
     'delegate_national_id_request',
     'branch_location_report',
+    'help_video',
   };
 
   static Set<String>? _allowedReasons;

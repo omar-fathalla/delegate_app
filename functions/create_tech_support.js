@@ -17,7 +17,9 @@
  *   node create_tech_support.js --project tashil-dev --email tech@example.com --phone 01111111111 --apply
  */
 
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {setupEmail} = require("./lib/staff_accounts_logic");
 const {SECRET_KEYS, normalizeProject, assertTarget} = require("./scripts/p0-common");
 
@@ -188,7 +190,7 @@ function buildTechSupportUserDoc(input) {
     displayName,
     role,
     isActive: true,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
     createdBy: "create_tech_support_script",
   };
 }
@@ -251,7 +253,7 @@ function secretFieldDeletes() {
   /** @type {Record<string, unknown>} */
   const out = {};
   for (const k of SECRET_KEYS) {
-    out[k] = admin.firestore.FieldValue.delete();
+    out[k] = FieldValue.delete();
   }
   return out;
 }
@@ -285,7 +287,7 @@ function shouldQueueSetupEmail(existing, force) {
  * @param {string} displayName
  */
 async function queueSetupEmail(db, email, displayName) {
-  const link = await admin.auth().generatePasswordResetLink(email);
+  const link = await getAuth().generatePasswordResetLink(email);
   await db.collection("mail").add({to: [email], message: setupEmail(displayName, link)});
 }
 
@@ -392,7 +394,7 @@ function assessProvisioningProfiles(profiles, opts) {
 }
 
 /**
- * @param {import("firebase-admin").auth.Auth} auth
+ * @param {import("firebase-admin/auth").Auth} auth
  * @param {string} email
  * @return {Promise<string|null>}
  */
@@ -408,7 +410,7 @@ async function resolveAuthUidByEmail(auth, email) {
 
 /**
  * @param {FirebaseFirestore.Firestore} db
- * @param {import("firebase-admin").auth.Auth} auth
+ * @param {import("firebase-admin/auth").Auth} auth
  * @param {string} email
  * @param {string} phone
  * @param {boolean} allowRoleChange
@@ -443,7 +445,7 @@ function refuseProvisioning(assessment, mode) {
  * @param {{
  *   project?: string,
  *   db?: FirebaseFirestore.Firestore,
- *   auth?: import("firebase-admin").auth.Auth,
+ *   auth?: import("firebase-admin/auth").Auth,
  * }} deps
  */
 async function runCreateTechSupport(args, deps = {}) {
@@ -532,7 +534,7 @@ async function runCreateTechSupport(args, deps = {}) {
   assertNoSecretFields(userDoc);
 
   const payload = existingSnap.exists || existingData ?
-    {...userDoc, ...secretFieldDeletes(), updatedAt: admin.firestore.FieldValue.serverTimestamp()} :
+    {...userDoc, ...secretFieldDeletes(), updatedAt: FieldValue.serverTimestamp()} :
     userDoc;
 
   await userRef.set(payload, {merge: true});
@@ -542,7 +544,7 @@ async function runCreateTechSupport(args, deps = {}) {
   if (shouldQueueSetupEmail(mailExisting, args.forceSetupEmail === true)) {
     await queueSetupEmail(db, email, displayName);
     await userRef.set({
-      lastPasswordSetupMailAt: admin.firestore.FieldValue.serverTimestamp(),
+      lastPasswordSetupMailAt: FieldValue.serverTimestamp(),
     }, {merge: true});
     mailQueued = true;
     console.log(`users/${user.uid} written; setup email queued for ${email}`);
@@ -556,13 +558,13 @@ async function runCreateTechSupport(args, deps = {}) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = resolveProjectTarget(args);
-  if (admin.apps.length === 0) {
-    admin.initializeApp({projectId: project});
+  if (getApps().length === 0) {
+    initializeApp({projectId: project});
   }
   await runCreateTechSupport(args, {
     project,
-    db: admin.firestore(),
-    auth: admin.auth(),
+    db: getFirestore(),
+    auth: getAuth(),
   });
 }
 

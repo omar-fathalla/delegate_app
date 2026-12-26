@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
+import 'package:delegate_app/features/attendance/data/attendance_read_window.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/money.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
@@ -20,12 +23,14 @@ import 'package:delegate_app/features/hr/data/models/company_payroll_config_mode
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
 import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
+import 'package:delegate_app/features/hr/domain/weekly_day_off.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+
 /// كشف مسير الرواتب الشهري المربوط بساعات العمل والورديات والجزاءات والسياسات الديناميكية
 class HRMonthlyPayrollScreen extends StatefulWidget {
   final Delegate hrDelegate;
@@ -54,7 +59,11 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
   /// TAS-733: the company's payroll currency (labels only).
   PayrollCurrency get _currency => _companyPayrollConfig.currency;
 
-  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _selectedMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    1,
+  );
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -102,7 +111,16 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     super.dispose();
   }
 
+  /// Counts the loads, so an older one never overwrites a newer one.
+  int _loadSeq = 0;
+
   Future<void> _loadPayrollData() async {
+    // TAS-1124: the attendance read is of one month only, so a slow load of
+    // the month left behind must not fill the month now on screen.
+    final seq = ++_loadSeq;
+    final month = _selectedMonth;
+    bool stale() => !mounted || seq != _loadSeq;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -113,14 +131,19 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       await MissingCheckOutRule.ensureLoaded(HRMonthlyPayrollScreen._firestore);
 
       // 1. Fetch Company Payroll Configuration
+      String? zone;
       try {
         final configDoc = await HRMonthlyPayrollScreen._firestore
             .collection('company_payroll_configs')
             .doc(widget.hrDelegate.companyUID)
             .get();
+        zone = LeaveDays.zoneOf(configDoc.data());
 
         if (configDoc.exists && configDoc.data() != null) {
-          _companyPayrollConfig = CompanyPayrollConfigModel.fromFirestore(configDoc);
+          if (stale()) return;
+          _companyPayrollConfig = CompanyPayrollConfigModel.fromFirestore(
+            configDoc,
+          );
         } else {
           _companyPayrollConfig = CompanyPayrollConfig(
             companyUID: widget.hrDelegate.companyUID,
@@ -142,13 +165,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         ),
       );
 
+      if (stale()) return;
       delegatesRes.fold(
         (failure) => _errorMessage = failure.message,
         (page) => _companyDelegates = page.delegates,
       );
 
       if (_companyDelegates.isEmpty) {
-        if (mounted) setState(() => _isLoading = false);
+        setState(() => _isLoading = false);
         return;
       }
 
@@ -196,9 +220,16 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       }
 
       // 6. Attendance logs of the company
-      final attendanceSnap = await HRMonthlyPayrollScreen._firestore
-          .collection(kAttendanceCollection)
-          .where('companyId', isEqualTo: widget.hrDelegate.companyUID)
+      // TAS-1124: the days this month's payroll needs, not the whole history.
+      // Penalties and leaves above stay unfiltered on purpose: a penalty can
+      // be deducted in another month (`deductionMonth`) or have no date, and a
+      // leave of an earlier month uses up the yearly balance.
+      final attendanceSnap = await AttendanceReadWindow.payrollMonth(month)
+          .applyTo(
+            HRMonthlyPayrollScreen._firestore
+                .collection(kAttendanceCollection)
+                .where('companyId', isEqualTo: widget.hrDelegate.companyUID),
+          )
           .get();
 
       final Map<String, List<Map<String, dynamic>>> attendanceByDelegateId = {};
@@ -207,7 +238,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         final delId = (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delId.isEmpty) continue;
         // TAS-574: the id pairs each check-out with its own check-in.
-        attendanceByDelegateId.putIfAbsent(delId, () => []).add({...data, kAttendanceDocIdKey: doc.id});
+        attendanceByDelegateId.putIfAbsent(delId, () => []).add({
+          ...data,
+          kAttendanceDocIdKey: doc.id,
+        });
       }
 
       // 7. Build payroll items with the calculator the delegate's «مرتبي»
@@ -222,22 +256,23 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             attendance: attendanceByDelegateId[d.uid] ?? const [],
             leaves: leavesByDelegateId[d.uid] ?? const [],
             penalties: penaltiesByDelegateId[d.uid] ?? const [],
-            month: _selectedMonth,
+            month: month,
             now: now,
+            zone: zone,
           ),
       ];
 
       // Sort by delegate full name
       items.sort((a, b) => a.delegate.fullName.compareTo(b.delegate.fullName));
 
-      if (mounted) {
+      if (!stale()) {
         setState(() {
           _payrollItems = items;
           _isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (!stale()) {
         setState(() {
           _errorMessage = l10n.hrPayLoadError(e.toString());
           _isLoading = false;
@@ -262,37 +297,42 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
     try {
       final monthStr = DateFormat('yyyy-MM').format(_selectedMonth);
-      final csvHeader =
-          '\uFEFF${_currency.csvHeader(l10n)}\n';
+      final csvHeader = '\uFEFF${_currency.csvHeader(l10n)}\n';
 
-      final csvRows = list.map((item) {
-        final name = item.delegate.fullName.replaceAll(',', ' ');
-        final phone = item.delegate.phoneNumber;
-        final pos = l10n.hrPayPositionDelegatePromoter;
-        final attended = item.attendedDays;
-        final leaves = item.approvedLeaveDays;
-        final unpaidLeaves = item.unpaidLeaveDays;
-        final absent = item.absentDays;
-        final hours = item.formattedTotalHours(l10n);
-        final targetHours = item.targetWorkHours.toStringAsFixed(1);
-        final base = item.baseSalary.toStringAsFixed(2);
-        final rate = item.effectiveHourlyRate.toStringAsFixed(2);
-        final gross = item.grossEarned.toStringAsFixed(2);
-        final absenceDed = item.absenceDeductionAmount.toStringAsFixed(2);
-        final pen = item.penaltiesDeductions.toStringAsFixed(2);
-        final net = item.netSalary.toStringAsFixed(2);
+      final csvRows = list
+          .map((item) {
+            final name = item.delegate.fullName.replaceAll(',', ' ');
+            final phone = item.delegate.phoneNumber;
+            final pos = l10n.hrPayPositionDelegatePromoter;
+            final attended = item.attendedDays;
+            final leaves = item.approvedLeaveDays;
+            final unpaidLeaves = item.unpaidLeaveDays;
+            final absent = item.absentDays;
+            final hours = item.formattedTotalHours(l10n);
+            final targetHours = item.targetWorkHours.toStringAsFixed(1);
+            final base = item.baseSalary.toStringAsFixed(2);
+            final rate = item.effectiveHourlyRate.toStringAsFixed(2);
+            final gross = item.grossEarned.toStringAsFixed(2);
+            final absenceDed = item.absenceDeductionAmount.toStringAsFixed(2);
+            final pen = item.penaltiesDeductions.toStringAsFixed(2);
+            final net = item.netSalary.toStringAsFixed(2);
 
-        return '$name,$phone,$pos,$attended,$leaves,$unpaidLeaves,$absent,$hours,$targetHours,$base,$rate,$gross,$absenceDed,$pen,$net';
-      }).join('\n');
+            return '$name,$phone,$pos,$attended,$leaves,$unpaidLeaves,$absent,$hours,$targetHours,$base,$rate,$gross,$absenceDed,$pen,$net';
+          })
+          .join('\n');
 
       final content = '$csvHeader$csvRows';
-      final fileName = 'hr_payroll_${widget.hrDelegate.companyName}_$monthStr.csv';
+      final fileName =
+          'hr_payroll_${widget.hrDelegate.companyName}_$monthStr.csv';
 
       await FileDownloadHelper.downloadString(
         content: content,
         fileName: fileName,
         mimeType: 'text/csv;charset=utf-8',
-        shareText: l10n.hrPayExportShareText(widget.hrDelegate.companyName, monthStr),
+        shareText: l10n.hrPayExportShareText(
+          widget.hrDelegate.companyName,
+          monthStr,
+        ),
       );
 
       if (mounted) {
@@ -316,7 +356,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         useSafeArea: true,
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(HrRadius.pill),
+          ),
         ),
         builder: (ctx) => _CompanyPayrollPolicySheet(
           config: _companyPayrollConfig,
@@ -329,7 +371,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       showDialog(
         context: context,
         builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.pill)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(HrRadius.pill),
+          ),
           backgroundColor: Theme.of(context).colorScheme.surface,
           // Size to content: capped width on web, and a max height relative
           // to the screen so short content leaves no empty area (TAS-152).
@@ -350,7 +394,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     }
   }
 
-  Future<void> _saveCompanyPayrollPolicy(CompanyPayrollConfigModel newConfig) async {
+  Future<void> _saveCompanyPayrollPolicy(
+    CompanyPayrollConfigModel newConfig,
+  ) async {
     try {
       await HRMonthlyPayrollScreen._firestore
           .collection('company_payroll_configs')
@@ -383,32 +429,50 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         useSafeArea: true,
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(HrRadius.pill),
+          ),
         ),
         builder: (ctx) => _DelegateSalarySheet(
           currency: _currency,
           item: item,
           hrDelegate: widget.hrDelegate,
           isBottomSheet: true,
-          onSave: (baseSal, shiftH, customRate, selectedMode) =>
-              _saveDelegateSalary(item, baseSal, shiftH, customRate, selectedMode),
+          onSave: (baseSal, shiftH, customRate, selectedMode, dayOff) =>
+              _saveDelegateSalary(
+                item,
+                baseSal,
+                shiftH,
+                customRate,
+                selectedMode,
+                dayOff,
+              ),
         ),
       );
     } else {
       showDialog(
         context: context,
         builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.pill)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(HrRadius.pill),
+          ),
           backgroundColor: Theme.of(context).colorScheme.surface,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
             child: _DelegateSalarySheet(
-          currency: _currency,
+              currency: _currency,
               item: item,
               hrDelegate: widget.hrDelegate,
               isBottomSheet: false,
-              onSave: (baseSal, shiftH, customRate, selectedMode) =>
-                  _saveDelegateSalary(item, baseSal, shiftH, customRate, selectedMode),
+              onSave: (baseSal, shiftH, customRate, selectedMode, dayOff) =>
+                  _saveDelegateSalary(
+                    item,
+                    baseSal,
+                    shiftH,
+                    customRate,
+                    selectedMode,
+                    dayOff,
+                  ),
             ),
           ),
         ),
@@ -422,31 +486,46 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     double shiftH,
     double? customRate,
     PayrollCalculationMode selectedMode,
+    WeeklyDayOff dayOff,
   ) async {
     try {
-      await HRMonthlyPayrollScreen._firestore.collection('user_wallets').doc(item.delegate.uid).set({
-        'monthlyAllocation': baseSal,
-        'baseSalary': baseSal,
-        'dailyShiftHours': shiftH,
-        'customHourlyRate': (customRate != null && customRate > 0) ? customRate : null,
-        'payrollCalculationMode': selectedMode.code,
-        'companyUID': widget.hrDelegate.companyUID,
-        'companyName': widget.hrDelegate.companyName,
-        'userName': item.delegate.fullName,
-        'userPhone': item.delegate.phoneNumber,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'updatedBy': widget.hrDelegate.fullName,
-      }, SetOptions(merge: true));
+      await HRMonthlyPayrollScreen._firestore
+          .collection('user_wallets')
+          .doc(item.delegate.uid)
+          .set({
+            'monthlyAllocation': baseSal,
+            'baseSalary': baseSal,
+            'dailyShiftHours': shiftH,
+            'customHourlyRate': (customRate != null && customRate > 0)
+                ? customRate
+                : null,
+            'payrollCalculationMode': selectedMode.code,
+            // Only when changed: rules without these keys refuse the write.
+            if (dayOff != item.weeklyDayOff) ...dayOff.toWallet(),
+            'companyUID': widget.hrDelegate.companyUID,
+            'companyName': widget.hrDelegate.companyName,
+            'userName': item.delegate.fullName,
+            'userPhone': item.delegate.phoneNumber,
+            'updatedAt': FieldValue.serverTimestamp(),
+            'updatedBy': widget.hrDelegate.fullName,
+          }, SetOptions(merge: true));
 
       if (mounted) {
         setState(() {
           item.baseSalary = baseSal;
           item.dailyShiftHours = shiftH;
-          item.customHourlyRate = (customRate != null && customRate > 0) ? customRate : null;
+          item.customHourlyRate = (customRate != null && customRate > 0)
+              ? customRate
+              : null;
           item.calculationMode = selectedMode;
         });
+        // TAS-1116: the working and absence days need the attendance again.
+        if (dayOff != item.weeklyDayOff) _loadPayrollData();
 
-        showTashilSnackBar(context, l10n.hrPayDelegateSalaryUpdated(item.delegate.fullName));
+        showTashilSnackBar(
+          context,
+          l10n.hrPayDelegateSalaryUpdated(item.delegate.fullName),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -461,13 +540,28 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     final colorScheme = theme.colorScheme;
     final filtered = _filteredPayrollItems;
 
-    final totalGross = filtered.fold<double>(0.0, (acc, item) => acc + item.grossEarned);
-    final totalWorkMinutes = filtered.fold<int>(0, (acc, item) => acc + item.totalWorkMinutes);
+    final totalGross = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.grossEarned,
+    );
+    final totalWorkMinutes = filtered.fold<int>(
+      0,
+      (acc, item) => acc + item.totalWorkMinutes,
+    );
     final totalHours = totalWorkMinutes ~/ 60;
     final totalMinsRemainder = totalWorkMinutes % 60;
-    final totalAbsenceDeductions = filtered.fold<double>(0.0, (acc, item) => acc + item.absenceDeductionAmount);
-    final totalPenalties = filtered.fold<double>(0.0, (acc, item) => acc + item.penaltiesDeductions);
-    final totalNetPayout = filtered.fold<double>(0.0, (acc, item) => acc + item.netSalary);
+    final totalAbsenceDeductions = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.absenceDeductionAmount,
+    );
+    final totalPenalties = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.penaltiesDeductions,
+    );
+    final totalNetPayout = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.netSalary,
+    );
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
@@ -488,9 +582,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                   ),
                   Text(
                     widget.hrDelegate.companyName,
-                    style: HrFont.labelSmallOf(context)?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    style: HrFont.labelSmallOf(
+                      context,
+                    )?.copyWith(color: colorScheme.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -499,7 +593,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
               actions: [
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
                   padding: const EdgeInsets.all(6),
                   icon: const Icon(Icons.tune_rounded),
                   tooltip: l10n.hrPayPolicyTooltip,
@@ -507,7 +604,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
                   padding: const EdgeInsets.all(6),
                   icon: const Icon(Icons.file_download_outlined),
                   tooltip: l10n.hrPayExportTooltip,
@@ -515,7 +615,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
                   padding: const EdgeInsets.all(6),
                   icon: const Icon(Icons.refresh_rounded),
                   tooltip: l10n.hrPayRecalculateTooltip,
@@ -528,422 +631,744 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(
-                  child: Text(
-                    _errorMessage!,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.error),
-                  ),
-                )
-              : WebRuntimePolicy.isWeb
-              ? _buildWebBody(context, filtered)
-              : RefreshIndicator(
-                  onRefresh: _loadPayrollData,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      if (!widget.showAppBar) ...[
-                        // The shell's top bar already shows the page title,
-                        // so the page keeps only its actions, with labels
-                        // (TAS-152).
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            TextButton.icon(
-                              icon: const Icon(Icons.tune_rounded, size: 18),
-                              label: Text(l10n.hrPayRulesButton),
-                              onPressed: _openCompanyPayrollPolicyDialog,
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              icon: const Icon(
-                                Icons.file_download_outlined,
-                                size: 18,
-                              ),
-                              label: Text(l10n.hrPayExportExcel),
-                              onPressed: _exportPayrollToExcel,
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              icon: const Icon(Icons.refresh_rounded),
-                              tooltip: l10n.hrPayRecalculateTooltip,
-                              onPressed: _loadPayrollData,
-                            ),
-                          ],
+          ? Center(
+              child: Text(
+                _errorMessage!,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: colorScheme.error),
+              ),
+            )
+          : WebRuntimePolicy.isWeb
+          ? _buildWebBody(context, filtered)
+          : RefreshIndicator(
+              onRefresh: _loadPayrollData,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (!widget.showAppBar) ...[
+                    // The shell's top bar already shows the page title,
+                    // so the page keeps only its actions, with labels
+                    // (TAS-152).
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.tune_rounded, size: 18),
+                          label: Text(l10n.hrPayRulesButton),
+                          onPressed: _openCompanyPayrollPolicyDialog,
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          icon: const Icon(
+                            Icons.file_download_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l10n.hrPayExportExcel),
+                          onPressed: _exportPayrollToExcel,
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded),
+                          tooltip: l10n.hrPayRecalculateTooltip,
+                          onPressed: _loadPayrollData,
+                        ),
                       ],
-                      // ── 4 Top KPI Cards Side-by-Side (Including Date Selector Card) ──
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isDesktop = constraints.maxWidth >= 768;
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  // ── 4 Top KPI Cards Side-by-Side (Including Date Selector Card) ──
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isDesktop = constraints.maxWidth >= 768;
 
-                          final dateCard = _buildDateCard(colorScheme: colorScheme, theme: theme);
-                          final totalCard = _buildKpiCard(
-                            title: l10n.hrPayTotalPayroll,
-                            value: _currency.amount(l10n, totalGross.toStringAsFixed(0)),
-                            icon: Icons.account_balance_wallet_rounded,
-                            color: colorScheme.primary,
-                            colorScheme: colorScheme,
-                            subtitle: l10n.hrPayWorkedHoursSubtitle(totalHours, totalMinsRemainder),
-                          );
-                          final penaltiesCard = _buildKpiCard(
-                            title: l10n.hrPayPenaltyDeductions,
-                            // TAS-605: deductions are values, not errors.
-                            value: Money.deductionWholeEgp(totalPenalties, currency: _currency.label(l10n)),
-                            icon: Icons.gavel_rounded,
-                            color: totalPenalties > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                            colorScheme: colorScheme,
-                            subtitle: totalAbsenceDeductions > 0 ? l10n.hrPayAbsenceDeductionSubtitle(Money.deductionWholeEgp(totalAbsenceDeductions, currency: _currency.label(l10n))) : null,
-                          );
-                          final netCard = _buildKpiCard(
-                            title: l10n.hrPayNetPayable,
-                            value: _currency.amount(l10n, totalNetPayout.toStringAsFixed(0)),
-                            icon: Icons.payments_rounded,
-                            color: HrStatusColors.of(context).success,
-                            colorScheme: colorScheme,
-                            subtitle: l10n.hrPayForDelegatesCount(filtered.length),
-                          );
+                      final dateCard = _buildDateCard(
+                        colorScheme: colorScheme,
+                        theme: theme,
+                      );
+                      final totalCard = _buildKpiCard(
+                        title: l10n.hrPayTotalPayroll,
+                        value: _currency.amount(
+                          l10n,
+                          totalGross.toStringAsFixed(0),
+                        ),
+                        icon: Icons.account_balance_wallet_rounded,
+                        color: colorScheme.primary,
+                        colorScheme: colorScheme,
+                        subtitle: l10n.hrPayWorkedHoursSubtitle(
+                          totalHours,
+                          totalMinsRemainder,
+                        ),
+                      );
+                      final penaltiesCard = _buildKpiCard(
+                        title: l10n.hrPayPenaltyDeductions,
+                        // TAS-605: deductions are values, not errors.
+                        value: Money.deductionWholeEgp(
+                          totalPenalties,
+                          currency: _currency.label(l10n),
+                        ),
+                        icon: Icons.gavel_rounded,
+                        color: totalPenalties > 0
+                            ? colorScheme.onSurface
+                            : colorScheme.onSurfaceVariant,
+                        colorScheme: colorScheme,
+                        subtitle: totalAbsenceDeductions > 0
+                            ? l10n.hrPayAbsenceDeductionSubtitle(
+                                Money.deductionWholeEgp(
+                                  totalAbsenceDeductions,
+                                  currency: _currency.label(l10n),
+                                ),
+                              )
+                            : null,
+                      );
+                      final netCard = _buildKpiCard(
+                        title: l10n.hrPayNetPayable,
+                        value: _currency.amount(
+                          l10n,
+                          totalNetPayout.toStringAsFixed(0),
+                        ),
+                        icon: Icons.payments_rounded,
+                        color: HrStatusColors.of(context).success,
+                        colorScheme: colorScheme,
+                        subtitle: l10n.hrPayForDelegatesCount(filtered.length),
+                      );
 
-                          if (isDesktop) {
-                            return IntrinsicHeight(
+                      if (isDesktop) {
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: dateCard),
+                              const SizedBox(width: 10),
+                              Expanded(child: totalCard),
+                              const SizedBox(width: 10),
+                              Expanded(child: penaltiesCard),
+                              const SizedBox(width: 10),
+                              Expanded(child: netCard),
+                            ],
+                          ),
+                        );
+                      } else {
+                        // TAS-577: each row keeps both cards the same height.
+                        return Column(
+                          children: [
+                            IntrinsicHeight(
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Expanded(child: dateCard),
                                   const SizedBox(width: 10),
                                   Expanded(child: totalCard),
-                                  const SizedBox(width: 10),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
                                   Expanded(child: penaltiesCard),
                                   const SizedBox(width: 10),
                                   Expanded(child: netCard),
                                 ],
                               ),
-                            );
-                          } else {
-                            // TAS-577: each row keeps both cards the same height.
-                            return Column(
-                              children: [
-                                IntrinsicHeight(
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(child: dateCard),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: totalCard),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                IntrinsicHeight(
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(child: penaltiesCard),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: netCard),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            );
-                          }
-                        },
+                            ),
+                          ],
+                        );
+                      }
+                    },
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // ── Search Bar ──
+                  SizedBox(
+                    height: 44,
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (val) =>
+                          setState(() => _searchQuery = val.trim()),
+                      textAlignVertical: TextAlignVertical.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurface,
                       ),
-
-                      const SizedBox(height: 14),
-
-                      // ── Search Bar ──
-                      SizedBox(
-                        height: 44,
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                          textAlignVertical: TextAlignVertical.center,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurface),
-                          decoration: InputDecoration(
-                            hintText: l10n.hrPaySearchHintEllipsis,
-                            hintStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      decoration: InputDecoration(
+                        hintText: l10n.hrPaySearchHintEllipsis,
+                        hintStyle: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.7,
+                              ),
                             ),
-                            prefixIcon: Icon(Icons.search_rounded, size: 19, color: colorScheme.primary),
-                            suffixIcon: _searchQuery.isNotEmpty
-                                ? IconButton(
-                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
-                                    icon: const Icon(Icons.clear_rounded, size: 16),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      setState(() => _searchQuery = '');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHigh,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-                            isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(HrRadius.pill),
-                              borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(HrRadius.pill),
-                              borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.35)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(HrRadius.pill),
-                              borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          size: 19,
+                          color: colorScheme.primary,
+                        ),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).clearButtonTooltip,
+                                icon: const Icon(Icons.clear_rounded, size: 16),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: colorScheme.surfaceContainerHigh,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 0,
+                        ),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(HrRadius.pill),
+                          borderSide: BorderSide(
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.35,
                             ),
                           ),
                         ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // ── Advanced Enterprise Payroll Table ──
-                      Container(
-                        decoration: BoxDecoration(
-                          color: colorScheme.surface,
-                          borderRadius: BorderRadius.circular(HrRadius.card),
-                          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(HrRadius.pill),
+                          borderSide: BorderSide(
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            const minWidth = 1150.0;
-                            final width = constraints.maxWidth > minWidth ? constraints.maxWidth : minWidth;
-
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: SizedBox(
-                                width: width,
-                                child: Column(
-                                  children: [
-                                    // Table Header
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                                      child: Row(
-                                        children: [
-                                          Expanded(flex: 22, child: Text(l10n.delegateField, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 10, child: Text(l10n.attendance, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 10, child: Text(l10n.hrPayColLeaves, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 10, child: Text(l10n.hrPayColAbsence, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 14, child: Text(l10n.hrPayColWorkHours, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 13, child: Text(l10n.hrPayColBaseHourly, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 12, child: Text(l10n.hrPayColEarned, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 14, child: Text(l10n.hrPayColTotalDeductions, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          Expanded(flex: 13, child: Text(l10n.hrPayColNetPayout, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,))),
-                                          SizedBox(width: 44, child: Center(child: Text(l10n.hrPayColAction, style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold,)))),
-                                        ],
-                                      ),
-                                    ),
-                                    const Divider(height: 1),
-
-                                    // Rows
-                                    ListView.separated(
-                                      shrinkWrap: true,
-                                      physics: const NeverScrollableScrollPhysics(),
-                                      itemCount: filtered.length,
-                                      separatorBuilder: (_, _) => const Divider(height: 1),
-                                      itemBuilder: (context, index) {
-                                        final item = filtered[index];
-                                        return InkWell(
-                                          onTap: () => _showEmployeePayrollDetail(item),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                            color: index.isEven
-                                                ? colorScheme.surface
-                                                : colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-                                            child: Row(
-                                              children: [
-                                                // المندوب
-                                                Expanded(
-                                                  flex: 22,
-                                                  child: Row(
-                                                    children: [
-                                                      AppAvatar(
-                                                        imageUrl: item.delegate.personalPhotoUrl,
-                                                        fallbackText: item.delegate.fullName,
-                                                        radius: 17,
-                                                      ),
-                                                      const SizedBox(width: 8),
-                                                      Expanded(
-                                                        child: Column(
-                                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                                          children: [
-                                                            Text(
-                                                              item.delegate.fullName,
-                                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,),
-                                                              overflow: TextOverflow.ellipsis,
-                                                            ),
-                                                            Directionality(
-                                                              textDirection: TextDirection.ltr,
-                                                              child: Text(
-                                                                item.delegate.phoneNumber,
-                                                                style: HrFont.labelSmallOf(context)?.copyWith(
-                                                                  color: colorScheme.onSurfaceVariant,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-
-                                                // الحضور
-                                                Expanded(
-                                                  flex: 10,
-                                                  child: Text(
-                                                    l10n.hrPayDaysCount(item.attendedDays),
-                                                    style: TextStyle(
-                                                      fontWeight: FontWeight.w600,
-                                                      color: item.attendedDays > 0 ? colorScheme.onSurface : colorScheme.outline,
-                                                    ),
-                                                  ),
-                                                ),
-
-                                                // الإجازات
-                                                Expanded(
-                                                  flex: 10,
-                                                  child: Text(
-                                                    l10n.hrPayDaysCount(item.approvedLeaveDays),
-                                                    style: TextStyle(
-                                                      fontWeight: FontWeight.w600,
-                                                      color: item.approvedLeaveDays > 0 ? colorScheme.primary : colorScheme.outline,
-                                                    ),
-                                                  ),
-                                                ),
-
-                                                // الغياب
-                                                Expanded(
-                                                  flex: 10,
-                                                  child: Text(
-                                                    l10n.hrPayDaysCount(item.absentDays),
-                                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                      fontWeight: FontWeight.w600,
-                                                      color: item.absentDays > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                                                    ),
-                                                  ),
-                                                ),
-
-                                                // ساعات العمل
-                                                Expanded(
-                                                  flex: 14,
-                                                  child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: [
-                                                      Text(
-                                                        item.formattedTotalHours(l10n),
-                                                        style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold),
-                                                      ),
-                                                      Text(
-                                                        l10n.hrPayOfTargetHours(item.targetWorkHours.toStringAsFixed(0)),
-                                                        style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-
-                                                // الأساسي / أجر الساعة
-                                                Expanded(
-                                                  flex: 13,
-                                                  child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: [
-                                                      Text(
-                                                        _currency.amount(l10n, item.baseSalary.toStringAsFixed(0)),
-                                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600,),
-                                                      ),
-                                                      Text(
-                                                        _currency.hourlyRate(l10n, item.effectiveHourlyRate.toStringAsFixed(1)),
-                                                        style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.primary),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-
-                                                // الاستحقاق
-                                                Expanded(
-                                                  flex: 12,
-                                                  child: Text(
-                                                    _currency.amount(l10n, item.grossEarned.toStringAsFixed(0)),
-                                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600,),
-                                                  ),
-                                                ),
-
-                                                // إجمالي الخصومات (غياب + جزاءات)
-                                                Expanded(
-                                                  flex: 14,
-                                                  child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: [
-                                                      Text(
-                                                        Money.deductionWholeEgp(item.totalDeductions, currency: _currency.label(l10n)),
-                                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                                          color: item.totalDeductions > 0 ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                                                          fontWeight: FontWeight.bold,
-                                                        ),
-                                                      ),
-                                                      if (item.totalDeductions > 0)
-                                                        Text(
-                                                          '${l10n.hrPayAbsenceShort(item.absenceDeductionAmount.toStringAsFixed(0))}${item.penaltiesDeductions > 0 ? l10n.hrPayPenaltyShort(item.penaltiesDeductions.toStringAsFixed(0)) : ''}',
-                                                          style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ),
-
-                                                // صافي الصرف
-                                                Expanded(
-                                                  flex: 13,
-                                                  child: Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                    decoration: BoxDecoration(
-                                                      color: HrStatusColors.of(context).successContainer,
-                                                      borderRadius: BorderRadius.circular(HrRadius.chip),
-                                                    ),
-                                                    child: Text(
-                                                      _currency.amount(l10n, item.netSalary.toStringAsFixed(0)),
-                                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                                        color: HrStatusColors.of(context).onSuccessContainer,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                      textAlign: TextAlign.center,
-                                                    ),
-                                                  ),
-                                                ),
-
-                                                // زر الإجراءات
-                                                SizedBox(
-                                                  width: 44,
-                                                  child: Center(
-                                                    child: IconButton(
-                                                      icon: const Icon(Icons.tune_rounded, size: 18),
-                                                      tooltip: l10n.hrPayEditDelegateSalaryTooltip,
-                                                      onPressed: () => _openDelegateSalaryDialog(item),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(HrRadius.pill),
+                          borderSide: BorderSide(
+                            color: colorScheme.primary,
+                            width: 1.5,
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+
+                  const SizedBox(height: 16),
+
+                  // ── Advanced Enterprise Payroll Table ──
+                  Container(
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                      borderRadius: BorderRadius.circular(HrRadius.card),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        const minWidth = 1150.0;
+                        final width = constraints.maxWidth > minWidth
+                            ? constraints.maxWidth
+                            : minWidth;
+
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: SizedBox(
+                            width: width,
+                            child: Column(
+                              children: [
+                                // Table Header
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  color: colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.5),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 22,
+                                        child: Text(
+                                          l10n.delegateField,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 10,
+                                        child: Text(
+                                          l10n.attendance,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 10,
+                                        child: Text(
+                                          l10n.hrPayColLeaves,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 10,
+                                        child: Text(
+                                          l10n.hrPayColAbsence,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 14,
+                                        child: Text(
+                                          l10n.hrPayColWorkHours,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 13,
+                                        child: Text(
+                                          l10n.hrPayColBaseHourly,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 12,
+                                        child: Text(
+                                          l10n.hrPayColEarned,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 14,
+                                        child: Text(
+                                          l10n.hrPayColTotalDeductions,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 13,
+                                        child: Text(
+                                          l10n.hrPayColNetPayout,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 44,
+                                        child: Center(
+                                          child: Text(
+                                            l10n.hrPayColAction,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Divider(height: 1),
+
+                                // Rows
+                                ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: filtered.length,
+                                  separatorBuilder: (_, _) =>
+                                      const Divider(height: 1),
+                                  itemBuilder: (context, index) {
+                                    final item = filtered[index];
+                                    return InkWell(
+                                      onTap: () =>
+                                          _showEmployeePayrollDetail(item),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 10,
+                                        ),
+                                        color: index.isEven
+                                            ? colorScheme.surface
+                                            : colorScheme
+                                                  .surfaceContainerHighest
+                                                  .withValues(alpha: 0.15),
+                                        child: Row(
+                                          children: [
+                                            // المندوب
+                                            Expanded(
+                                              flex: 22,
+                                              child: Row(
+                                                children: [
+                                                  AppAvatar(
+                                                    imageUrl: item
+                                                        .delegate
+                                                        .personalPhotoUrl,
+                                                    fallbackText:
+                                                        item.delegate.fullName,
+                                                    radius: 17,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Text(
+                                                          item
+                                                              .delegate
+                                                              .fullName,
+                                                          style: Theme.of(context)
+                                                              .textTheme
+                                                              .bodyMedium
+                                                              ?.copyWith(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                        Directionality(
+                                                          textDirection:
+                                                              TextDirection.ltr,
+                                                          child: Text(
+                                                            item
+                                                                .delegate
+                                                                .phoneNumber,
+                                                            style:
+                                                                HrFont.labelSmallOf(
+                                                                  context,
+                                                                )?.copyWith(
+                                                                  color: colorScheme
+                                                                      .onSurfaceVariant,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+
+                                            // الحضور
+                                            Expanded(
+                                              flex: 10,
+                                              child: Text(
+                                                l10n.hrPayDaysCount(
+                                                  item.attendedDays,
+                                                ),
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: item.attendedDays > 0
+                                                      ? colorScheme.onSurface
+                                                      : colorScheme.outline,
+                                                ),
+                                              ),
+                                            ),
+
+                                            // الإجازات
+                                            Expanded(
+                                              flex: 10,
+                                              child: Text(
+                                                l10n.hrPayDaysCount(
+                                                  item.approvedLeaveDays,
+                                                ),
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      item.approvedLeaveDays > 0
+                                                      ? colorScheme.primary
+                                                      : colorScheme.outline,
+                                                ),
+                                              ),
+                                            ),
+
+                                            // الغياب
+                                            Expanded(
+                                              flex: 10,
+                                              child: Text(
+                                                l10n.hrPayDaysCount(
+                                                  item.absentDays,
+                                                ),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: item.absentDays > 0
+                                                          ? colorScheme
+                                                                .onSurface
+                                                          : colorScheme
+                                                                .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ),
+
+                                            // ساعات العمل
+                                            Expanded(
+                                              flex: 14,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    item.formattedTotalHours(
+                                                      l10n,
+                                                    ),
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .labelMedium
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                  ),
+                                                  Text(
+                                                    l10n.hrPayOfTargetHours(
+                                                      item.targetWorkHours
+                                                          .toStringAsFixed(0),
+                                                    ),
+                                                    style:
+                                                        HrFont.labelSmallOf(
+                                                          context,
+                                                        )?.copyWith(
+                                                          color: colorScheme
+                                                              .onSurfaceVariant,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+
+                                            // الأساسي / أجر الساعة
+                                            Expanded(
+                                              flex: 13,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    _currency.amount(
+                                                      l10n,
+                                                      item.baseSalary
+                                                          .toStringAsFixed(0),
+                                                    ),
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .labelMedium
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                  ),
+                                                  Text(
+                                                    _currency.hourlyRate(
+                                                      l10n,
+                                                      item.effectiveHourlyRate
+                                                          .toStringAsFixed(1),
+                                                    ),
+                                                    style:
+                                                        HrFont.labelSmallOf(
+                                                          context,
+                                                        )?.copyWith(
+                                                          color: colorScheme
+                                                              .primary,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+
+                                            // الاستحقاق
+                                            Expanded(
+                                              flex: 12,
+                                              child: Text(
+                                                _currency.amount(
+                                                  l10n,
+                                                  item.grossEarned
+                                                      .toStringAsFixed(0),
+                                                ),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ),
+
+                                            // إجمالي الخصومات (غياب + جزاءات)
+                                            Expanded(
+                                              flex: 14,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    Money.deductionWholeEgp(
+                                                      item.totalDeductions,
+                                                      currency: _currency.label(
+                                                        l10n,
+                                                      ),
+                                                    ),
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .labelMedium
+                                                        ?.copyWith(
+                                                          color:
+                                                              item.totalDeductions >
+                                                                  0
+                                                              ? colorScheme
+                                                                    .onSurface
+                                                              : colorScheme
+                                                                    .onSurfaceVariant,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                  ),
+                                                  if (item.totalDeductions > 0)
+                                                    Text(
+                                                      '${l10n.hrPayAbsenceShort(item.absenceDeductionAmount.toStringAsFixed(0))}${item.penaltiesDeductions > 0 ? l10n.hrPayPenaltyShort(item.penaltiesDeductions.toStringAsFixed(0)) : ''}',
+                                                      style:
+                                                          HrFont.labelSmallOf(
+                                                            context,
+                                                          )?.copyWith(
+                                                            color: colorScheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+
+                                            // صافي الصرف
+                                            Expanded(
+                                              flex: 13,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: HrStatusColors.of(
+                                                    context,
+                                                  ).successContainer,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        HrRadius.chip,
+                                                      ),
+                                                ),
+                                                child: Text(
+                                                  _currency.amount(
+                                                    l10n,
+                                                    item.netSalary
+                                                        .toStringAsFixed(0),
+                                                  ),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelMedium
+                                                      ?.copyWith(
+                                                        color: HrStatusColors.of(
+                                                          context,
+                                                        ).onSuccessContainer,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ),
+                                            ),
+
+                                            // زر الإجراءات
+                                            SizedBox(
+                                              width: 44,
+                                              child: Center(
+                                                child: IconButton(
+                                                  icon: const Icon(
+                                                    Icons.tune_rounded,
+                                                    size: 18,
+                                                  ),
+                                                  tooltip: l10n
+                                                      .hrPayEditDelegateSalaryTooltip,
+                                                  onPressed: () =>
+                                                      _openDelegateSalaryDialog(
+                                                        item,
+                                                      ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -953,11 +1378,13 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
   static final NumberFormat _webMoneyFormat = NumberFormat('#,##0', 'en');
 
-  String _webMoney(double value) => _currency.amount(l10n, _webMoneyFormat.format(value.round()));
+  String _webMoney(double value) =>
+      _currency.amount(l10n, _webMoneyFormat.format(value.round()));
 
   /// A web deduction in whole pounds like [_webMoney]: minus sign (U+2212),
   /// the number LTR-isolated, neutral colour (TAS-605, see Money.deduction).
-  String _webDeduction(double value) => Money.deductionWholeEgp(value, currency: _currency.label(l10n));
+  String _webDeduction(double value) =>
+      Money.deductionWholeEgp(value, currency: _currency.label(l10n));
 
   /// Table columns for the web payroll table. The last one holds the «⋮» menu.
   List<HrTableColumn> get _webColumns => [
@@ -989,7 +1416,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     if (picked != null) _changeMonth(DateTime(picked.year, picked.month, 1));
   }
 
-  Widget _buildWebBody(BuildContext context, List<DelegatePayrollItem> filtered) {
+  Widget _buildWebBody(
+    BuildContext context,
+    List<DelegatePayrollItem> filtered,
+  ) {
     return ListView(
       key: const Key('payroll_web_body'),
       padding: const EdgeInsets.all(16),
@@ -1018,8 +1448,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         style: theme.textTheme.bodyMedium,
         decoration: InputDecoration(
           hintText: l10n.hrPaySearchHint,
-          hintStyle: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-          prefixIcon: Icon(Icons.search_rounded, size: 20, color: colorScheme.onSurfaceVariant),
+          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: colorScheme.onSurfaceVariant,
+          ),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
@@ -1097,8 +1533,12 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final now = DateTime.now();
-    final isCurrentMonth = _selectedMonth.year == now.year && _selectedMonth.month == now.month;
-    final monthStr = DateFormat('MMMM yyyy', Localizations.localeOf(context).languageCode).format(_selectedMonth);
+    final isCurrentMonth =
+        _selectedMonth.year == now.year && _selectedMonth.month == now.month;
+    final monthStr = DateFormat(
+      'MMMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(_selectedMonth);
 
     return Container(
       key: const Key('payroll_web_month_chip'),
@@ -1116,7 +1556,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             visualDensity: VisualDensity.compact,
             iconSize: 20,
             icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: () => _changeMonth(DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1)),
+            onPressed: () => _changeMonth(
+              DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1),
+            ),
           ),
           InkWell(
             onTap: _pickMonth,
@@ -1126,11 +1568,17 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.calendar_month_rounded, size: 18, color: colorScheme.primary),
+                  Icon(
+                    Icons.calendar_month_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     monthStr,
-                    style: theme.textTheme.labelLarge?.copyWith(color: colorScheme.onSurface),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                 ],
               ),
@@ -1141,7 +1589,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             visualDensity: VisualDensity.compact,
             iconSize: 20,
             icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => _changeMonth(DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1)),
+            onPressed: () => _changeMonth(
+              DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1),
+            ),
           ),
           if (!isCurrentMonth)
             TextButton(
@@ -1155,12 +1605,24 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
   }
 
   /// Four month totals for the filtered list.
-  Widget _buildWebSummary(BuildContext context, List<DelegatePayrollItem> filtered) {
+  Widget _buildWebSummary(
+    BuildContext context,
+    List<DelegatePayrollItem> filtered,
+  ) {
     final status = HrStatusColors.of(context);
 
-    final totalGross = filtered.fold<double>(0.0, (acc, item) => acc + item.grossEarned);
-    final totalDeductions = filtered.fold<double>(0.0, (acc, item) => acc + item.totalDeductions);
-    final totalNet = filtered.fold<double>(0.0, (acc, item) => acc + item.netSalary);
+    final totalGross = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.grossEarned,
+    );
+    final totalDeductions = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.totalDeductions,
+    );
+    final totalNet = filtered.fold<double>(
+      0.0,
+      (acc, item) => acc + item.netSalary,
+    );
 
     final cards = <Widget>[
       _WebSummaryCard(
@@ -1179,7 +1641,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         key: const Key('payroll_summary_deductions'),
         title: l10n.hrPayColTotalDeductions,
         // TAS-605: a deduction is a value (minus sign, neutral colour).
-        value: totalDeductions > 0 ? _webDeduction(totalDeductions) : _webMoney(0),
+        value: totalDeductions > 0
+            ? _webDeduction(totalDeductions)
+            : _webMoney(0),
         icon: Icons.remove_circle_outline_rounded,
       ),
       _WebSummaryCard(
@@ -1197,9 +1661,21 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         if (constraints.maxWidth < 720) {
           return Column(
             children: [
-              Row(children: [Expanded(child: cards[0]), const SizedBox(width: 12), Expanded(child: cards[1])]),
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[1]),
+                ],
+              ),
               const SizedBox(height: 12),
-              Row(children: [Expanded(child: cards[2]), const SizedBox(width: 12), Expanded(child: cards[3])]),
+              Row(
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[3]),
+                ],
+              ),
             ],
           );
         }
@@ -1215,19 +1691,22 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     );
   }
 
-  Widget _buildWebTable(BuildContext context, List<DelegatePayrollItem> filtered) {
+  Widget _buildWebTable(
+    BuildContext context,
+    List<DelegatePayrollItem> filtered,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final status = HrStatusColors.of(context);
     final muted = colorScheme.onSurfaceVariant;
 
     Widget days(int count, {Color? activeColor}) => Text(
-          l10n.hrPayDaysCount(count),
-          style: hrTabularStyle(
-            context,
-            color: count > 0 ? (activeColor ?? colorScheme.onSurface) : muted,
-          ),
-        );
+      l10n.hrPayDaysCount(count),
+      style: hrTabularStyle(
+        context,
+        color: count > 0 ? (activeColor ?? colorScheme.onSurface) : muted,
+      ),
+    );
 
     Widget row(DelegatePayrollItem item) {
       final d = item.delegate;
@@ -1236,7 +1715,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       final deductionsText = Text(
         hasDeductions ? _webDeduction(item.totalDeductions) : _webMoney(0),
         key: Key('payroll_deductions_${d.uid}'),
-        style: hrTabularStyle(context, color: hasDeductions ? colorScheme.onSurface : muted),
+        style: hrTabularStyle(
+          context,
+          color: hasDeductions ? colorScheme.onSurface : muted,
+        ),
       );
 
       return HrTableRow(
@@ -1262,13 +1744,25 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                       d.fullName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Row(
                       children: [
-                        Text(position, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+                        Text(
+                          position,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: muted,
+                          ),
+                        ),
                         if (d.phoneNumber.isNotEmpty) ...[
-                          Text(' · ', style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+                          Text(
+                            ' · ',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
                           Flexible(
                             child: Text(
                               d.phoneNumber,
@@ -1277,7 +1771,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: muted,
-                                fontFeatures: const [FontFeature.tabularFigures()],
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
                           ),
@@ -1296,7 +1792,8 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           Text(_webMoney(item.grossEarned), style: hrTabularStyle(context)),
           hasDeductions
               ? Tooltip(
-                  message: '${l10n.hrPayAbsenceShort(_webMoney(item.absenceDeductionAmount))}'
+                  message:
+                      '${l10n.hrPayAbsenceShort(_webMoney(item.absenceDeductionAmount))}'
                       '${item.penaltiesDeductions > 0 ? l10n.hrPayPenaltiesShort(_webMoney(item.penaltiesDeductions)) : ''}',
                   child: deductionsText,
                 )
@@ -1310,8 +1807,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             ),
             child: Text(
               _webMoney(item.netSalary),
-              style: hrTabularStyle(context, color: status.onSuccessContainer)
-                  .copyWith(fontWeight: FontWeight.w600),
+              style: hrTabularStyle(
+                context,
+                color: status.onSuccessContainer,
+              ).copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           PopupMenuButton<String>(
@@ -1359,7 +1858,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             Padding(
               padding: const EdgeInsets.all(32),
               child: Text(
-                _searchQuery.isEmpty ? l10n.hrPayNoDataForMonth : l10n.hrPayNoSearchResults,
+                _searchQuery.isEmpty
+                    ? l10n.hrPayNoDataForMonth
+                    : l10n.hrPayNoSearchResults,
                 style: theme.textTheme.bodyMedium?.copyWith(color: muted),
               ),
             ),
@@ -1377,8 +1878,12 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     required ThemeData theme,
   }) {
     final now = DateTime.now();
-    final isCurrentMonth = _selectedMonth.year == now.year && _selectedMonth.month == now.month;
-    final monthStr = DateFormat('MMMM yyyy', Localizations.localeOf(context).languageCode).format(_selectedMonth);
+    final isCurrentMonth =
+        _selectedMonth.year == now.year && _selectedMonth.month == now.month;
+    final monthStr = DateFormat(
+      'MMMM yyyy',
+      Localizations.localeOf(context).languageCode,
+    ).format(_selectedMonth);
 
     return Container(
       // TAS-577: a minimum, not a fixed height, so larger text never overflows.
@@ -1387,7 +1892,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(HrRadius.card),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1429,7 +1936,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                   },
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
@@ -1496,7 +2006,10 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                   },
                   borderRadius: BorderRadius.circular(HrRadius.chip),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 2,
+                      vertical: 1,
+                    ),
                     child: Tooltip(
                       message: l10n.hrPayPickMonthTooltip,
                       child: Text(
@@ -1551,8 +2064,13 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     required Color color,
     required ColorScheme colorScheme,
     String? subtitle,
-  }) =>
-      HrPayrollKpiCard(title: title, value: value, icon: icon, color: color, subtitle: subtitle);
+  }) => HrPayrollKpiCard(
+    title: title,
+    value: value,
+    icon: icon,
+    color: color,
+    subtitle: subtitle,
+  );
 
   void _showEmployeePayrollDetail(DelegatePayrollItem item) {
     final isWide = MediaQuery.of(context).size.width > 768;
@@ -1564,7 +2082,9 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
         useSafeArea: true,
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(HrRadius.pill),
+          ),
         ),
         builder: (ctx) => _EmployeePayrollDetailSheet(
           currency: _currency,
@@ -1580,12 +2100,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
       showDialog(
         context: context,
         builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.pill)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(HrRadius.pill),
+          ),
           backgroundColor: Theme.of(context).colorScheme.surface,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540, maxHeight: 780),
             child: _EmployeePayrollDetailSheet(
-          currency: _currency,
+              currency: _currency,
               item: item,
               isBottomSheet: false,
               onEditSalary: () {
@@ -1644,7 +2166,8 @@ class _CompanyPayrollPolicySheetState
       text: widget.config.defaultMonthlyWorkingDays.toString(),
     );
     _customHourlyRateCtrl = TextEditingController(
-      text: widget.config.defaultHourlyRate != null &&
+      text:
+          widget.config.defaultHourlyRate != null &&
               widget.config.defaultHourlyRate! > 0
           ? widget.config.defaultHourlyRate!.toStringAsFixed(1)
           : '',
@@ -1663,9 +2186,12 @@ class _CompanyPayrollPolicySheetState
   Future<void> _handleSave() async {
     setState(() => _isSaving = true);
     final double shiftH = double.tryParse(_shiftHoursCtrl.text.trim()) ?? 9.0;
-    final double baseSal = double.tryParse(_baseSalaryCtrl.text.trim()) ?? 3500.0;
+    final double baseSal =
+        double.tryParse(_baseSalaryCtrl.text.trim()) ?? 3500.0;
     final int workD = int.tryParse(_workingDaysCtrl.text.trim()) ?? 26;
-    final double? customRate = double.tryParse(_customHourlyRateCtrl.text.trim());
+    final double? customRate = double.tryParse(
+      _customHourlyRateCtrl.text.trim(),
+    );
 
     final newConfig = CompanyPayrollConfigModel(
       companyUID: widget.hrDelegate.companyUID,
@@ -1673,7 +2199,9 @@ class _CompanyPayrollPolicySheetState
       defaultDailyShiftHours: shiftH,
       defaultMonthlyBaseSalary: baseSal,
       defaultMonthlyWorkingDays: workD,
-      defaultHourlyRate: (customRate != null && customRate > 0) ? customRate : null,
+      defaultHourlyRate: (customRate != null && customRate > 0)
+          ? customRate
+          : null,
       updatedAt: DateTime.now(),
       updatedBy: widget.hrDelegate.fullName,
     );
@@ -1691,14 +2219,19 @@ class _CompanyPayrollPolicySheetState
     final mediaQuery = MediaQuery.of(context);
 
     final double shiftH = double.tryParse(_shiftHoursCtrl.text.trim()) ?? 9.0;
-    final double baseSal = double.tryParse(_baseSalaryCtrl.text.trim()) ?? 3500.0;
+    final double baseSal =
+        double.tryParse(_baseSalaryCtrl.text.trim()) ?? 3500.0;
     final int workD = int.tryParse(_workingDaysCtrl.text.trim()) ?? 26;
-    final double? customRate = double.tryParse(_customHourlyRateCtrl.text.trim());
+    final double? customRate = double.tryParse(
+      _customHourlyRateCtrl.text.trim(),
+    );
 
-    final double derivedRate =
-        (workD * shiftH) > 0 ? baseSal / (workD * shiftH) : 0.0;
-    final double activeRate =
-        (customRate != null && customRate > 0) ? customRate : derivedRate;
+    final double derivedRate = (workD * shiftH) > 0
+        ? baseSal / (workD * shiftH)
+        : 0.0;
+    final double activeRate = (customRate != null && customRate > 0)
+        ? customRate
+        : derivedRate;
     final double activeDailyRate = activeRate * shiftH;
 
     final content = Column(
@@ -1709,7 +2242,12 @@ class _CompanyPayrollPolicySheetState
 
         // 2. Header
         Padding(
-          padding: EdgeInsets.fromLTRB(16, widget.isBottomSheet ? 0 : 8, 16, 10),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            widget.isBottomSheet ? 0 : 8,
+            16,
+            10,
+          ),
           child: Row(
             children: [
               Container(
@@ -1732,13 +2270,15 @@ class _CompanyPayrollPolicySheetState
                   children: [
                     Text(
                       l10n.hrPayPolicyTitle,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       l10n.hrPayPolicySubtitle,
-                      style: HrFont.labelSmallOf(context)?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                      style: HrFont.labelSmallOf(
+                        context,
+                      )?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -1766,7 +2306,9 @@ class _CompanyPayrollPolicySheetState
                 // نمط الاحتساب
                 Text(
                   l10n.hrPayCalcMethodLabel,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -1780,10 +2322,13 @@ class _CompanyPayrollPolicySheetState
                   child: Column(
                     children: [
                       InkWell(
-                        borderRadius:
-                            const BorderRadius.vertical(top: Radius.circular(HrRadius.card)),
-                        onTap: () => setState(() =>
-                            _selectedMode = PayrollCalculationMode.monthlyWithDeductions),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(HrRadius.card),
+                        ),
+                        onTap: () => setState(
+                          () => _selectedMode =
+                              PayrollCalculationMode.monthlyWithDeductions,
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -1793,11 +2338,14 @@ class _CompanyPayrollPolicySheetState
                             children: [
                               Icon(
                                 _selectedMode ==
-                                        PayrollCalculationMode.monthlyWithDeductions
+                                        PayrollCalculationMode
+                                            .monthlyWithDeductions
                                     ? Icons.radio_button_checked_rounded
                                     : Icons.radio_button_unchecked_rounded,
-                                color: _selectedMode ==
-                                        PayrollCalculationMode.monthlyWithDeductions
+                                color:
+                                    _selectedMode ==
+                                        PayrollCalculationMode
+                                            .monthlyWithDeductions
                                     ? colorScheme.primary
                                     : colorScheme.outline,
                                 size: 20,
@@ -1809,16 +2357,20 @@ class _CompanyPayrollPolicySheetState
                                   children: [
                                     Text(
                                       l10n.hrPayModeMonthlyLabel,
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       l10n.hrPayModeMonthlyDesc,
-                                      style: HrFont.labelSmallOf(context)?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
+                                      style: HrFont.labelSmallOf(context)
+                                          ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -1830,9 +2382,12 @@ class _CompanyPayrollPolicySheetState
                       const Divider(height: 1),
                       InkWell(
                         borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(HrRadius.card)),
-                        onTap: () => setState(() =>
-                            _selectedMode = PayrollCalculationMode.hourlyRate),
+                          bottom: Radius.circular(HrRadius.card),
+                        ),
+                        onTap: () => setState(
+                          () =>
+                              _selectedMode = PayrollCalculationMode.hourlyRate,
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -1841,10 +2396,12 @@ class _CompanyPayrollPolicySheetState
                           child: Row(
                             children: [
                               Icon(
-                                _selectedMode == PayrollCalculationMode.hourlyRate
+                                _selectedMode ==
+                                        PayrollCalculationMode.hourlyRate
                                     ? Icons.radio_button_checked_rounded
                                     : Icons.radio_button_unchecked_rounded,
-                                color: _selectedMode ==
+                                color:
+                                    _selectedMode ==
                                         PayrollCalculationMode.hourlyRate
                                     ? colorScheme.primary
                                     : colorScheme.outline,
@@ -1857,16 +2414,20 @@ class _CompanyPayrollPolicySheetState
                                   children: [
                                     Text(
                                       l10n.hrPayModeHourlyOption,
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       l10n.hrPayModeHourlyDesc,
-                                      style: HrFont.labelSmallOf(context)?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
+                                      style: HrFont.labelSmallOf(context)
+                                          ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -1886,10 +2447,13 @@ class _CompanyPayrollPolicySheetState
                     Expanded(
                       child: TextField(
                         controller: _shiftHoursCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d*'),
+                          ),
                         ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
@@ -1908,7 +2472,9 @@ class _CompanyPayrollPolicySheetState
                       child: TextField(
                         controller: _workingDaysCtrl,
                         keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: l10n.hrPayMonthlyWorkingDays,
@@ -1930,10 +2496,13 @@ class _CompanyPayrollPolicySheetState
                     Expanded(
                       child: TextField(
                         controller: _baseSalaryCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d*'),
+                          ),
                         ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
@@ -1951,10 +2520,13 @@ class _CompanyPayrollPolicySheetState
                     Expanded(
                       child: TextField(
                         controller: _customHourlyRateCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d*'),
+                          ),
                         ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
@@ -1991,16 +2563,18 @@ class _CompanyPayrollPolicySheetState
                         children: [
                           Text(
                             l10n.hrPayEffectiveHourlyRateLabel,
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            l10n.hrPayRatePerHour(activeRate.toStringAsFixed(2)),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.bold,
+                            l10n.hrPayRatePerHour(
+                              activeRate.toStringAsFixed(2),
                             ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
                         ],
                       ),
@@ -2010,13 +2584,16 @@ class _CompanyPayrollPolicySheetState
                         children: [
                           Text(
                             l10n.hrPayFullShiftWage(shiftH.toStringAsFixed(0)),
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.labelMedium?.copyWith(),
                           ),
                           Text(
-                            l10n.hrPayRatePerDay(activeDailyRate.toStringAsFixed(2)),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                            l10n.hrPayRatePerDay(
+                              activeDailyRate.toStringAsFixed(2),
                             ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -2026,13 +2603,16 @@ class _CompanyPayrollPolicySheetState
                         children: [
                           Text(
                             l10n.hrPayMonthlyTargetHoursLabel,
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.labelMedium?.copyWith(),
                           ),
                           Text(
-                            l10n.hrPayWorkHoursValue((workD * shiftH).toStringAsFixed(0)),
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                            l10n.hrPayWorkHoursValue(
+                              (workD * shiftH).toStringAsFixed(0),
                             ),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -2079,10 +2659,11 @@ class _CompanyPayrollPolicySheetState
                             const SizedBox(width: 6),
                             Text(
                               l10n.cancel,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                             ),
                           ],
                         ),
@@ -2126,10 +2707,13 @@ class _CompanyPayrollPolicySheetState
                                   const SizedBox(width: 6),
                                   Text(
                                     l10n.saveAction,
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onPrimary,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.onPrimary,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -2169,7 +2753,9 @@ class _DelegateSalarySheet extends StatefulWidget {
     double shiftH,
     double? customRate,
     PayrollCalculationMode selectedMode,
-  ) onSave;
+    WeeklyDayOff dayOff,
+  )
+  onSave;
 
   /// TAS-733.
   final PayrollCurrency currency;
@@ -2193,11 +2779,13 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
   late TextEditingController _shiftHoursCtrl;
   late TextEditingController _customRateCtrl;
   late PayrollCalculationMode _selectedMode;
+  late WeeklyDayOff _dayOff;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    _dayOff = widget.item.weeklyDayOff;
     _baseSalaryCtrl = TextEditingController(
       text: widget.item.baseSalary.toStringAsFixed(0),
     );
@@ -2205,7 +2793,8 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
       text: widget.item.dailyShiftHours.toStringAsFixed(0),
     );
     _customRateCtrl = TextEditingController(
-      text: widget.item.customHourlyRate != null &&
+      text:
+          widget.item.customHourlyRate != null &&
               widget.item.customHourlyRate! > 0
           ? widget.item.customHourlyRate!.toStringAsFixed(1)
           : '',
@@ -2226,10 +2815,11 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
     final double baseSal =
         double.tryParse(_baseSalaryCtrl.text.trim()) ?? widget.item.baseSalary;
     final double shiftH =
-        double.tryParse(_shiftHoursCtrl.text.trim()) ?? widget.item.dailyShiftHours;
+        double.tryParse(_shiftHoursCtrl.text.trim()) ??
+        widget.item.dailyShiftHours;
     final double? customRate = double.tryParse(_customRateCtrl.text.trim());
 
-    await widget.onSave(baseSal, shiftH, customRate, _selectedMode);
+    await widget.onSave(baseSal, shiftH, customRate, _selectedMode, _dayOff);
     if (mounted) {
       Navigator.pop(context);
     }
@@ -2244,13 +2834,15 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
     final double baseSal =
         double.tryParse(_baseSalaryCtrl.text.trim()) ?? widget.item.baseSalary;
     final double shiftH =
-        double.tryParse(_shiftHoursCtrl.text.trim()) ?? widget.item.dailyShiftHours;
+        double.tryParse(_shiftHoursCtrl.text.trim()) ??
+        widget.item.dailyShiftHours;
     final double? customRate = double.tryParse(_customRateCtrl.text.trim());
 
     final targetH = widget.item.monthTargetWorkingDays * shiftH;
     final double derivedRate = targetH > 0 ? baseSal / targetH : 0.0;
-    final double activeRate =
-        (customRate != null && customRate > 0) ? customRate : derivedRate;
+    final double activeRate = (customRate != null && customRate > 0)
+        ? customRate
+        : derivedRate;
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -2260,7 +2852,12 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
 
         // 2. Header
         Padding(
-          padding: EdgeInsets.fromLTRB(16, widget.isBottomSheet ? 0 : 8, 16, 10),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            widget.isBottomSheet ? 0 : 8,
+            16,
+            10,
+          ),
           child: Row(
             children: [
               AppAvatar(
@@ -2282,9 +2879,9 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                     ),
                     Text(
                       l10n.hrPayDelegateSalaryTitle,
-                      style: HrFont.labelSmallOf(context)?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                      style: HrFont.labelSmallOf(
+                        context,
+                      )?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -2308,8 +2905,9 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
               children: [
                 TextField(
                   controller: _baseSalaryCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                   ],
@@ -2330,10 +2928,13 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                     Expanded(
                       child: TextField(
                         controller: _shiftHoursCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d*'),
+                          ),
                         ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
@@ -2351,10 +2952,13 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                     Expanded(
                       child: TextField(
                         controller: _customRateCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^\d*\.?\d*'),
+                          ),
                         ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
@@ -2376,7 +2980,9 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                 // نمط الاحتساب
                 Text(
                   l10n.hrPayDelegateModeLabel,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold,),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 // TAS-605: two exclusive options -> connected ButtonGroup.
@@ -2389,7 +2995,8 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                   items: [
                     ButtonGroupItem(
                       value: PayrollCalculationMode.monthlyWithDeductions,
-                      label: PayrollCalculationMode.monthlyWithDeductions.shortLabel(l10n),
+                      label: PayrollCalculationMode.monthlyWithDeductions
+                          .shortLabel(l10n),
                     ),
                     ButtonGroupItem(
                       value: PayrollCalculationMode.hourlyRate,
@@ -2397,6 +3004,8 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 14),
+                _weeklyDayOffSection(context),
                 const SizedBox(height: 14),
 
                 // معاينة
@@ -2414,10 +3023,14 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                     children: [
                       Text(
                         l10n.hrPayResultingHourlyRate,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelMedium?.copyWith(),
                       ),
                       Text(
-                        l10n.hrPayRatePerHourCompact(activeRate.toStringAsFixed(2)),
+                        l10n.hrPayRatePerHourCompact(
+                          activeRate.toStringAsFixed(2),
+                        ),
                         style: TextStyle(
                           color: colorScheme.primary,
                           fontWeight: FontWeight.bold,
@@ -2466,10 +3079,11 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                             const SizedBox(width: 6),
                             Text(
                               l10n.cancel,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                             ),
                           ],
                         ),
@@ -2513,10 +3127,13 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                                   const SizedBox(width: 6),
                                   Text(
                                     l10n.saveAction,
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onPrimary,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.onPrimary,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -2544,7 +3161,76 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
 
     return content;
   }
+
+  /// TAS-1116: a fixed weekday, or any one day a week.
+  Widget _weeklyDayOffSection(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.hrPayWeeklyDayOff,
+          style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: TashilSpacing.sm),
+        ButtonGroup<WeeklyDayOffMode>(
+          key: const Key('salary_day_off_mode'),
+          variant: ButtonGroupVariant.connected,
+          expand: true,
+          selected: {_dayOff.mode},
+          onSelectionChanged: (sel) {
+            // The weekday menu leaves the tree: without this its focus goes
+            // back to the salary field and the keyboard covers the section.
+            FocusManager.instance.primaryFocus?.unfocus();
+            setState(
+              () => _dayOff = sel.first == WeeklyDayOffMode.flexible
+                  ? WeeklyDayOff.flexible(_dayOff.weekday)
+                  : WeeklyDayOff.fixed(_dayOff.weekday),
+            );
+          },
+          items: [
+            ButtonGroupItem(
+              value: WeeklyDayOffMode.fixed,
+              label: l10n.hrPayDayOffFixed,
+            ),
+            ButtonGroupItem(
+              value: WeeklyDayOffMode.flexible,
+              label: l10n.hrPayDayOffFlexible,
+            ),
+          ],
+        ),
+        const SizedBox(height: TashilSpacing.md),
+        if (_dayOff.isFlexible)
+          Text(
+            l10n.hrPayDayOffFlexibleHint,
+            style: textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          DropdownMenu<int>(
+            key: const Key('salary_day_off_weekday'),
+            initialSelection: _dayOff.weekday,
+            expandedInsets: EdgeInsets.zero,
+            requestFocusOnTap: false,
+            label: Text(l10n.hrPayDayOffWeekday),
+            dropdownMenuEntries: [
+              for (final d in WeeklyDayOff.weekdays)
+                DropdownMenuEntry(value: d, label: _weekdayName(context, d)),
+            ],
+            onSelected: (d) {
+              if (d != null) setState(() => _dayOff = WeeklyDayOff.fixed(d));
+            },
+          ),
+      ],
+    );
+  }
 }
+
+/// Name of a `DateTime.weekday` in the app language (1 Jan 2024 is a Monday).
+String _weekdayName(BuildContext context, int weekday) => DateFormat.EEEE(
+  Localizations.localeOf(context).languageCode,
+).format(DateTime(2024, 1, weekday));
 
 /// ورقة تفاصيل مسير راتب المندوب بنمط M3 فخم ومنسق بالكامل مع بطاقات وأيقونات جوجل
 class _EmployeePayrollDetailSheet extends StatelessWidget {
@@ -2622,11 +3308,17 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8)),
+          Icon(
+            icon,
+            size: 16,
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+          ),
           const SizedBox(width: 8),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const Spacer(),
           Text(
@@ -2679,7 +3371,10 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(6),
@@ -2697,9 +3392,8 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                           textDirection: TextDirection.ltr,
                           child: Text(
                             item.delegate.phoneNumber,
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ],
@@ -2721,7 +3415,11 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                 ),
                 child: IconButton(
                   padding: EdgeInsets.zero,
-                  icon: Icon(Icons.close_rounded, size: 20, color: colorScheme.onSurfaceVariant),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   tooltip: l10n.hrPayClose,
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -2755,13 +3453,18 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                       context: context,
                       icon: Icons.schedule_rounded,
                       label: l10n.hrPayDailyShiftHoursColon,
-                      value: l10n.hrPayHoursPerDay(item.dailyShiftHours.toStringAsFixed(0)),
+                      value: l10n.hrPayHoursPerDay(
+                        item.dailyShiftHours.toStringAsFixed(0),
+                      ),
                     ),
                     _buildDetailRow(
                       context: context,
                       icon: Icons.payments_outlined,
                       label: l10n.hrPayMonthlyBaseSalaryColon,
-                      value: currency.amount(l10n, item.baseSalary.toStringAsFixed(0)),
+                      value: currency.amount(
+                        l10n,
+                        item.baseSalary.toStringAsFixed(0),
+                      ),
                       valueColor: colorScheme.primary,
                       isBold: true,
                     ),
@@ -2769,13 +3472,17 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                       context: context,
                       icon: Icons.timelapse_rounded,
                       label: l10n.hrPayApprovedHourlyRateColon,
-                      value: l10n.hrPayRatePerHour(item.effectiveHourlyRate.toStringAsFixed(2)),
+                      value: l10n.hrPayRatePerHour(
+                        item.effectiveHourlyRate.toStringAsFixed(2),
+                      ),
                     ),
                     _buildDetailRow(
                       context: context,
                       icon: Icons.calendar_today_rounded,
                       label: l10n.hrPayFullDayWageColon,
-                      value: l10n.hrPayRatePerDay(item.effectiveDailyRate.toStringAsFixed(1)),
+                      value: l10n.hrPayRatePerDay(
+                        item.effectiveDailyRate.toStringAsFixed(1),
+                      ),
                       valueColor: colorScheme.primary,
                       isBold: true,
                     ),
@@ -2797,6 +3504,14 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                     ),
                     _buildDetailRow(
                       context: context,
+                      icon: Icons.event_repeat_rounded,
+                      label: l10n.hrPayWeeklyDayOff,
+                      value: item.weeklyDayOff.isFlexible
+                          ? l10n.hrPayDayOffFlexible
+                          : _weekdayName(context, item.weeklyDayOff.weekday),
+                    ),
+                    _buildDetailRow(
+                      context: context,
                       icon: Icons.check_circle_outline_rounded,
                       label: l10n.hrPayActualAttendanceDays,
                       value: l10n.hrPayDaysCount(item.attendedDays),
@@ -2808,7 +3523,10 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                         context: context,
                         icon: Icons.beach_access_rounded,
                         label: l10n.hrPayPaidLeaveColon,
-                        value: l10n.hrPayDaysWithAmount(item.approvedLeaveDays, item.earnedLeaveAmount.toStringAsFixed(0)),
+                        value: l10n.hrPayDaysWithAmount(
+                          item.approvedLeaveDays,
+                          item.earnedLeaveAmount.toStringAsFixed(0),
+                        ),
                         valueColor: colorScheme.primary,
                       ),
                     if (item.unpaidLeaveDays > 0)
@@ -2823,14 +3541,20 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                       icon: Icons.cancel_outlined,
                       label: l10n.hrPayAbsenceDaysColon,
                       value: l10n.hrPayDaysCount(item.absentDays),
-                      valueColor: item.absentDays > 0 ? null : colorScheme.onSurfaceVariant,
+                      valueColor: item.absentDays > 0
+                          ? null
+                          : colorScheme.onSurfaceVariant,
                       isBold: item.absentDays > 0,
                     ),
                     _buildDetailRow(
                       context: context,
                       icon: Icons.fact_check_rounded,
                       label: l10n.hrPayPayableDaysColon,
-                      value: l10n.hrPayDaysWithAmount(item.payableDays, (item.payableDays * item.effectiveDailyRate).toStringAsFixed(0)),
+                      value: l10n.hrPayDaysWithAmount(
+                        item.payableDays,
+                        (item.payableDays * item.effectiveDailyRate)
+                            .toStringAsFixed(0),
+                      ),
                       valueColor: HrStatusColors.of(context).success,
                       isBold: true,
                     ),
@@ -2838,24 +3562,45 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                       context: context,
                       icon: Icons.hourglass_bottom_rounded,
                       label: l10n.hrPayTotalWorkHoursColon,
-                      value: l10n.hrPayHoursWithAmount(item.formattedTotalHours(l10n), item.earnedWorkAmount.toStringAsFixed(0)),
+                      value: l10n.hrPayHoursWithAmount(
+                        item.formattedTotalHours(l10n),
+                        item.earnedWorkAmount.toStringAsFixed(0),
+                      ),
                     ),
                     if (item.deductibleDays > 0 &&
-                        item.calculationMode == PayrollCalculationMode.monthlyWithDeductions) ...[
+                        item.calculationMode ==
+                            PayrollCalculationMode.monthlyWithDeductions) ...[
                       const SizedBox(height: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(HrRadius.chip),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.remove_circle_outline_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+                            Icon(
+                              Icons.remove_circle_outline_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                l10n.hrPayAbsenceDeductionDetail(item.unpaidLeaveDays > 0 ? l10n.hrPayAndUnpaidLeave : '', item.deductibleDays, item.effectiveDailyRate.toStringAsFixed(1), Money.deductionWholeEgp(item.absenceDeductionAmount, currency: currency.label(l10n))),
+                                l10n.hrPayAbsenceDeductionDetail(
+                                  item.unpaidLeaveDays > 0
+                                      ? l10n.hrPayAndUnpaidLeave
+                                      : '',
+                                  item.deductibleDays,
+                                  item.effectiveDailyRate.toStringAsFixed(1),
+                                  Money.deductionWholeEgp(
+                                    item.absenceDeductionAmount,
+                                    currency: currency.label(l10n),
+                                  ),
+                                ),
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: colorScheme.onSurface,
                                   fontWeight: FontWeight.bold,
@@ -2872,22 +3617,29 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                 // ── البطاقة الثالثة: الجزاءات والخصومات المطبقة ──
                 _buildSectionCard(
                   context: context,
-                  title: l10n.hrPayPenaltiesSection(item.appliedPenalties.length),
+                  title: l10n.hrPayPenaltiesSection(
+                    item.appliedPenalties.length,
+                  ),
                   icon: Icons.gavel_rounded,
                   iconColor: colorScheme.primary,
                   children: [
                     if (item.appliedPenalties.isEmpty)
                       Row(
                         children: [
-                          Icon(Icons.verified_rounded, size: 18, color: HrStatusColors.of(context).success),
+                          Icon(
+                            Icons.verified_rounded,
+                            size: 18,
+                            color: HrStatusColors.of(context).success,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               l10n.hrPayNoPenalties,
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: HrStatusColors.of(context).success,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: HrStatusColors.of(context).success,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                             ),
                           ),
                         ],
@@ -2897,8 +3649,13 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                         (p) => _buildDetailRow(
                           context: context,
                           icon: Icons.remove_circle_rounded,
-                          label: p['title']?.toString() ?? l10n.hrPayPenaltyFallback,
-                          value: Money.deductionWholeEgp(((p['fineAmount'] as num?) ?? 0).toDouble(), currency: currency.label(l10n)),
+                          label:
+                              p['title']?.toString() ??
+                              l10n.hrPayPenaltyFallback,
+                          value: Money.deductionWholeEgp(
+                            ((p['fineAmount'] as num?) ?? 0).toDouble(),
+                            currency: currency.label(l10n),
+                          ),
                           isBold: true,
                         ),
                       ),
@@ -2938,22 +3695,28 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                           children: [
                             Text(
                               l10n.hrPayNetPayable,
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: HrStatusColors.of(context).onSuccessContainer,
-                              ),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: HrStatusColors.of(
+                                      context,
+                                    ).onSuccessContainer,
+                                  ),
                             ),
                             Text(
                               l10n.hrPayPayableForDays(item.payableDays),
-                              style: HrFont.labelSmallOf(context)?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              style: HrFont.labelSmallOf(
+                                context,
+                              )?.copyWith(color: colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
                       ),
                       Text(
-                        currency.amount(l10n, item.netSalary.toStringAsFixed(0)),
+                        currency.amount(
+                          l10n,
+                          item.netSalary.toStringAsFixed(0),
+                        ),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w900,
                           color: HrStatusColors.of(context).onSuccessContainer,
@@ -3003,10 +3766,11 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               l10n.hrPayClose,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                             ),
                           ],
                         ),
@@ -3041,10 +3805,11 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               l10n.editAdmin,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onPrimary,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onPrimary,
+                                  ),
                             ),
                           ],
                         ),
@@ -3104,7 +3869,9 @@ class _WebSummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: background ?? colorScheme.surface,
         borderRadius: BorderRadius.circular(HrRadius.card),
-        border: background == null ? Border.all(color: colorScheme.outlineVariant) : null,
+        border: background == null
+            ? Border.all(color: colorScheme.outlineVariant)
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3119,7 +3886,9 @@ class _WebSummaryCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(color: labelColor),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: labelColor,
+                  ),
                 ),
               ),
             ],

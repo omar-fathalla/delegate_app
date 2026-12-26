@@ -7,10 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 /// delegate of every company); without an org/company the approved
 /// device_unbind_requests doc is left for the server.
 void main() {
-  test('device_binding_service has no unscoped delegates collection-group get', () {
-    final src = File('lib/core/services/device_binding_service.dart').readAsStringSync();
-    expect(src, isNot(contains("collectionGroup('delegates').get()")));
-  });
+  test(
+    'device_binding_service has no unscoped delegates collection-group get',
+    () {
+      final src = File(
+        'lib/core/services/device_binding_service.dart',
+      ).readAsStringSync();
+      expect(src, isNot(contains("collectionGroup('delegates').get()")));
+    },
+  );
 
   test('the existing public-id lookup is company scoped', () {
     final src = File(

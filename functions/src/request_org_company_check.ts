@@ -8,9 +8,9 @@
  * Deploy: functions:tashil-mobile-notifications:auditDelegateRequestOrgs
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {
   chainAvailableForRequest,
   requestCompanyId,
@@ -18,7 +18,7 @@ import {
   summarizeOrgCompanyCheck,
 } from "./request_org_company";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 /** Ids in config/subscriptions.freeChainOrgUids (the base chain). */
 export async function freeChainIds(db: FirebaseFirestore.Firestore): Promise<Set<string>> {
@@ -74,7 +74,7 @@ export const auditDelegateRequestOrgs = functions
       keys.some((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
     const markMissing = typeof after.orgCompanyCheck !== "string" || after.orgCompanyCheck === "";
     if (!changed && !markMissing) return null;
-    const result = await evaluateRequestOrgCompany(admin.firestore(), after);
+    const result = await evaluateRequestOrgCompany(getFirestore(), after);
     if (!result.ok) {
       functions.logger.warn("delegate request org is not in company", {
         requestId: context.params.requestId,

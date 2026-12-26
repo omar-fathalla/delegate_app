@@ -10,8 +10,12 @@ class NotificationEntity extends Equatable {
   final String type;
   final String? taskId;
   final String? penaltyId;
+
   /// TAS-584: the photo-permission request a `photo_permission` alert is about.
   final String? permissionId;
+
+  /// TAS-1106: the guide video a `help_video` alert is about (null: several).
+  final String? videoId;
   final bool isRead;
   final DateTime createdAt;
   final List<String> deletedBy;
@@ -29,6 +33,7 @@ class NotificationEntity extends Equatable {
     this.taskId,
     this.penaltyId,
     this.permissionId,
+    this.videoId,
     required this.isRead,
     required this.createdAt,
     this.deletedBy = const [],
@@ -38,20 +43,21 @@ class NotificationEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        delegateUid,
-        organizationId,
-        companyId,
-        title,
-        body,
-        type,
-        taskId,
-        permissionId,
-        penaltyId,
-        isRead,
-        createdAt,
-        deletedBy,
-        senderName,
-        senderRole,
-      ];
+    id,
+    delegateUid,
+    organizationId,
+    companyId,
+    title,
+    body,
+    type,
+    taskId,
+    permissionId,
+    videoId,
+    penaltyId,
+    isRead,
+    createdAt,
+    deletedBy,
+    senderName,
+    senderRole,
+  ];
 }

@@ -113,6 +113,31 @@ void main() {
       }
     });
 
+    // TAS-1106
+    test('a guide video push opens «شرح التطبيق» on its video', () {
+      for (final role in [UserRole.delegate, UserRole.admin]) {
+        final t = pushTargetFor({
+          'type': 'help_video',
+          'videoId': 'v 1',
+        }, viewer: _viewer(role));
+        expect(t!.location, '/help-videos?video=v+1');
+        expect(t.push, isTrue);
+        expect((t.extra as Delegate).role, role);
+      }
+      expect(
+        pushTargetFor({
+          'type': 'help_video',
+        }, viewer: _viewer(UserRole.delegate))!.location,
+        '/help-videos',
+      );
+    });
+
+    test('a guide video push opens nothing for other roles or signed out', () {
+      final data = {'type': 'help_video', 'videoId': 'v1'};
+      expect(pushTargetFor(data), isNull);
+      expect(pushTargetFor(data, viewer: _viewer(UserRole.hr)), isNull);
+    });
+
     test('the chain id is encoded', () {
       final t = pushTargetFor({
         'type': 'task',
@@ -140,6 +165,14 @@ void main() {
 
     test('taskId "null" (old local payload) is not a task', () {
       expect(pushTargetFor({'type': 'task', 'taskId': 'null'}), isNull);
+    });
+
+    // TAS-1100: the cases of the removed task_push_route_test.dart.
+    test('a task push with no or blank taskId stays put', () {
+      expect(pushTargetFor({'type': 'task'}), isNull);
+      expect(pushTargetFor({'type': 'task', 'taskId': ''}), isNull);
+      expect(pushTargetFor({'type': 'task', 'taskId': '  '}), isNull);
+      expect(pushTargetFor({}), isNull);
     });
 
     test('unknown type, no permissionId, or no viewer stays put', () {

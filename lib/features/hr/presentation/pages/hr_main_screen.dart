@@ -571,6 +571,31 @@ class _HRMainScreenState extends State<HRMainScreen> {
     );
   }
 
+  /// TAS-1087: the pending count of [collection] as a standalone [Badge]
+  /// at the end of a header menu row (never on the row's icon). Shows
+  /// nothing when the count is zero or Firebase isn't ready.
+  Widget _buildPendingCountBadge(
+    String collection,
+    Query<Map<String, dynamic>> Function() query,
+    ColorScheme colorScheme,
+  ) {
+    if (widget.delegate.companyUID.isEmpty) return const SizedBox.shrink();
+    return KeyedStreamBuilder<QuerySnapshot>(
+      streamKey: ('menu_$collection', widget.delegate.companyUID),
+      create: () => query().snapshots(),
+      builder: (context, snapshot) {
+        final count = snapshot.hasError ? 0 : snapshot.data?.docs.length ?? 0;
+        return Badge(
+          key: ValueKey('hr_menu_pending_badge_$collection'),
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          backgroundColor: colorScheme.error,
+          textColor: colorScheme.onError,
+        );
+      },
+    );
+  }
+
   /// شارة طلبات فك وربط الأجهزة المعلقة
   Widget _buildDeviceRequestsBadge(Widget icon, ColorScheme colorScheme) {
     if (widget.delegate.companyUID.isEmpty) return icon;
@@ -722,6 +747,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
       required Widget icon,
       required String title,
       Color? color,
+      Widget? trailing,
     }) {
       return PopupMenuItem<String>(
         value: value,
@@ -739,6 +765,9 @@ class _HRMainScreenState extends State<HRMainScreen> {
                 ),
               ),
             ),
+            // TAS-1087: the pending count sits at the end of the row; a
+            // Badge on the icon grew with the font and covered the label.
+            if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
         ),
       );
@@ -775,11 +804,20 @@ class _HRMainScreenState extends State<HRMainScreen> {
       ),
       buildMenuItem(
         value: 'leaves_and_excuses',
-        icon: _buildLeaveRequestsBadge(
-          Icon(Icons.event_note_rounded, color: colorScheme.primary, size: 20),
-          colorScheme,
+        icon: Icon(
+          Icons.event_note_rounded,
+          color: colorScheme.primary,
+          size: 20,
         ),
         title: l10n.hrShellLeavesTitle,
+        trailing: _buildPendingCountBadge(
+          'leave_requests',
+          () => FirebaseFirestore.instance
+              .collection('leave_requests')
+              .where('companyUID', isEqualTo: widget.delegate.companyUID)
+              .where('status', isEqualTo: 'pending'),
+          colorScheme,
+        ),
       ),
       buildMenuItem(
         value: 'monthly_payroll',
@@ -792,15 +830,21 @@ class _HRMainScreenState extends State<HRMainScreen> {
       ),
       buildMenuItem(
         value: 'device_unbind_requests',
-        icon: _buildDeviceRequestsBadge(
-          Icon(
-            Icons.phonelink_lock_rounded,
-            color: colorScheme.primary,
-            size: 20,
+        icon: Icon(
+          Icons.phonelink_lock_rounded,
+          color: colorScheme.primary,
+          size: 20,
+        ),
+        title: l10n.hrShellDevicesTitle,
+        trailing: _buildPendingCountBadge(
+          deviceUnbindRequestsCollection,
+          () => companyPendingBadgeQuery(
+            FirebaseFirestore.instance,
+            deviceUnbindRequestsCollection,
+            widget.delegate.companyUID,
           ),
           colorScheme,
         ),
-        title: l10n.hrShellDevicesTitle,
       ),
       buildMenuItem(
         value: 'anti_fraud',
@@ -840,7 +884,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
             color: colorScheme.tertiary,
             size: 20,
           ),
-          title: SubscriptionRenewalScreen.title,
+          title: l10n.hrShellRenewalTitle,
         ),
       if (canCreateSubscriptionRenewal(
         role: widget.delegate.role,
@@ -853,7 +897,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
             color: colorScheme.tertiary,
             size: 20,
           ),
-          title: CompanyPaymentHistoryPage.title,
+          title: l10n.supervisorPaymentHistoryTitle,
         ),
       const PopupMenuDivider(),
       // Rule: Settings MUST ALWAYS BE THE LAST ITEM in the menu
@@ -1006,7 +1050,9 @@ class _HRMainScreenState extends State<HRMainScreen> {
                         NavigationDestination(
                           icon: const Icon(Icons.how_to_reg_outlined),
                           selectedIcon: const Icon(Icons.how_to_reg_rounded),
-                          label: l10n.attendance,
+                          // TAS-1075: a short label that fits a 72dp
+                          // destination at the bar's largest text size.
+                          label: l10n.hrShellNavAttendance,
                         ),
                       NavigationDestination(
                         icon: const Icon(Icons.badge_outlined),

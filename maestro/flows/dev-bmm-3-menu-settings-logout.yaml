@@ -1,0 +1,87 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-1140 branches marketing manager journey 3/3: every header menu screen
+# (tasks, search, permissions report, rules catalog, profile, settings) and
+# logout. Read-only: nothing is created here.
+- runFlow:
+    file: ../subflows/resume-bmm-journey.yaml
+
+# Tasks.
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "إدارة المهام"
+- extendedWaitUntil:
+    visible: "إنشاء مهمة"
+    timeout: 30000
+- tapOn: "منجزة"
+- assertVisible: "إنشاء مهمة"
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+# Search: company by code (9001 is Fake Company Alpha).
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الاستعلامات والبحث"
+- extendedWaitUntil:
+    visible: "بحث عن الشركة"
+    timeout: 30000
+- tapOn:
+    id: "company_search_code"
+- inputText: "9001"
+- tapOn: "بحث عن الشركة"
+- extendedWaitUntil:
+    visible: "(?s).*Fake Company Alpha.*"
+    timeout: 30000
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+# Photo permissions money report.
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "تقرير أذونات التصوير"
+- extendedWaitUntil:
+    visible: "تقرير أذونات التصوير المالي"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "(?s)إجمالي الخصم.*"
+    timeout: 30000
+- assertVisible: "تصدير Excel"
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+# Rules catalog.
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "لائحة الغرامات والجزاءات"
+- extendedWaitUntil:
+    visible: "(?s).*واقعة سرقة.*"
+    timeout: 30000
+- tapOn: "رجوع|Back"
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+
+# Profile, settings, logout.
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- tapOn: "الملف الشخصي"
+- extendedWaitUntil:
+    visible: ".*المعلومات الشخصية.*"
+    timeout: 30000
+- runFlow:
+    file: ../subflows/pop-from-user-profile.yaml
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- runFlow:
+    file: ../subflows/tap-main-menu-item.yaml
+    env:
+      MENU_ITEM: "الإعدادات"
+- extendedWaitUntil:
+    visible: ".*المظهر.*"
+    timeout: 30000
+- runFlow:
+    file: ../subflows/logout-via-menu.yaml

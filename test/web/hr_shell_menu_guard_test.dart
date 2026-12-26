@@ -1,6 +1,6 @@
 // Web HR shell: every supervisor-menu tool is in the sidebar and the compact
-// menu, and opens the existing screen. /hr/home and /hr/delegate-attendance
-// only admit company supervisors and HR. Mobile lists stay as they were.
+// menu, and opens the existing screen. /hr/home only admits company
+// supervisors and HR. Mobile lists stay as they were.
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -12,12 +12,10 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_access_gate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_tab.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
-import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_requests_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
@@ -44,7 +42,7 @@ import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 class _MockAuthBloc extends Mock implements AuthBloc {}
 
-const _supervisorMenu = [
+const _allMenu = [
   'الرئيسية',
   'الملف الشخصي',
   'طلبات الاشتراك',
@@ -67,10 +65,12 @@ const _supervisorMenu = [
 ];
 
 /// The menu [role] sees: HR does not get «أماكن الفروع» (TAS-397, user
-/// decision 28 Nov: only the company supervisor reviews branch reports).
-List<String> _menuFor(UserRole role) => role == UserRole.admin
-    ? _supervisorMenu
-    : _supervisorMenu.where((t) => t != 'أماكن الفروع').toList();
+/// decision 28 Nov: only the company supervisor reviews branch reports), and
+/// the company supervisor does not get «لائحة الغرامات» (TAS-1117).
+List<String> _menuFor(UserRole role) {
+  final hidden = role == UserRole.admin ? 'لائحة الغرامات' : 'أماكن الفروع';
+  return _allMenu.where((t) => t != hidden).toList();
+}
 
 const _webOnlyTitles = [
   'الرئيسية',
@@ -163,9 +163,9 @@ void main() {
         final titles = _titles(_delegate(role), HrShellPlacement.sidebar);
         expect(
           titles,
-          _menuFor(role).where(
-            (title) => title != 'الإعدادات' && title != 'الملف الشخصي',
-          ),
+          _menuFor(
+            role,
+          ).where((title) => title != 'الإعدادات' && title != 'الملف الشخصي'),
         );
         expect(titles, isNot(contains('الملف الشخصي')));
       });
@@ -275,9 +275,9 @@ void main() {
         web: true,
         onSelect: (index) => selected = index,
       );
-      for (final title in _supervisorMenu.where(
-        (t) => t != 'الإعدادات' && t != 'الملف الشخصي',
-      )) {
+      for (final title in _menuFor(
+        UserRole.admin,
+      ).where((t) => t != 'الإعدادات' && t != 'الملف الشخصي')) {
         expect(find.text(title), findsWidgets, reason: title);
       }
       expect(find.text('الملف الشخصي'), findsNothing);
@@ -320,7 +320,10 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ar'),
             home: Scaffold(
               body: HRMoreBottomSheet(
                 hrDelegate: _delegate(UserRole.hr),
@@ -345,7 +348,10 @@ void main() {
     ) async {
       WebRuntimePolicy.debugIsWebOverride = false;
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Scaffold(
             body: HRMoreBottomSheet(
               hrDelegate: _delegate(UserRole.hr),
@@ -440,7 +446,14 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
+          routerConfig: router,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/marketing/home');
       expect(find.text('marketing-home'), findsOneWidget);
@@ -467,74 +480,19 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
+          routerConfig: router,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/home');
       expect(find.text('delegate-home'), findsOneWidget);
       expect(find.text('login'), findsNothing);
     });
-
-    testWidgets(
-      'attendance detail follows the signed-in role, not the subject',
-      (tester) async {
-        final bloc = _MockAuthBloc();
-        when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
-        when(() => bloc.close()).thenAnswer((_) async {});
-        final subject = _delegate(UserRole.delegate);
-
-        when(() => bloc.state).thenReturn(AuthInitial());
-        late Widget unsigned;
-        await tester.pumpWidget(
-          BlocProvider<AuthBloc>.value(
-            value: bloc,
-            child: Builder(
-              builder: (context) {
-                unsigned = hrAttendanceDetailRouteChild(context, subject);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        expect(unsigned, isA<SplashScreen>());
-
-        when(() => bloc.state).thenReturn(
-          AuthAuthenticated(delegate: _delegate(UserRole.marketing)),
-        );
-        late Widget denied;
-        await tester.pumpWidget(
-          BlocProvider<AuthBloc>.value(
-            value: bloc,
-            child: Builder(
-              builder: (context) {
-                denied = hrAttendanceDetailRouteChild(context, subject);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        expect(denied, isA<HrShellAccessGate>());
-
-        when(
-          () => bloc.state,
-        ).thenReturn(AuthAuthenticated(delegate: _delegate(UserRole.hr)));
-        late Widget allowed;
-        await tester.pumpWidget(
-          BlocProvider<AuthBloc>.value(
-            value: bloc,
-            child: Builder(
-              builder: (context) {
-                allowed = hrAttendanceDetailRouteChild(context, subject);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        expect(allowed, isA<HRDelegateAttendanceDetailScreen>());
-        final screen = allowed as HRDelegateAttendanceDetailScreen;
-        expect(screen.delegate.role, UserRole.delegate);
-        expect(screen.hrDelegate!.role, UserRole.hr);
-      },
-    );
 
     testWidgets('supervisor and HR stay on /hr/home', (tester) async {
       WebRuntimePolicy.debugIsWebOverride = true;

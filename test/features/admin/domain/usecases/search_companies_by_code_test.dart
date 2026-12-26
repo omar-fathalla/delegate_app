@@ -9,6 +9,7 @@ import 'package:delegate_app/features/admin/domain/repositories/company_reposito
 import 'package:delegate_app/features/admin/domain/usecases/search_companies_by_code.dart';
 
 class MockCompanyRepository extends Mock implements CompanyRepository {}
+
 class FakeDocumentSnapshot extends Fake implements DocumentSnapshot {}
 
 void main() {
@@ -18,7 +19,7 @@ void main() {
   setUp(() {
     mockCompanyRepository = MockCompanyRepository();
     usecase = SearchCompaniesByCode(mockCompanyRepository);
-    
+
     registerFallbackValue(FakeDocumentSnapshot());
   });
 
@@ -48,29 +49,30 @@ void main() {
     limit: 20,
   );
 
-  test(
-    'should search companies by code via repository',
-    () async {
-      // arrange
-      when(() => mockCompanyRepository.searchCompaniesByCode(
-            organizationUID: any(named: 'organizationUID'),
-            companyCode: any(named: 'companyCode'),
-            lastDocument: any(named: 'lastDocument'),
-            limit: any(named: 'limit'),
-          )).thenAnswer((_) async => Right(tResponse));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, Right(tResponse));
-      verify(() => mockCompanyRepository.searchCompaniesByCode(
-            organizationUID: tParams.organizationUID,
-            companyCode: tParams.companyCode,
-            lastDocument: tParams.lastDocument,
-            limit: tParams.limit,
-          )).called(1);
-      verifyNoMoreInteractions(mockCompanyRepository);
-    },
-  );
+  test('should search companies by code via repository', () async {
+    // arrange
+    when(
+      () => mockCompanyRepository.searchCompaniesByCode(
+        organizationUID: any(named: 'organizationUID'),
+        companyCode: any(named: 'companyCode'),
+        lastDocument: any(named: 'lastDocument'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer((_) async => Right(tResponse));
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, Right(tResponse));
+    verify(
+      () => mockCompanyRepository.searchCompaniesByCode(
+        organizationUID: tParams.organizationUID,
+        companyCode: tParams.companyCode,
+        lastDocument: tParams.lastDocument,
+        limit: tParams.limit,
+      ),
+    ).called(1);
+    verifyNoMoreInteractions(mockCompanyRepository);
+  });
 }

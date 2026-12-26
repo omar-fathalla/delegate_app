@@ -7,7 +7,10 @@ import 'package:delegate_app/features/penalties/domain/entities/penalty_rule_ent
 
 abstract class PenaltyRepository {
   Future<Either<Failure, Unit>> createPenalty(PenaltyEntity penalty);
-  Future<Either<Failure, List<PenaltyEntity>>> getCompanyPenalties(String companyId, {String? organizationId});
+  Future<Either<Failure, List<PenaltyEntity>>> getCompanyPenalties(
+    String companyId, {
+    String? organizationId,
+  });
   Future<Either<Failure, List<PenaltyEntity>>> getDelegatePenalties({
     required String delegateId,
     String? companyId,
@@ -44,8 +47,10 @@ abstract class PenaltyRepository {
   });
   Future<Either<Failure, List<PenaltyRuleEntity>>> getPenaltyRules();
   Future<Either<Failure, Unit>> savePenaltyRule(PenaltyRuleEntity rule);
-  Future<Either<Failure, Unit>> updatePenaltyRuleConfidentiality(String ruleId, bool isConfidential);
+  Future<Either<Failure, Unit>> updatePenaltyRuleConfidentiality(
+    String ruleId,
+    bool isConfidential,
+  );
   Future<Either<Failure, Unit>> deletePenaltyRule(String ruleId);
   Future<Either<Failure, Unit>> seedDefaultPenaltyRules();
 }
-
