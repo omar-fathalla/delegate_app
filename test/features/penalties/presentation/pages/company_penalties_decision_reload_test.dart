@@ -126,4 +126,66 @@ void main() {
     expect(before, 1);
     expect(reloads.last.organizationId, 'seed-fake-org');
   });
+
+  // TAS-1141: the reason is required (USER-ROLES-LOGIC 5.7). The dialog used
+  // to reject with an empty reason and save none.
+  testWidgets('reject needs a written reason', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bloc = _MockPenaltyBloc();
+    whenListen(
+      bloc,
+      const Stream<PenaltyState>.empty(),
+      initialState: PenaltyLoadedState(
+        penalties: [_penalty()],
+        totalFineAmount: 100,
+        deductedAmount: 0,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
+        home: BlocProvider<PenaltyBloc>.value(
+          value: bloc,
+          child: CompanyPenaltiesSettingsPage(delegate: _bmm()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (find.text('رفض').evaluate().isEmpty) {
+      await tester.tap(find.textContaining('مخالفة وهمية للاعتماد').first);
+      await tester.pumpAndSettle();
+    }
+    clearInteractions(bloc);
+    List<UpdatePenaltyStatusEvent> sent() => verify(
+      () => bloc.add(captureAny()),
+    ).captured.whereType<UpdatePenaltyStatusEvent>().toList();
+
+    await tester.ensureVisible(find.text('رفض'));
+    await tester.tap(find.text('رفض'));
+    await tester.pumpAndSettle();
+
+    for (final empty in ['', '   ']) {
+      await tester.enterText(find.byType(TextField).last, empty);
+      await tester.pump();
+      await tester.tap(find.text('تأكيد الرفض'));
+      await tester.pumpAndSettle();
+      expect(find.text('تأكيد الرفض'), findsOneWidget);
+    }
+    verifyNever(() => bloc.add(any(that: isA<UpdatePenaltyStatusEvent>())));
+
+    await tester.enterText(find.byType(TextField).last, ' سبب وهمي ');
+    await tester.pump();
+    await tester.tap(find.text('تأكيد الرفض'));
+    await tester.pumpAndSettle();
+    expect(find.text('تأكيد الرفض'), findsNothing);
+    final event = sent().single;
+    expect(event.status, PenaltyStatus.rejectedByBranchesMarketing);
+    expect(event.rejectionReason, 'سبب وهمي');
+  });
 }

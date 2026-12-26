@@ -1,0 +1,74 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-1140 branches marketing manager journey 2/3: the first approval stage
+# of penalties. Data: seed-bmm-journey-data.js resets three pending penalties
+# before the run and checks their saved status after it (--check):
+# up to 1000 → issued at once, above 1000 → waits for the general manager,
+# rejected → saved with the reason.
+- runFlow:
+    file: ../subflows/resume-bmm-journey.yaml
+- tapOn: "الغرامات(\\n.*)?"
+- extendedWaitUntil:
+    visible: "ملخص الغرامات والمخالفات"
+    timeout: 60000
+
+# 1) 100 EGP: approve → issued.
+- scrollUntilVisible:
+    element:
+      text: "اعتماد"
+      below: "(?s).*رحلة TAS-1140 اعتماد مباشر.*"
+    direction: DOWN
+    timeout: 60000
+    centerElement: true
+- tapOn:
+    text: "اعتماد"
+    below: "(?s).*رحلة TAS-1140 اعتماد مباشر.*"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث حالة المخالفة بنجاح.*"
+- scrollUntilVisible:
+    element: "(?s)محررة وموافق عليها.*رحلة TAS-1140 اعتماد مباشر.*"
+    direction: DOWN
+    timeout: 30000
+
+# 2) 2000 EGP: approve → waits for the general manager.
+- scrollUntilVisible:
+    element:
+      text: "اعتماد"
+      below: "(?s).*رحلة TAS-1140 تمرير للمدير العام.*"
+    direction: DOWN
+    timeout: 60000
+    centerElement: true
+- tapOn:
+    text: "اعتماد"
+    below: "(?s).*رحلة TAS-1140 تمرير للمدير العام.*"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث حالة المخالفة بنجاح.*"
+
+# 3) 50 EGP: reject. The reason is required, so an empty confirm does
+# nothing and the dialog stays open (TAS-1141).
+- scrollUntilVisible:
+    element:
+      text: "رفض"
+      below: "(?s).*رحلة TAS-1140 تجربة الرفض.*"
+    direction: DOWN
+    timeout: 60000
+    centerElement: true
+- tapOn:
+    text: "رفض"
+    below: "(?s).*رحلة TAS-1140 تجربة الرفض.*"
+- extendedWaitUntil:
+    visible: "سبب الرفض"
+    timeout: 15000
+- tapOn: "تأكيد الرفض"
+- assertVisible: "سبب الرفض"
+- tapOn: "اكتب سبب رفض المخالفة.*"
+- inputText: "Maestro TAS-1140 reject"
+- tapOn: "تأكيد الرفض"
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم تحديث حالة المخالفة بنجاح.*"
