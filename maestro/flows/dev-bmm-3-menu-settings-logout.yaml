@@ -11,10 +11,10 @@ appId: com.tashil.delegate.dev
     file: ../subflows/open-main-menu.yaml
 - tapOn: "إدارة المهام"
 - extendedWaitUntil:
-    visible: "إنشاء مهمة"
+    visible: "إنشاء مهمة(\\n.*)?"
     timeout: 30000
 - tapOn: "منجزة"
-- assertVisible: "إنشاء مهمة"
+- assertVisible: "إنشاء مهمة(\\n.*)?"
 - tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
