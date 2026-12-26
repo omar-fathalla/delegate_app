@@ -1,0 +1,82 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-1140 branches marketing manager journey 1/3: login (once per run, with
+# «تذكرني»), home, header menu, photo permissions tab and branches tab.
+# Data: seed-marketing-journey-data.js (today's check-ins on Fake Branch Alpha).
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow:
+    file: ../subflows/login-staff-remember.yaml
+    env:
+      TASHIL_MAESTRO_DEV_PHONE: ${TASHIL_MAESTRO_DEV_BMM_PHONE}
+      TASHIL_MAESTRO_DEV_SECRET: ${TASHIL_MAESTRO_DEV_BMM_SECRET}
+
+# ── Home ──────────────────────────────────────────────────────────────
+- runFlow:
+    file: ../subflows/wait-for-main-menu-button.yaml
+- extendedWaitUntil:
+    visible: "المهام والمسؤوليات التنفيذية"
+    timeout: 30000
+- assertVisible: "مدير تسويق الفروع"
+- assertVisible: "(?s).*بانتظار الاعتماد"
+- assertVisible: "أذونات التصوير(\\n.*)?"
+- assertVisible: "الفروع(\\n.*)?"
+- assertVisible: "الغرامات(\\n.*)?"
+
+# The menu holds this role's items; «الإعدادات» is last, logout above it.
+- runFlow:
+    file: ../subflows/open-main-menu.yaml
+- assertVisible: "إدارة المهام"
+- assertVisible: "الاستعلامات والبحث"
+- assertVisible: "تقرير أذونات التصوير"
+- assertVisible: "لائحة الغرامات والجزاءات"
+- assertVisible:
+    text: "الإعدادات"
+    below: "تسجيل الخروج"
+- tapOn: "إغلاق القائمة"
+
+# ── Photo permissions tab ─────────────────────────────────────────────
+- tapOn: "أذونات التصوير(\\n.*)?"
+- extendedWaitUntil:
+    visible: "أذونات التصوير النشطة"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "(?s).*Fake Company Alpha.*"
+    timeout: 30000
+# TAS-656: marketing roles have no «contact the company supervisor» action.
+- assertNotVisible: "تواصل مع مشرف الشركة"
+- tapOn: "رجوع|Back"
+- extendedWaitUntil:
+    visible: "المهام والمسؤوليات التنفيذية"
+    timeout: 15000
+
+# ── Branches tab ──────────────────────────────────────────────────────
+- tapOn: "الفروع(\\n.*)?"
+# A fresh install has no branch yet: the picker opens by itself.
+- extendedWaitUntil:
+    visible: "ابحث عن فرع.*|المرور على المناديب"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "ابحث عن فرع.*"
+    commands:
+      - tapOn: "Fake Branch Alpha"
+- extendedWaitUntil:
+    visible: "المرور على المناديب"
+    timeout: 60000
+- tapOn: "ابحث باسم المندوب أو الشركة"
+- inputText: "alpha 2"
+- extendedWaitUntil:
+    visible: ".*Fake Delegate alpha 2.*"
+    timeout: 15000
+- tapOn: "مسح البحث"
+# TAS-570: this account is bound to company alpha; beta 1 checked in on the
+# same branch for company beta and must not show here (company isolation).
+- tapOn: "ابحث باسم المندوب أو الشركة"
+- inputText: "beta 1"
+- extendedWaitUntil:
+    visible: "لا توجد عناصر مطابقة.*"
+    timeout: 15000
+- assertNotVisible: ".*Fake Delegate beta 1.*"
+- tapOn: "مسح البحث"

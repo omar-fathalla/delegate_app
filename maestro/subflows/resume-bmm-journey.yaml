@@ -1,0 +1,9 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-1140: the branches marketing manager keeps one session for the run
+# (resume-staff-journey.yaml), with its own fake account.
+- runFlow:
+    file: resume-staff-journey.yaml
+    env:
+      TASHIL_MAESTRO_DEV_PHONE: ${TASHIL_MAESTRO_DEV_BMM_PHONE}
+      TASHIL_MAESTRO_DEV_SECRET: ${TASHIL_MAESTRO_DEV_BMM_SECRET}
