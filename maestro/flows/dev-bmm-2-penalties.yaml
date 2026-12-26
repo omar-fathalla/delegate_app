@@ -48,7 +48,8 @@ appId: com.tashil.delegate.dev
     env:
       MESSAGE: ".*تم تحديث حالة المخالفة بنجاح.*"
 
-# 3) 50 EGP: reject. The reason is required, so an empty confirm stays open.
+# 3) 50 EGP: reject. The reason is required, so an empty confirm does
+# nothing and the dialog stays open (TAS-1141).
 - scrollUntilVisible:
     element:
       text: "رفض"

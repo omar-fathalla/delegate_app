@@ -24,15 +24,21 @@ const CO = "seed-fake-co-alpha";
 const PENALTIES = [
   ["seed-fake-tas1140-pen-approve", "رحلة TAS-1140 اعتماد مباشر", 100, "ISSUED"],
   ["seed-fake-tas1140-pen-forward", "رحلة TAS-1140 تمرير للمدير العام", 2000, "PENDING_GENERAL_MANAGER"],
-  ["seed-fake-tas1140-pen-reject", "رحلة TAS-1140 تجربة الرفض", 50, "REJECTED_BY_BRANCHES_MARKETING"],
+  ["seed-fake-tas1140-pen-reject", "رحلة TAS-1140 تجربة الرفض", 50, "REJECTED_BRANCHES_MARKETING"],
 ];
 
 async function check(db) {
   let bad = 0;
   for (const [id, , , want] of PENALTIES) {
-    const got = (await db.doc(`penalties/${id}`).get()).get("status");
+    const snap = await db.doc(`penalties/${id}`).get();
+    const got = snap.get("status");
     if (got !== want) bad++;
     console.log(`${got === want ? "ok  " : "FAIL"} penalties/${id} ${got} (want ${want})`);
+    // TAS-1141: a rejection saves its reason.
+    if (want.startsWith("REJECTED") && !snap.get("rejectionReason")) {
+      bad++;
+      console.log(`FAIL penalties/${id} has no rejectionReason`);
+    }
   }
   if (bad) throw new Error(`${bad} check(s) failed`);
 }

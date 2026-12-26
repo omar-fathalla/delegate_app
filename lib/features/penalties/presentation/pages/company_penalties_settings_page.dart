@@ -1663,16 +1663,26 @@ class _PenaltyCardState extends State<_PenaltyCard> {
             onPressed: () => Navigator.pop(ctx),
             child: Text(AppLocalizations.of(context)!.cancel),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              context.read<PenaltyBloc>().add(
-                UpdatePenaltyStatusEvent(
-                  penaltyId: widget.penalty.penaltyId,
-                  status: nextStatus,
-                  rejectionReason: controller.text.trim(),
-                  reviewerName: widget.currentDelegate?.fullName,
-                ),
+          // TAS-1141: the reason is required, so confirm stays off until written.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (_, value, child) {
+              final reason = value.text.trim();
+              return TextButton(
+                onPressed: reason.isEmpty
+                    ? null
+                    : () {
+                        Navigator.pop(ctx);
+                        context.read<PenaltyBloc>().add(
+                          UpdatePenaltyStatusEvent(
+                            penaltyId: widget.penalty.penaltyId,
+                            status: nextStatus,
+                            rejectionReason: reason,
+                            reviewerName: widget.currentDelegate?.fullName,
+                          ),
+                        );
+                      },
+                child: child!,
               );
             },
             child: Text(AppLocalizations.of(context)!.confirmRejection),
