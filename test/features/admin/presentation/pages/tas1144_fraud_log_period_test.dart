@@ -80,6 +80,17 @@ void _silenceFirestore() {
 
 final _now = DateTime(2026, 12, 27, 14);
 
+/// Counts the reads of every delegate.
+class _CountingDelegates extends FakeFirebaseFirestore {
+  int reads = 0;
+
+  @override
+  Query<Map<String, dynamic>> collectionGroup(String path) {
+    if (path == 'delegates') reads++;
+    return super.collectionGroup(path);
+  }
+}
+
 /// While [fail] is on, the period query answers with an error.
 class _FailingPeriod extends FakeFirebaseFirestore {
   bool fail = false;
@@ -283,5 +294,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Could not load the fraud log'), findsNothing);
     expect(_shown(), contains('Midweek'));
+  });
+
+  testWidgets('every delegate is read for the devices tab only', (t) async {
+    final db = _CountingDelegates();
+    await _pump(t, db, _user(role: UserRole.superAdmin, company: '', org: ''));
+    expect(db.reads, 0);
+    await t.tap(find.byIcon(Icons.phonelink_lock_rounded));
+    await t.pumpAndSettle();
+    expect(db.reads, 1);
   });
 }

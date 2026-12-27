@@ -281,7 +281,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     // delegate list is not needed there.
     if (!widget.hrWebLayout && widget.section != AntiFraudSection.violations) {
       _loadCachedDeviceCounts();
-      _fetchDelegatesIfNeeded();
+      // TAS-1144: every delegate of the viewer's scope, for the devices view
+      // only (the tab reads them when it is opened). Read together with the
+      // log it held the first page back by many seconds.
+      if (_sectioned || _currentTab == 'devices') _fetchDelegatesIfNeeded();
     }
   }
 
