@@ -85,7 +85,7 @@ class _CountingDelegates extends FakeFirebaseFirestore {
   int reads = 0;
 
   @override
-  Query<Map<String, dynamic>> collectionGroup(String path) {
+  CollectionReference<Map<String, dynamic>> collectionGroup(String path) {
     if (path == 'delegates') reads++;
     return super.collectionGroup(path);
   }
