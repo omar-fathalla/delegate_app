@@ -15597,18 +15597,6 @@ abstract class AppLocalizations {
   /// TAS-775 anti-fraud audit screen
   ///
   /// In en, this message translates to:
-  /// **'Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}'**
-  String afFraudDaysTooltip(int count);
-
-  /// TAS-775 anti-fraud audit screen
-  ///
-  /// In en, this message translates to:
-  /// **'Fraud record: Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}.'**
-  String afFraudRecordSnack(int count);
-
-  /// TAS-775 anti-fraud audit screen
-  ///
-  /// In en, this message translates to:
   /// **'{company} official'**
   String afContactOfficial(String company);
 
@@ -16259,18 +16247,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All Branches ({count})'**
   String afAllBranchesCount(int count);
-
-  /// TAS-775 anti-fraud audit screen
-  ///
-  /// In en, this message translates to:
-  /// **'All ({count})'**
-  String afAllCount(int count);
-
-  /// TAS-775 anti-fraud audit screen
-  ///
-  /// In en, this message translates to:
-  /// **'Today ({count})'**
-  String afTodayCount(int count);
 
   /// TAS-775 anti-fraud audit screen
   ///
@@ -22054,6 +22030,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Photo permission'**
   String get sppPermissionTitle;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get afPeriodToday;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get afPeriodLast7;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get afPeriodLast30;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Custom period…'**
+  String get afPeriodCustom;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String afPeriodRange(String from, String to);
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the period'**
+  String get afPeriodTooltip;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a period of up to {days} days'**
+  String afPeriodPickerHelp(int days);
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'The period is longer than {days} days. Choose a shorter one.'**
+  String afPeriodTooLong(int days);
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'List, search, export, delegates and devices cover: {period}'**
+  String afPeriodNote(String period);
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the fraud log'**
+  String get afLoadError;
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **', with location spoofing recorded for the delegate on separate days: {days}, in the period: {period}'**
+  String afIncidentDaysInPeriod(String days, String period);
+
+  /// TAS-1144 fraud log period
+  ///
+  /// In en, this message translates to:
+  /// **'Spoofing detected on {count} distinct {count, plural, =1{day} other{days}} in the shown period'**
+  String afFraudDaysInPeriod(int count);
 }
 
 class _AppLocalizationsDelegate

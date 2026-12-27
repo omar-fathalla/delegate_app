@@ -9143,30 +9143,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delDlgSubmit => 'إرسال طلب الحذف';
 
   @override
-  String afFraudDaysTooltip(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'أيام مختلفة',
-      two: 'يومين مختلفين',
-      one: 'يوم واحد',
-    );
-    return 'تم رصد محاولات تزييف في $count $_temp0';
-  }
-
-  @override
-  String afFraudRecordSnack(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'أيام مختلفة',
-      two: 'يومين مختلفين',
-      one: 'يوم واحد',
-    );
-    return 'سجل المندوب: رُصدت محاولات التزييف في $count $_temp0.';
-  }
-
-  @override
   String afContactOfficial(String company) {
     return 'مسؤول $company';
   }
@@ -9556,16 +9532,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String afAllBranchesCount(int count) {
     return 'جميع الفروع ($count)';
-  }
-
-  @override
-  String afAllCount(int count) {
-    return 'الكل ($count)';
-  }
-
-  @override
-  String afTodayCount(int count) {
-    return 'اليوم ($count)';
   }
 
   @override
@@ -13101,4 +13067,59 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sppPermissionTitle => 'إذن تصوير';
+
+  @override
+  String get afPeriodToday => 'اليوم';
+
+  @override
+  String get afPeriodLast7 => 'آخر 7 أيام';
+
+  @override
+  String get afPeriodLast30 => 'آخر 30 يوم';
+
+  @override
+  String get afPeriodCustom => 'فترة محددة…';
+
+  @override
+  String afPeriodRange(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String get afPeriodTooltip => 'اختيار الفترة';
+
+  @override
+  String afPeriodPickerHelp(int days) {
+    return 'اختر فترة لا تزيد عن $days يوم';
+  }
+
+  @override
+  String afPeriodTooLong(int days) {
+    return 'الفترة أطول من $days يوم. اختر فترة أقصر.';
+  }
+
+  @override
+  String afPeriodNote(String period) {
+    return 'المعروض والبحث والتصدير وعدد المناديب والأجهزة عن فترة: $period';
+  }
+
+  @override
+  String get afLoadError => 'تعذر تحميل سجلات كشف التزييف';
+
+  @override
+  String afIncidentDaysInPeriod(String days, String period) {
+    return '، مع توثيق رصد تزييف الموقع للمندوب في ($days منفصلة) خلال فترة: $period';
+  }
+
+  @override
+  String afFraudDaysInPeriod(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أيام مختلفة',
+      two: 'يومين مختلفين',
+      one: 'يوم واحد',
+    );
+    return 'رُصدت محاولات التزييف في $count $_temp0 خلال الفترة المعروضة';
+  }
 }

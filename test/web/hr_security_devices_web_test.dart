@@ -172,6 +172,8 @@ Future<void> _pumpAudit(
           showAppBar: false,
           hrWebLayout: hrWebLayout,
           firestore: db,
+          // TAS-1144: the last 7 days are read; the logs are of 20 Nov.
+          now: () => DateTime(2026, 11, 20, 14),
         ),
       ),
     ),

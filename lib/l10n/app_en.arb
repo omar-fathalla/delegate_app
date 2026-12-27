@@ -8001,24 +8001,6 @@
   "@delDlgSubmit": {
     "description": "TAS-754 supervisor Delegates tab"
   },
-  "afFraudDaysTooltip": "Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}",
-  "@afFraudDaysTooltip": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "afFraudRecordSnack": "Fraud record: Spoofing detected on {count} distinct {count, plural, =1{day} other{days}}.",
-  "@afFraudRecordSnack": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "afContactOfficial": "{company} official",
   "@afContactOfficial": {
     "description": "TAS-775 anti-fraud audit screen",
@@ -8592,24 +8574,6 @@
   },
   "afAllBranchesCount": "All Branches ({count})",
   "@afAllBranchesCount": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "afAllCount": "All ({count})",
-  "@afAllCount": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "afTodayCount": "Today ({count})",
-  "@afTodayCount": {
     "description": "TAS-775 anti-fraud audit screen",
     "placeholders": {
       "count": {
@@ -11905,5 +11869,89 @@
   "supervisorAllDelegates": "All delegates",
   "@supervisorAllDelegates": {"description": "TAS-1130: the supervisor's photo system screen."},
   "sppPermissionTitle": "Photo permission",
-  "@sppPermissionTitle": {"description": "TAS-1130: the supervisor's photo system screen."}
+  "@sppPermissionTitle": {"description": "TAS-1130: the supervisor's photo system screen."},
+  "afPeriodToday": "Today",
+  "@afPeriodToday": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodLast7": "Last 7 days",
+  "@afPeriodLast7": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodLast30": "Last 30 days",
+  "@afPeriodLast30": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodCustom": "Custom period…",
+  "@afPeriodCustom": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodRange": "{from} to {to}",
+  "@afPeriodRange": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "afPeriodTooltip": "Choose the period",
+  "@afPeriodTooltip": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodPickerHelp": "Choose a period of up to {days} days",
+  "@afPeriodPickerHelp": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "afPeriodTooLong": "The period is longer than {days} days. Choose a shorter one.",
+  "@afPeriodTooLong": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "afPeriodNote": "List, search, export, delegates and devices cover: {period}",
+  "@afPeriodNote": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "afLoadError": "Could not load the fraud log",
+  "@afLoadError": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afIncidentDaysInPeriod": ", with location spoofing recorded for the delegate on separate days: {days}, in the period: {period}",
+  "@afIncidentDaysInPeriod": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "afFraudDaysInPeriod": "Spoofing detected on {count} distinct {count, plural, =1{day} other{days}} in the shown period",
+  "@afFraudDaysInPeriod": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
