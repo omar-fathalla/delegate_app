@@ -24,6 +24,10 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
 
+/// TAS-1145: one key per role. The app reads several spellings of each role,
+/// so a second key showed the same alert twice.
+const _requestAlertRoleKeys = ['super-admin', 'technicalSupport'];
+
 class DelegateSubscriptionRepositoryImpl
     implements DelegateSubscriptionRepository {
   final FirebaseFirestore _firestore;
@@ -519,14 +523,7 @@ class DelegateSubscriptionRepositoryImpl
         }
 
         // 2. Role-based fallback notifications for session logins (e.g. super-admin-login)
-        for (final roleKey in [
-          'super-admin',
-          'superAdmin',
-          'role_super_admin',
-          'technicalSupport',
-          'technical-support',
-          'role_technical_support',
-        ]) {
+        for (final roleKey in _requestAlertRoleKeys) {
           final ref = _firestore.collection('notifications').doc();
           batch.set(ref, {
             'delegateUid': roleKey,
@@ -550,12 +547,7 @@ class DelegateSubscriptionRepositoryImpl
         // Fallback: write role-targeted notifications. Never fail the
         // already-committed request (form reset depends on Right).
         try {
-          for (final roleKey in [
-            'super-admin',
-            'technicalSupport',
-            'role_super_admin',
-            'role_technical_support',
-          ]) {
+          for (final roleKey in _requestAlertRoleKeys) {
             await _firestore.collection('notifications').add({
               'delegateUid': roleKey,
               'title': notifTitle,
@@ -704,33 +696,37 @@ class DelegateSubscriptionRepositoryImpl
       final notifBody =
           'طلب المشرف $supervisorName حذف المندوب ${delegate.fullName} (${delegate.companyName})${reason.trim().isNotEmpty ? " - السبب: ${reason.trim()}" : ""}';
 
-      for (final roleKey in [
-        'super-admin',
-        'technicalSupport',
-        'role_super_admin',
-        'role_technical_support',
-      ]) {
-        await _firestore.collection('notifications').add({
-          'delegateUid': roleKey,
-          'title': notifTitle,
-          'body': notifBody,
-          'type': 'delegate_delete_request',
-          'requestId': requestId,
-          // TAS-51: sender and own company so the rules accept the alert.
-          'createdBy': supervisorUid,
-          'companyUID': delegate.companyUID,
-          'organizationUID': delegate.organizationUID,
-          'senderName': supervisorName,
-          'senderRole': 'supervisor',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'targetRoles': ['superAdmin', 'technicalSupport'],
-        });
+      // The request is already saved: a refused alert must not report it as
+      // failed (the supervisor would send it again and be refused).
+      try {
+        final alerts = _firestore.batch();
+        for (final roleKey in _requestAlertRoleKeys) {
+          alerts.set(_firestore.collection('notifications').doc(), {
+            'delegateUid': roleKey,
+            'title': notifTitle,
+            'body': notifBody,
+            'type': 'delegate_delete_request',
+            'requestId': requestId,
+            // TAS-51: sender and own company so the rules accept the alert.
+            'createdBy': supervisorUid,
+            'companyUID': delegate.companyUID,
+            'organizationUID': delegate.organizationUID,
+            'senderName': supervisorName,
+            'senderRole': 'supervisor',
+            'createdAt': FieldValue.serverTimestamp(),
+            'isRead': false,
+            'targetRoles': ['superAdmin', 'technicalSupport'],
+          });
+        }
+        await alerts.commit();
+      } catch (e) {
+        debugPrint('TAS-1145 delete request alert not written: $e');
       }
 
       return Right(requestId);
-    } catch (e) {
-      return Left(ServerFailure('فشل تقديم طلب حذف المندوب: $e'));
+    } catch (e, st) {
+      // Never the raw exception text (TAS-917).
+      return Left(unexpectedSubmitFailure(e, st));
     }
   }
 
