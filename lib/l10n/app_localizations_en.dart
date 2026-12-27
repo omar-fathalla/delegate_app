@@ -9182,28 +9182,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delDlgSubmit => 'Send deletion request';
 
   @override
-  String afFraudDaysTooltip(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'days',
-      one: 'day',
-    );
-    return 'Spoofing detected on $count distinct $_temp0';
-  }
-
-  @override
-  String afFraudRecordSnack(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'days',
-      one: 'day',
-    );
-    return 'Fraud record: Spoofing detected on $count distinct $_temp0.';
-  }
-
-  @override
   String afContactOfficial(String company) {
     return '$company official';
   }
@@ -9595,16 +9573,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String afAllBranchesCount(int count) {
     return 'All Branches ($count)';
-  }
-
-  @override
-  String afAllCount(int count) {
-    return 'All ($count)';
-  }
-
-  @override
-  String afTodayCount(int count) {
-    return 'Today ($count)';
   }
 
   @override
@@ -13206,4 +13174,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sppPermissionTitle => 'Photo permission';
+
+  @override
+  String get afPeriodToday => 'Today';
+
+  @override
+  String get afPeriodLast7 => 'Last 7 days';
+
+  @override
+  String get afPeriodLast30 => 'Last 30 days';
+
+  @override
+  String get afPeriodCustom => 'Custom period…';
+
+  @override
+  String afPeriodRange(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get afPeriodTooltip => 'Choose the period';
+
+  @override
+  String afPeriodPickerHelp(int days) {
+    return 'Choose a period of up to $days days';
+  }
+
+  @override
+  String afPeriodTooLong(int days) {
+    return 'The period is longer than $days days. Choose a shorter one.';
+  }
+
+  @override
+  String afPeriodNote(String period) {
+    return 'List, search, export, delegates and devices cover: $period';
+  }
+
+  @override
+  String get afLoadError => 'Could not load the fraud log';
+
+  @override
+  String afIncidentDaysInPeriod(String days, String period) {
+    return ', with location spoofing recorded for the delegate on separate days: $days, in the period: $period';
+  }
+
+  @override
+  String afFraudDaysInPeriod(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return 'Spoofing detected on $count distinct $_temp0 in the shown period';
+  }
 }

@@ -34,7 +34,12 @@ appId: com.tashil.delegate.dev
 - assertVisible:
     text: "الإعدادات"
     below: "تسجيل الخروج"
-- tapOn: "إغلاق القائمة"
+# The barrier's own centre can fall on the menu (iPhone size), so tap below it.
+- tapOn:
+    point: "50%,80%"
+- extendedWaitUntil:
+    notVisible: "إدارة المهام"
+    timeout: 10000
 
 # ── Photo permissions tab ─────────────────────────────────────────────
 - tapOn: "أذونات التصوير(\\n.*)?"
