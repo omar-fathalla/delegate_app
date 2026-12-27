@@ -129,6 +129,83 @@ Future<void> awaitAcceptedWrite(
   }
 }
 
+/// TAS-1145: `delegateUid` values that mean «every super admin» or «every
+/// technical support». A request alert is written on one key per role now;
+/// app versions up to 1.17.0 write it on two or three.
+const _globalStaffKeys = {
+  'super-admin',
+  'super_admin',
+  'superAdmin',
+  'role_super_admin',
+  'technicalSupport',
+  'technical-support',
+  'role_technical_support',
+};
+
+/// Copies of one alert are written together, so a later alert with the same
+/// text (the request was sent again) is a new one.
+const _copyWindow = Duration(minutes: 10);
+
+/// TAS-1145: groups the copies of one request alert: same `requestId`,
+/// `type`, title and body, written within [_copyWindow]. The first of each
+/// group is the one to show: the reader's own ([selfIds]) if there is one,
+/// then a role key, then the rest. An alert with no `requestId` is alone.
+@visibleForTesting
+List<List<QueryDocumentSnapshot>> groupNotificationCopies(
+  List<QueryDocumentSnapshot> docs,
+  Set<String> selfIds,
+) {
+  Map<String, dynamic> dataOf(QueryDocumentSnapshot d) =>
+      (d.data() as Map<String, dynamic>?) ?? const {};
+  DateTime? timeOf(QueryDocumentSnapshot d) {
+    final at = dataOf(d)['createdAt'];
+    return at is Timestamp ? at.toDate() : null;
+  }
+
+  int rank(QueryDocumentSnapshot d) {
+    final target = dataOf(d)['delegateUid']?.toString() ?? '';
+    if (selfIds.contains(target)) return 0;
+    return _globalStaffKeys.contains(target) ? 1 : 2;
+  }
+
+  final groups = <List<QueryDocumentSnapshot>>[];
+  final open =
+      <(String, String, String, String), List<QueryDocumentSnapshot>>{};
+  final now = DateTime.now();
+  final byTime = [...docs]
+    ..sort((a, b) => (timeOf(a) ?? now).compareTo(timeOf(b) ?? now));
+  for (final doc in byTime) {
+    final data = dataOf(doc);
+    final requestId = data['requestId']?.toString() ?? '';
+    if (requestId.isEmpty) {
+      groups.add([doc]);
+      continue;
+    }
+    final key = (
+      requestId,
+      data['type']?.toString() ?? '',
+      data['title']?.toString() ?? '',
+      data['body']?.toString() ?? '',
+    );
+    final group = open[key];
+    if (group != null &&
+        (timeOf(doc) ?? now).difference(timeOf(group.first) ?? now) <=
+            _copyWindow) {
+      group.add(doc);
+    } else {
+      groups.add(open[key] = [doc]);
+    }
+  }
+  for (final group in groups) {
+    if (group.length < 2) continue;
+    final ranked = [
+      for (final r in const [0, 1, 2]) ...group.where((d) => rank(d) == r),
+    ];
+    group.setAll(0, ranked);
+  }
+  return groups;
+}
+
 /// TAS-1106: one per guide video, unordered (by doc id), so the limit must
 /// stay above the number of videos or a new one could be cut off.
 const helpVideoQueryLimit = 200;
@@ -159,6 +236,25 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     if (userUid.trim().isNotEmpty) userUid.trim(),
     if ((currentAuthUid() ?? '').isNotEmpty) currentAuthUid()!,
   };
+
+  /// TAS-1145: shown notification id → ids of its hidden copies, from the
+  /// last load. Read and deleted are written on the copies too: each key has
+  /// its own newest-30 window, so a copy can outlive the one that was shown.
+  Map<String, List<String>> _copies = const {};
+
+  /// Writes [data] on the hidden copies of [ids]. Best effort: the shown doc
+  /// carries the result the user sees, and a refused copy is only logged.
+  void _writeCopies(Iterable<String> ids, Map<String, dynamic> data) {
+    for (final id in ids) {
+      for (final copy in _copies[id] ?? const <String>[]) {
+        unawaited(
+          _collection.doc(copy).update(data).catchError((Object e) {
+            debugPrint('TAS-1145 copy of a notification not updated: $e');
+          }),
+        );
+      }
+    }
+  }
 
   CollectionReference get _collection => firestore.collection('notifications');
 
@@ -563,6 +659,43 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
     final self = _selfIds(delegateUid);
 
+    // TAS-1145: super admins and technical support read several role keys, so
+    // the copies of one request alert are one notification. Before the
+    // deleted filter: a copy must not replace the one the user deleted.
+    final readCopies = <String>{};
+    if (normalizedRole.contains('super') ||
+        normalizedRole.contains('technical') ||
+        normalizedRole.contains('support') ||
+        delegateUid.toLowerCase().contains('super') ||
+        delegateUid.toLowerCase().contains('support')) {
+      bool mine(QueryDocumentSnapshot d, String field) {
+        final ids = (d.data() as Map<String, dynamic>?)?[field];
+        return ids is List &&
+            (self.any(ids.contains) ||
+                (field == 'deletedBy' &&
+                    phoneNumber != null &&
+                    ids.contains(phoneNumber)));
+      }
+
+      final copies = <String, List<String>>{};
+      final shown = <QueryDocumentSnapshot>[];
+      for (final group in groupNotificationCopies(docs, self)) {
+        final first = group.first;
+        if (group.length > 1) {
+          if (group.any((d) => mine(d, 'deletedBy'))) continue;
+          if (group.any((d) => mine(d, 'readBy'))) readCopies.add(first.id);
+          copies[first.id] = [for (final d in group.skip(1)) d.id];
+        }
+        shown.add(first);
+      }
+      docs
+        ..clear()
+        ..addAll(shown);
+      _copies = copies;
+    } else {
+      _copies = const {};
+    }
+
     // Filter out notifications deleted by this user (Soft Delete) and role-restricted notifications
     final filteredDocs = docs.where((doc) {
       final data = doc.data() as Map<String, dynamic>?;
@@ -649,7 +782,9 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     return activeDocs.map((doc) {
       final model = NotificationModel.fromFirestore(doc);
       final readBy = (doc.data() as Map<String, dynamic>?)?['readBy'];
-      final readByMe = readBy is List && self.any(readBy.contains);
+      final readByMe =
+          readCopies.contains(doc.id) ||
+          (readBy is List && self.any(readBy.contains));
       return readByMe && !model.isRead ? model.copyWith(isRead: true) : model;
     }).toList();
   }
@@ -684,6 +819,12 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           'readBy': FieldValue.arrayUnion([me]),
         });
       } catch (_) {}
+      _writeCopies(
+        [notificationId],
+        {
+          'readBy': FieldValue.arrayUnion([me]),
+        },
+      );
     }
     try {
       await _collection.doc(notificationId).update({
@@ -745,6 +886,9 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       grace: queuedWriteGrace,
       label: 'markAllAsRead(${ids.length})',
     );
+    _writeCopies(marked, {
+      'readBy': FieldValue.arrayUnion([me]),
+    });
     // Only after readBy was accepted, so a refusal above leaves the server
     // as the screen shows it after the rollback.
     await _markOwnIsRead(delegateUid, organizationId, ids);
@@ -820,6 +964,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       grace: queuedWriteGrace,
       label: 'deleteNotificationForUser($notificationId)',
     );
+    _writeCopies(
+      [notificationId],
+      {'deletedBy': FieldValue.arrayUnion(_selfIds(userUid).toList())},
+    );
   }
 
   @override
@@ -860,5 +1008,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       grace: queuedWriteGrace,
       label: 'deleteAllNotificationsForUser(${notificationIds.length})',
     );
+    _writeCopies(notificationIds, {
+      'deletedBy': FieldValue.arrayUnion(identifiers),
+    });
   }
 }
