@@ -178,6 +178,8 @@ Future<void> _pump(
           delegate: _supervisor(),
           initialTab: initialTab,
           firestore: db,
+          // TAS-1144: the last 7 days are read; the logs are 19-21 Nov.
+          now: () => DateTime(2026, 11, 21, 14),
         ),
       ),
     ),

@@ -15,6 +15,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/features/admin/data/fraud_log_queries.dart';
 import 'package:delegate_app/features/admin/presentation/utils/anti_fraud_audit_display.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
@@ -25,20 +27,6 @@ import 'package:delegate_app/features/penalties/presentation/pages/admin_create_
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
-
-/// TAS-732: types written to `security_audit_logs` by a supervisor's own
-/// action (pausing / resuming tracking, clearing the fake-GPS flag). They
-/// are a trail of staff actions, not fraud attempts.
-const staffActionAuditTypes = {
-  'geofence_tracking_toggle',
-  'geofence_tracking_bulk_toggle',
-  'mock_location_review',
-};
-
-/// TAS-732: true for an audit entry that records a staff action, which the
-/// fraud log neither lists nor counts.
-bool isStaffActionAuditLog(Map<String, dynamic> log) =>
-    staffActionAuditTypes.contains((log['type'] ?? '').toString());
 
 class _CompanyContact {
   final String name;
@@ -83,6 +71,9 @@ class AntiFraudAuditScreen extends StatefulWidget {
   /// nothing to export, so the host screen can draw the button.
   final ValueNotifier<VoidCallback?>? exportAction;
 
+  /// The clock that decides «today»; tests pass a fixed one.
+  final DateTime Function() now;
+
   const AntiFraudAuditScreen({
     super.key,
     required this.delegate,
@@ -92,6 +83,7 @@ class AntiFraudAuditScreen extends StatefulWidget {
     this.section,
     this.exportAction,
     this.firestore,
+    this.now = DateTime.now,
   });
 
   @override
@@ -113,7 +105,17 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   final TextEditingController _deviceSearchController = TextEditingController();
   String _searchQuery = '';
   String _deviceSearchQuery = '';
-  String _timeFilter = 'all'; // all, today
+
+  /// TAS-1144: the chosen period. A preset is worked out again on each build,
+  /// so «today» moves on at midnight; only a custom one keeps its dates.
+  late FraudLogPeriodKind _periodKind;
+  FraudLogPeriod? _customPeriod;
+
+  /// Every attempt ever recorded, counted on the server; null until known.
+  int? _totalAttempts;
+
+  /// The log whose delegate's full history is being read for a penalty.
+  String? _penaltyLoadingFor;
   String _selectedBranchFilter = 'all'; // all, or specific detected branch name
   late String _currentTab; // violations, devices
   String _deviceStatusFilter = 'requests'; // requests, locked, unbound, all
@@ -140,6 +142,84 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         '$slot|$_isCompanyScoped|$_isOrgScoped|'
         '${widget.delegate.companyUID}|${widget.delegate.organizationUID}';
     return _memoStreams[key] ??= query.snapshots();
+  }
+
+  FraudLogPeriod get _period => switch (_periodKind) {
+    FraudLogPeriodKind.today => FraudLogPeriod.today(widget.now()),
+    FraudLogPeriodKind.last7Days => FraudLogPeriod.last7Days(widget.now()),
+    FraudLogPeriodKind.last30Days => FraudLogPeriod.last30Days(widget.now()),
+    FraudLogPeriodKind.custom => _customPeriod!,
+  };
+
+  FraudLogQueries get _queries => FraudLogQueries(
+    widget.firestore ?? FirebaseFirestore.instance,
+    companyUID: _isCompanyScoped ? widget.delegate.companyUID : null,
+    organizationUID: !_isCompanyScoped && _isOrgScoped
+        ? widget.delegate.organizationUID
+        : null,
+  );
+
+  String _periodLabel(FraudLogPeriod period) {
+    String day(DateTime d) => DateFormat('d/M/yyyy', 'en').format(d);
+    return switch (period.kind) {
+      FraudLogPeriodKind.today => _t.afPeriodToday,
+      FraudLogPeriodKind.last7Days => _t.afPeriodLast7,
+      FraudLogPeriodKind.last30Days => _t.afPeriodLast30,
+      FraudLogPeriodKind.custom =>
+        period.days == 1
+            ? Bidi.ltr(day(period.start))
+            : _t.afPeriodRange(
+                Bidi.ltr(day(period.start)),
+                Bidi.ltr(day(period.lastDay)),
+              ),
+    };
+  }
+
+  Future<void> _choosePeriod(FraudLogPeriodKind kind) async {
+    if (kind != FraudLogPeriodKind.custom) {
+      setState(() {
+        _dropPeriodStreams();
+        _periodKind = kind;
+      });
+      return;
+    }
+    final now = widget.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(now.year, now.month, now.day),
+      helpText: _t.afPeriodPickerHelp(fraudLogMaxDays),
+    );
+    if (range == null || !mounted) return;
+    final period = FraudLogPeriod.custom(range.start, range.end);
+    if (period.days > fraudLogMaxDays) {
+      showTashilSnackBar(context, _t.afPeriodTooLong(fraudLogMaxDays));
+      return;
+    }
+    setState(() {
+      _dropPeriodStreams();
+      _customPeriod = period;
+      _periodKind = FraudLogPeriodKind.custom;
+    });
+  }
+
+  void _dropPeriodStreams() =>
+      _memoStreams.removeWhere((key, _) => key.startsWith('audit|'));
+
+  /// Drops the open listeners, so a read that failed is really tried again.
+  void _refresh() {
+    setState(_memoStreams.clear);
+    _loadTotal();
+  }
+
+  Future<void> _loadTotal() async {
+    int? total;
+    try {
+      total = await _queries.countAll();
+    } catch (e) {
+      debugPrint('TAS-1144 fraud log count failed: $e');
+    }
+    if (mounted) setState(() => _totalAttempts = total);
   }
 
   bool get _sectioned => widget.section != null;
@@ -190,6 +270,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         ? 'violations'
         : widget.initialTab;
     if (_sectioned) _deviceStatusFilter = 'all';
+    // Every company together writes over 1,600 logs a day.
+    _periodKind = _isCompanyScoped || _isOrgScoped
+        ? FraudLogPeriodKind.last7Days
+        : FraudLogPeriodKind.today;
+    if (widget.section != AntiFraudSection.devices) _loadTotal();
     _loadBranches();
     _loadCompanies();
     // The device binding section is hidden in the HR web layout, so its
@@ -473,7 +558,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     required VoidCallback onTap,
   }) {
     return Tooltip(
-      message: _t.afFraudDaysTooltip(daysCount),
+      message: _t.afFraudDaysInPeriod(daysCount),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1410,6 +1495,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             .delete();
         if (context.mounted) {
           showTashilSnackBar(context, t.afDeleteLogDone);
+          _loadTotal();
         }
       } catch (e) {
         if (context.mounted) {
@@ -1419,11 +1505,47 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     }
   }
 
-  void _createPenaltyForDelegate(
+  /// Null when the delegate is unknown or the read failed.
+  Future<int?> _allFraudDays(Map<String, dynamic> data) async {
+    final uid = (data['delegateUid'] ?? '').toString().trim();
+    if (uid.isEmpty) return null;
+    try {
+      final days = await _queries.delegateFraudDays(uid);
+      return days > 0 ? days : null;
+    } catch (e) {
+      debugPrint('TAS-1144 delegate fraud days failed: $e');
+      return null;
+    }
+  }
+
+  Widget _penaltyIcon(Map<String, dynamic> data, double size) =>
+      _penaltyLoadingFor != null &&
+          _penaltyLoadingFor == data['docId']?.toString()
+      ? SizedBox.square(
+          dimension: size,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Theme.of(context).colorScheme.onPrimary,
+          ),
+        )
+      : Icon(Icons.gavel_rounded, size: size);
+
+  /// The number of days in a penalty is the delegate's whole history, not the
+  /// shown period (TAS-1144). If it cannot be read, the text names the period
+  /// [distinctDaysCount] was counted in.
+  Future<void> _createPenaltyForDelegate(
     BuildContext context,
     Map<String, dynamic> data, {
     int distinctDaysCount = 1,
-  }) {
+  }) async {
+    if (_penaltyLoadingFor != null) return;
+    final periodLabel = _periodLabel(_period);
+    setState(() => _penaltyLoadingFor = data['docId']?.toString() ?? '');
+    final allDays = await _allFraudDays(data);
+    if (!mounted) return;
+    setState(() => _penaltyLoadingFor = null);
+    if (!context.mounted) return;
+
     final companyUid = data['companyUID']?.toString() ?? '';
     final companyName = _resolveCompanyName(data);
     final delegateUid = data['delegateUid']?.toString() ?? '';
@@ -1458,7 +1580,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         ? DateFormat('yyyy-MM-dd  hh:mm a').format(effectiveRealDate)
         : '';
 
-    final daysSummary = t.afDaysCount(distinctDaysCount);
+    final daysSummary = t.afDaysCount(allDays ?? distinctDaysCount);
 
     final incidentBuffer = StringBuffer();
     incidentBuffer.write(t.afIncidentDetected(deviceModel));
@@ -1477,7 +1599,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     if (networkLocation.isNotEmpty) {
       incidentBuffer.write(t.afIncidentNetwork(networkLocation));
     }
-    incidentBuffer.write(t.afIncidentDays(daysSummary));
+    incidentBuffer.write(
+      allDays != null
+          ? t.afIncidentDays(daysSummary)
+          : t.afIncidentDaysInPeriod(daysSummary, periodLabel),
+    );
     incidentBuffer.write(t.afIncidentEnd);
 
     Navigator.of(context).push(
@@ -1505,21 +1631,6 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     );
   }
 
-  bool _matchesTimeFilter(DateTime? timestamp) {
-    if (timestamp == null) return true;
-    final now = DateTime.now();
-
-    switch (_timeFilter) {
-      case 'today':
-        return timestamp.year == now.year &&
-            timestamp.month == now.month &&
-            timestamp.day == now.day;
-      case 'all':
-      default:
-        return true;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1536,30 +1647,38 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       );
     }
 
-    Query auditQuery = (widget.firestore ?? FirebaseFirestore.instance)
-        .collection('security_audit_logs');
-    if (_isCompanyScoped) {
-      auditQuery = auditQuery.where(
-        'companyUID',
-        isEqualTo: widget.delegate.companyUID,
-      );
-    } else if (_isOrgScoped) {
-      auditQuery = auditQuery.where(
-        'organizationUID',
-        isEqualTo: widget.delegate.organizationUID,
-      );
-    }
+    final period = _period;
 
     // HR web searches as the user types, so every keystroke rebuilds the
     // page. One stream per scope (also on mobile): a new one would drop back
     // to the spinner, take the focus from the search field and re-read logs.
-    final Stream<QuerySnapshot> auditStream = _memoStream('audit', auditQuery);
+    final Stream<QuerySnapshot> auditStream = _memoStream(
+      'audit|${period.start}|${period.next}',
+      _queries.inPeriod(period),
+    );
 
     final body = StreamBuilder<QuerySnapshot>(
       stream: auditStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
+        }
+        // Never «no attempts» for a read that failed.
+        if (snapshot.hasError) {
+          _currentFilteredLogs = [];
+          _publishExport();
+          return Center(
+            child: SingleChildScrollView(
+              child: EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: _t.afLoadError,
+                action: FilledButton(
+                  onPressed: _refresh,
+                  child: Text(_t.retry),
+                ),
+              ),
+            ),
+          );
         }
 
         final docs = snapshot.data?.docs ?? [];
@@ -1664,7 +1783,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         }
 
         // Calculate summary metrics
-        final now = DateTime.now();
+        final now = widget.now();
         int todayAttempts = 0;
         final Set<String> uniqueDelegates = {};
         final Set<String> uniqueDevices = {};
@@ -1694,11 +1813,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
         // Apply filters
         final filteredLogs = allLogs.where((item) {
-          // 1. Time filter (All or Today)
-          final ts = (item['timestamp'] as Timestamp?)?.toDate();
-          if (!_matchesTimeFilter(ts)) return false;
-
-          // 2. Detected Branch filter
+          // 1. Detected Branch filter
           if (_selectedBranchFilter != 'all') {
             final itemBranch = _resolveBranchName(item).trim();
             if (itemBranch != _selectedBranchFilter) {
@@ -1706,7 +1821,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             }
           }
 
-          // 3. Search query filter
+          // 2. Search query filter
           if (_searchQuery.isNotEmpty) {
             final q = _searchQuery.toLowerCase();
             final name = (item['delegateName'] ?? '').toString().toLowerCase();
@@ -1732,10 +1847,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         _currentFilteredLogs = filteredLogs;
         _publishExport();
 
+        final totalText = _totalAttempts?.toString() ?? '—';
+        // Today's number is known only when the period reaches today.
+        final todayText = period.contains(now) ? '$todayAttempts' : '—';
+
         return RefreshIndicator(
-          onRefresh: () async {
-            setState(() {});
-          },
+          onRefresh: () async => _refresh(),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -1768,7 +1885,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         IconButton(
                           icon: const Icon(Icons.refresh_rounded),
                           tooltip: _t.afRefresh,
-                          onPressed: () => setState(() {}),
+                          onPressed: _refresh,
                         ),
                         IconButton(
                           icon: _isExporting
@@ -1805,16 +1922,18 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         final isDesktop = constraints.maxWidth >= 768;
                         if (_sectioned) {
                           return _buildCompactStats([
-                            (_t.supervisorStatAttempts, allLogs.length),
-                            (_t.afStatToday, todayAttempts),
-                            (_t.afStatDelegates, uniqueDelegates.length),
-                            (_t.afStatDevices, uniqueDevices.length),
+                            (_t.supervisorStatAttempts, totalText),
+                            (_t.afStatToday, todayText),
+                            (_t.afStatDelegates, '${uniqueDelegates.length}'),
+                            (_t.afStatDevices, '${uniqueDevices.length}'),
                           ]);
                         }
                         final metricsWidget = _buildHeaderMetrics(
                           colorScheme: colorScheme,
-                          totalAttempts: allLogs.length,
-                          todayAttempts: todayAttempts,
+                          totalAttempts: totalText,
+                          todayAttempts: todayText,
+                          isTodayHighlighted:
+                              period.contains(now) && todayAttempts > 0,
                           uniqueDelegatesCount: uniqueDelegates.length,
                           uniqueDevicesCount: uniqueDevices.length,
                           isArabic: isArabic,
@@ -1836,7 +1955,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   child: _buildTabSwitcherCard(
                                     colorScheme,
                                     isArabic,
-                                    violationsCount: allLogs.length,
+                                    violationsCount: _totalAttempts,
                                   ),
                                 ),
                               ],
@@ -1848,7 +1967,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               _buildTabSwitcherCard(
                                 colorScheme,
                                 isArabic,
-                                violationsCount: allLogs.length,
+                                violationsCount: _totalAttempts,
                                 isHorizontal: true,
                               ),
                               const SizedBox(height: 10),
@@ -1878,7 +1997,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           allLogs: allLogs,
                           filteredLogs: filteredLogs,
                           detectedBranches: detectedBranches,
-                          todayAttempts: todayAttempts,
+                          period: period,
+                        ),
+                        const SizedBox(height: TashilSpacing.sm),
+                        Text(
+                          _t.afPeriodNote(_periodLabel(period)),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
 
                         if (_searchQuery.isNotEmpty) ...[
@@ -2100,7 +2226,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             IconButton(
               icon: const Icon(Icons.refresh_rounded),
               tooltip: _t.afRefresh,
-              onPressed: () => setState(() {}),
+              onPressed: _refresh,
             ),
             IconButton(
               icon: _isExporting
@@ -2129,7 +2255,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   }
 
   /// TAS-1129: the four numbers on one card (they are values, not actions).
-  Widget _buildCompactStats(List<(String, int)> stats) {
+  Widget _buildCompactStats(List<(String, String)> stats) {
     final theme = Theme.of(context);
     return Card.filled(
       margin: EdgeInsets.zero,
@@ -2141,7 +2267,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    Text(Bidi.ltr('$value'), style: theme.textTheme.titleLarge),
+                    Text(Bidi.ltr(value), style: theme.textTheme.titleLarge),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
@@ -2163,8 +2289,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
   Widget _buildHeaderMetrics({
     required ColorScheme colorScheme,
-    required int totalAttempts,
-    required int todayAttempts,
+    required String totalAttempts,
+    required String todayAttempts,
+    required bool isTodayHighlighted,
     required int uniqueDelegatesCount,
     required int uniqueDevicesCount,
     required bool isArabic,
@@ -2235,16 +2362,16 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 _buildStatBox(
                   colorScheme: colorScheme,
                   title: _t.afStatTotal,
-                  value: '$totalAttempts',
+                  value: totalAttempts,
                   icon: Icons.gavel_rounded,
                 ),
                 const SizedBox(width: 8),
                 _buildStatBox(
                   colorScheme: colorScheme,
                   title: _t.afStatToday,
-                  value: '$todayAttempts',
+                  value: todayAttempts,
                   icon: Icons.today_rounded,
-                  isHighlight: todayAttempts > 0,
+                  isHighlight: isTodayHighlighted,
                 ),
                 const SizedBox(width: 8),
                 _buildStatBox(
@@ -2545,7 +2672,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 ).hideCurrentSnackBar();
                                 showTashilSnackBar(
                                   context,
-                                  _t.afFraudRecordSnack(distinctDaysCount),
+                                  _t.afFraudDaysInPeriod(distinctDaysCount),
                                 );
                               },
                             ),
@@ -2850,7 +2977,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           minWidth: 32,
                           minHeight: 32,
                         ),
-                        icon: const Icon(Icons.gavel_rounded, size: 15),
+                        icon: _penaltyIcon(data, 15),
                         tooltip: _t.afIssuePenalty,
                         onPressed: () => _createPenaltyForDelegate(
                           context,
@@ -3002,7 +3129,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               ).hideCurrentSnackBar();
                               showTashilSnackBar(
                                 context,
-                                _t.afFraudRecordSnack(distinctDaysCount),
+                                _t.afFraudDaysInPeriod(distinctDaysCount),
                               );
                             },
                           ),
@@ -3413,7 +3540,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ],
                 const SizedBox(width: 6),
                 IconButton.filled(
-                  icon: const Icon(Icons.gavel_rounded, size: 18),
+                  icon: _penaltyIcon(data, 18),
                   tooltip: _t.afIssuePenalty,
                   onPressed: () => _createPenaltyForDelegate(
                     context,
@@ -3708,7 +3835,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     required List<Map<String, dynamic>> allLogs,
     required List<Map<String, dynamic>> filteredLogs,
     required List<String> detectedBranches,
-    required int todayAttempts,
+    required FraudLogPeriod period,
   }) {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.15;
     // 1. Search text field
@@ -3976,37 +4103,65 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       ),
     );
 
-    // 4. Time Filters (الكل / اليوم) M3 Segmented Control (Equal Width)
-    final timeFilterSegment = Container(
-      height: 44,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+    // 4. TAS-1144: the period that is read (same look as the branch filter).
+    final periodDropdown = PopupMenuButton<FraudLogPeriodKind>(
+      key: const Key('fraud_log_period'),
+      tooltip: _t.afPeriodTooltip,
+      initialValue: period.kind,
+      color: colorScheme.surfaceContainerHigh,
+      elevation: 3,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildSegmentButton(
-              label: _t.afAllCount(allLogs.length),
-              isSelected: _timeFilter == 'all',
-              colorScheme: colorScheme,
-              onTap: () => setState(() => _timeFilter = 'all'),
-            ),
+      onSelected: _choosePeriod,
+      itemBuilder: (context) => [
+        for (final (kind, label) in [
+          (FraudLogPeriodKind.today, _t.afPeriodToday),
+          (FraudLogPeriodKind.last7Days, _t.afPeriodLast7),
+          (FraudLogPeriodKind.last30Days, _t.afPeriodLast30),
+          (FraudLogPeriodKind.custom, _t.afPeriodCustom),
+        ])
+          PopupMenuItem(value: kind, child: Text(label)),
+      ],
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
           ),
-          const SizedBox(width: 3),
-          Expanded(
-            child: _buildSegmentButton(
-              label: _t.afTodayCount(todayAttempts),
-              isSelected: _timeFilter == 'today',
-              colorScheme: colorScheme,
-              onTap: () => setState(() => _timeFilter = 'today'),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.date_range_rounded,
+              size: 18,
+              color: colorScheme.onSurfaceVariant,
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _periodLabel(period),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 18,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
       ),
     );
 
@@ -4029,7 +4184,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               const SizedBox(width: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 180, maxWidth: 240),
-                child: timeFilterSegment,
+                child: periodDropdown,
               ),
             ],
           );
@@ -4051,27 +4206,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ? CrossAxisAlignment.stretch
                       : CrossAxisAlignment.center,
                   children: [
-                    ButtonGroup<String>(
-                      variant: ButtonGroupVariant.connected,
-                      selected: {_timeFilter},
-                      onSelectionChanged: (v) =>
-                          setState(() => _timeFilter = v.first),
-                      items: [
-                        ButtonGroupItem(
-                          value: 'all',
-                          label: _t.filterAllCount(
-                            Bidi.ltr('${allLogs.length}'),
-                          ),
-                        ),
-                        ButtonGroupItem(
-                          value: 'today',
-                          label: _t.filterTodayCount(
-                            Bidi.ltr('$todayAttempts'),
-                          ),
-                        ),
-                      ],
-                    ),
-
+                    if (largeText)
+                      periodDropdown
+                    else
+                      Expanded(child: periodDropdown),
                     if (largeText)
                       branchDropdown
                     else
@@ -4083,55 +4221,13 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   children: [
                     Expanded(flex: 11, child: branchDropdown),
                     const SizedBox(width: 8),
-                    Expanded(flex: 10, child: timeFilterSegment),
+                    Expanded(flex: 10, child: periodDropdown),
                   ],
                 ),
             ],
           );
         }
       },
-    );
-  }
-
-  Widget _buildSegmentButton({
-    required String label,
-    required bool isSelected,
-    required ColorScheme colorScheme,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(19),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: isSelected ? colorScheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(19),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: colorScheme.primary.withValues(alpha: 0.25),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
     );
   }
 

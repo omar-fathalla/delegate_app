@@ -4259,24 +4259,6 @@
   "delDlgReasonLabel": "سبب طلب الحذف (اختياري)",
   "delDlgReasonHint": "اكتب سبب الحذف (مثال: انتهاء فترة العمل، استقالة، مخالفة...)",
   "delDlgSubmit": "إرسال طلب الحذف",
-  "afFraudDaysTooltip": "تم رصد محاولات تزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}}",
-  "@afFraudDaysTooltip": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "afFraudRecordSnack": "سجل المندوب: رُصدت محاولات التزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}}.",
-  "@afFraudRecordSnack": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "afContactOfficial": "مسؤول {company}",
   "@afContactOfficial": {
     "description": "TAS-775 anti-fraud audit screen",
@@ -4850,24 +4832,6 @@
   },
   "afAllBranchesCount": "جميع الفروع ({count})",
   "@afAllBranchesCount": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "afAllCount": "الكل ({count})",
-  "@afAllCount": {
-    "description": "TAS-775 anti-fraud audit screen",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "afTodayCount": "اليوم ({count})",
-  "@afTodayCount": {
     "description": "TAS-775 anti-fraud audit screen",
     "placeholders": {
       "count": {
@@ -6276,5 +6240,89 @@
   "filterWaitingCount": "المعلقة {count}",
   "filterExpiredCount": "المنتهية {count}",
   "supervisorAllDelegates": "جميع المناديب",
-  "sppPermissionTitle": "إذن تصوير"
+  "sppPermissionTitle": "إذن تصوير",
+  "afPeriodToday": "اليوم",
+  "@afPeriodToday": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodLast7": "آخر 7 أيام",
+  "@afPeriodLast7": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodLast30": "آخر 30 يوم",
+  "@afPeriodLast30": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodCustom": "فترة محددة…",
+  "@afPeriodCustom": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodRange": "من {from} إلى {to}",
+  "@afPeriodRange": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "afPeriodTooltip": "اختيار الفترة",
+  "@afPeriodTooltip": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afPeriodPickerHelp": "اختر فترة لا تزيد عن {days} يوم",
+  "@afPeriodPickerHelp": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "afPeriodTooLong": "الفترة أطول من {days} يوم. اختر فترة أقصر.",
+  "@afPeriodTooLong": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "afPeriodNote": "المعروض والبحث والتصدير وعدد المناديب والأجهزة عن فترة: {period}",
+  "@afPeriodNote": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "afLoadError": "تعذر تحميل سجلات كشف التزييف",
+  "@afLoadError": {
+    "description": "TAS-1144 fraud log period"
+  },
+  "afIncidentDaysInPeriod": "، مع توثيق رصد تزييف الموقع للمندوب في ({days} منفصلة) خلال فترة: {period}",
+  "@afIncidentDaysInPeriod": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "afFraudDaysInPeriod": "رُصدت محاولات التزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}} خلال الفترة المعروضة",
+  "@afFraudDaysInPeriod": {
+    "description": "TAS-1144 fraud log period",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

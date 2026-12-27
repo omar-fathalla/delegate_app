@@ -11,7 +11,7 @@ const assert = require("node:assert");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
-const {doc, setDoc, getDocs, collection, query, where, Timestamp} = require("firebase/firestore");
+const {doc, setDoc, getDocs, getCountFromServer, collection, query, where, Timestamp} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas803-org";
 const CO_A = "seed-fake-tas803-co-a";
@@ -22,6 +22,8 @@ const staff = {
   "hr-a": {role: "hr", organizationUID: ORG, companyUID: CO_A},
   "cadmin-a": {role: "company-admin", organizationUID: ORG, companyUID: CO_A},
   "cadmin-b": {role: "company-admin", organizationUID: ORG, companyUID: CO_B},
+  "super": {role: "super-admin"},
+  "tech": {role: "technical-support"},
 };
 
 const start = new Date(2026, 11, 9);
@@ -72,5 +74,41 @@ describe("security_audit_logs day query (TAS-803)", () => {
   }
   test("another company's staff is denied", async () => {
     await assertFails(dayQuery(as("cadmin-b"), CO_A));
+  });
+});
+
+// TAS-1144: the reads of the fraud log screen (fraud_log_queries.dart).
+describe("fraud log screen queries (TAS-1144)", () => {
+  const logs = (db) => collection(db, "security_audit_logs");
+  const staffTypes = ["geofence_tracking_toggle", "geofence_tracking_bulk_toggle", "mock_location_review"];
+
+  for (const uid of ["super", "tech"]) {
+    test(`${uid} reads one day of every company, and the total`, async () => {
+      const db = as(uid);
+      const snap = await assertSucceeds(getDocs(query(
+        logs(db),
+        where("timestamp", ">=", Timestamp.fromDate(start)),
+        where("timestamp", "<", Timestamp.fromDate(next)),
+      )));
+      assert.deepStrictEqual(snap.docs.map((d) => d.id).sort(), ["a-day", "a-late", "b-day"]);
+      assert.strictEqual((await assertSucceeds(getCountFromServer(logs(db)))).data().count, 5);
+    });
+  }
+
+  test("company staff: total, staff actions and one delegate's history", async () => {
+    const mine = query(logs(as("sup-a")), where("companyUID", "==", CO_A));
+    assert.strictEqual((await assertSucceeds(getCountFromServer(mine))).data().count, 4);
+    await assertSucceeds(getCountFromServer(query(mine, where("type", "in", staffTypes))));
+    const history = await assertSucceeds(getDocs(query(mine, where("delegateUid", "==", "del-a-old"))));
+    assert.deepStrictEqual(history.docs.map((d) => d.id), ["a-old"]);
+  });
+
+  test("company staff: every company, or another one, is denied", async () => {
+    const db = as("sup-a");
+    await assertFails(getCountFromServer(logs(db)));
+    await assertFails(getDocs(query(logs(db), where("delegateUid", "==", "del-b-day"))));
+    await assertFails(getDocs(query(
+      logs(db), where("companyUID", "==", CO_B), where("delegateUid", "==", "del-b-day"),
+    )));
   });
 });
