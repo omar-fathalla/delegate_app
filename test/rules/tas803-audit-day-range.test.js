@@ -101,6 +101,7 @@ describe("fraud log screen queries (TAS-1144)", () => {
     await assertSucceeds(getCountFromServer(query(mine, where("type", "in", staffTypes))));
     const history = await assertSucceeds(getDocs(query(mine, where("delegateUid", "==", "del-a-old"))));
     assert.deepStrictEqual(history.docs.map((d) => d.id), ["a-old"]);
+    await assertSucceeds(getDocs(query(mine, where("delegatePhone", "==", "01000000009"))));
   });
 
   test("company staff: every company, or another one, is denied", async () => {

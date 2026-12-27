@@ -83,5 +83,24 @@ void main() {
       expect(await FraudLogQueries(db).delegateFraudDays('d1'), 4);
       expect(await co1.delegateFraudDays('nobody'), 0);
     });
+
+    test('fraud days: another uid with the same phone, own scope', () async {
+      for (final (co, uid, day) in [
+        ('co1', 'd9', 1),
+        ('co1', 'd9-other', 2),
+        ('co1', 'd9-other', 1),
+        ('co2', 'd9-other', 3),
+      ]) {
+        await db.collection('security_audit_logs').add({
+          'companyUID': co,
+          'delegateUid': uid,
+          'delegatePhone': '01000000009',
+          'timestamp': Timestamp.fromDate(DateTime(2026, 12, day)),
+        });
+      }
+      final co1 = FraudLogQueries(db, companyUID: 'co1');
+      expect(await co1.delegateFraudDays('d9'), 1);
+      expect(await co1.delegateFraudDays('d9', phone: '01000000009'), 2);
+    });
   });
 }

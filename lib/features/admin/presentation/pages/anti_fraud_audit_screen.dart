@@ -1510,7 +1510,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final uid = (data['delegateUid'] ?? '').toString().trim();
     if (uid.isEmpty) return null;
     try {
-      final days = await _queries.delegateFraudDays(uid);
+      final days = await _queries.delegateFraudDays(
+        uid,
+        phone: (data['delegatePhone'] ?? '').toString().trim(),
+      );
       return days > 0 ? days : null;
     } catch (e) {
       debugPrint('TAS-1144 delegate fraud days failed: $e');
@@ -1663,13 +1666,21 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        // Never «no attempts» for a read that failed.
-        if (snapshot.hasError) {
+        // Never «no attempts» for a read that failed. The devices tab has its
+        // own data, so it stays reachable.
+        if (snapshot.hasError && _currentTab != 'devices') {
           _currentFilteredLogs = [];
           _publishExport();
-          return Center(
-            child: SingleChildScrollView(
-              child: EmptyState(
+          return ListView(
+            padding: const EdgeInsets.all(TashilSpacing.lg),
+            children: [
+              if (!_sectioned && !widget.hrWebLayout)
+                _buildTabSwitcherCard(
+                  colorScheme,
+                  isArabic,
+                  isHorizontal: true,
+                ),
+              EmptyState(
                 icon: Icons.cloud_off_rounded,
                 title: _t.afLoadError,
                 action: FilledButton(
@@ -1677,7 +1688,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   child: Text(_t.retry),
                 ),
               ),
-            ),
+            ],
           );
         }
 

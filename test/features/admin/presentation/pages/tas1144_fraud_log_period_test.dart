@@ -271,6 +271,13 @@ void main() {
     expect(find.text('Could not load the fraud log'), findsOneWidget);
     expect(find.text('Security Log Clean'), findsNothing);
 
+    // The devices tab does not depend on the log.
+    await t.tap(find.byIcon(Icons.phonelink_lock_rounded));
+    await t.pumpAndSettle();
+    expect(find.text('Could not load the fraud log'), findsNothing);
+    await t.tap(find.byIcon(Icons.security_rounded));
+    await t.pump(const Duration(milliseconds: 300));
+
     db.fail = false;
     await t.tap(find.text('Retry'));
     await t.pumpAndSettle();

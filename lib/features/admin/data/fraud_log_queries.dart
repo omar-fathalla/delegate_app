@@ -121,14 +121,20 @@ class FraudLogQueries {
 
   /// On how many different days this delegate has an attempt, ever. This is
   /// what a penalty quotes, so it never comes from the shown period, nor
-  /// from the local cache (which may hold a part only).
-  Future<int> delegateFraudDays(String delegateUid) async {
-    final logs = await _scope
-        .where('delegateUid', isEqualTo: delegateUid)
-        .get(const GetOptions(source: Source.server))
-        .timeout(const Duration(seconds: 10));
+  /// from the local cache (which may hold a part only). Logs under another
+  /// uid with the same [phone] are the same person, as on the screen.
+  Future<int> delegateFraudDays(String delegateUid, {String phone = ''}) async {
+    Future<QuerySnapshot<Map<String, dynamic>>> read(String field, String id) =>
+        _scope
+            .where(field, isEqualTo: id)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 10));
+    final results = await Future.wait([
+      read('delegateUid', delegateUid),
+      if (phone.isNotEmpty) read('delegatePhone', phone),
+    ]);
     final days = <DateTime>{};
-    for (final doc in logs.docs) {
+    for (final doc in results.expand((r) => r.docs)) {
       final log = doc.data();
       if (isStaffActionAuditLog(log)) continue;
       final at = auditLogTime(log);
