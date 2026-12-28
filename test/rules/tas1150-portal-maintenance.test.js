@@ -94,6 +94,7 @@ describe("company requests", () => {
     for (const uid of ["ca", "hr"]) {
       await assertFails(create(uid, `n-${uid}`));
       await assertFails(updateDoc(doc(db(uid), `${CO}/requests/r1`), {status: "cancelled"}));
+      await assertFails(deleteDoc(doc(db(uid), `${CO}/requests/r1`)));
       await assertSucceeds(getDoc(doc(db(uid), `${CO}/requests/r1`)));
     }
   });
@@ -101,5 +102,10 @@ describe("company requests", () => {
     await close(true);
     await assertSucceeds(updateDoc(doc(db("otherAdmin"), `${CO}/requests/r1`), {status: "action_required"}));
     await assertSucceeds(updateDoc(doc(db("sa"), `${CO}/requests/r1`), {status: "rejected"}));
+    await assertSucceeds(deleteDoc(doc(db("otherAdmin"), `${CO}/requests/r1`)));
+  });
+  test("company staff delete as before once it is open", async () => {
+    await close(false);
+    await assertSucceeds(deleteDoc(doc(db("ca"), `${CO}/requests/r1`)));
   });
 });
