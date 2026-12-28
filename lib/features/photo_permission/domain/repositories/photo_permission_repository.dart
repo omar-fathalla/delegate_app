@@ -82,6 +82,9 @@ abstract class PhotoPermissionRepository {
     required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
+    double? altitude,
+    double? locationAccuracy,
+    bool locationMocked = false,
   });
 
   Future<Either<Failure, List<CapturedPhoto>>> getCapturedPhotos({

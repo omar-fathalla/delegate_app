@@ -8,7 +8,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
-const {doc, setDoc, getDoc, Timestamp, serverTimestamp} = require("firebase/firestore");
+const {doc, setDoc, getDoc, GeoPoint, Timestamp, serverTimestamp} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas369-org";
 const CO = "seed-fake-tas369-co";
@@ -51,6 +51,11 @@ const data = (extra = {}) => ({delegateUID: "del-1", companyUID: CO, organizatio
 describe("captured_photos create (TAS-369)", () => {
   test("own photo on an active permission", async () => {
     await assertSucceeds(setDoc(photo("active", "p1"), data({deviceCapturedAt: Timestamp.now()})));
+  });
+  // TAS-1149: the position's details; a photo with no `location` is p1 above.
+  test("own photo with its position, altitude, accuracy and mock flag", async () => {
+    await assertSucceeds(setDoc(photo("active", "p1-geo"), data({location: new GeoPoint(30, 31), altitude: 20,
+      locationAccuracy: 8, locationMocked: true})));
   });
   test("a photo under a colleague's name is refused", async () => {
     await assertFails(setDoc(photo("active", "p2"), data({delegateUID: "del-2"})));

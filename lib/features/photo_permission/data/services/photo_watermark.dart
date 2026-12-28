@@ -1,12 +1,17 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/entities/photo_geo.dart';
+import 'photo_location_service.dart';
 
 /// TAS-302: burns the branch name and the capture date/time into a field
-/// photo, as a dark strip along the bottom edge.
+/// photo. TAS-1149: with the position (coordinates, altitude, accuracy), and
+/// the address when the phone was online.
 ///
 /// The stamp is part of the JPEG pixels, so every place that shows, downloads
 /// or shares the uploaded file carries it, with no change on the viewer side.
@@ -35,12 +40,16 @@ class PhotoWatermark {
     File source, {
     required String branchName,
     required DateTime capturedAt,
+    PhotoGeo? geo,
+    PhotoStampPlace? place,
   }) async {
     final bytes = await source.readAsBytes();
     final stamped = await stampBytes(
       bytes,
       branchName: branchName,
       capturedAt: capturedAt,
+      geo: geo,
+      place: place,
     );
     final path = source.path;
     final dot = path.lastIndexOf('.');
@@ -61,37 +70,89 @@ class PhotoWatermark {
     Uint8List source, {
     required String branchName,
     required DateTime capturedAt,
+    PhotoGeo? geo,
+    PhotoStampPlace? place,
   }) async {
     final photo = await compute(_decodeUpright, source);
     final strip = await _renderStrip(
       width: photo.width,
       branchName: branchName.trim(),
-      stamp: formatStamp(capturedAt),
+      capturedAt: capturedAt,
+      geo: geo,
+      place: place,
     );
     return compute(_composeAndEncode, _ComposeJob(photo, strip, jpegQuality));
   }
 
+  /// `Lat 30.044420° Long 31.235712°` (six decimals, about 10 cm).
+  static String formatCoordinates(PhotoGeo geo) =>
+      'Lat ${geo.latitude.toStringAsFixed(6)}°  '
+      'Long ${geo.longitude.toStringAsFixed(6)}°';
+
+  static const _weekdays = [
+    'الاثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
+  ];
+
+  /// The lines under the branch name, in order. The address needs the
+  /// internet; everything else comes from the phone.
+  static List<String> detailLines({
+    required DateTime capturedAt,
+    PhotoGeo? geo,
+    String? address,
+  }) => [
+    if (geo != null && !geo.isMocked && (address ?? '').trim().isNotEmpty)
+      address!.trim(),
+    if (geo == null)
+      'الموقع غير متاح'
+    // A faked position is not printed as if it were a place.
+    else if (geo.isMocked)
+      'الموقع غير موثوق (موقع وهمي)'
+    else ...[
+      Bidi.ltr(formatCoordinates(geo)),
+      if (geo.altitude != null || geo.accuracy != null)
+        [
+          if (geo.altitude != null)
+            'الارتفاع تقريبًا ${Bidi.ltr('${geo.altitude!.round()}')} م',
+          if (geo.accuracy != null)
+            'الدقة ${Bidi.ltr('±${geo.accuracy!.ceil()}')} م',
+        ].join('  •  '),
+    ],
+    '${_weekdays[capturedAt.weekday - 1]}  ${formatStamp(capturedAt)}',
+  ];
+
+  /// The stamp as a picture as wide as the photo: a dark rounded panel with
+  /// the text, and a red pin at its left end when there is a position.
   static Future<img.Image> _renderStrip({
     required int width,
     required String branchName,
-    required String stamp,
+    required DateTime capturedAt,
+    PhotoGeo? geo,
+    PhotoStampPlace? place,
   }) async {
-    final fontSize = (width * 0.036).clamp(14.0, 64.0);
-    final padding = fontSize * 0.7;
-    final maxTextWidth = width - padding * 2;
-    const shadow = [Shadow(color: Color(0x99000000), blurRadius: 3)];
+    final base = (width * 0.032).clamp(11.0, 60.0);
+    final margin = base * 0.7;
+    final padding = base * 0.7;
+    final radius = Radius.circular(base * 0.5);
+    // A pin at the left end when there is a position.
+    final pinSpace = geo == null || geo.isMocked ? 0.0 : base * 2.7;
+    final maxTextWidth = width - (margin + padding) * 2 - pinSpace;
 
     TextPainter painter(String text, FontWeight weight, double size) {
       return TextPainter(
         text: TextSpan(
           text: text,
           style: TextStyle(
-            color: const Color(0xFFFFFFFF),
+            color: Colors.white,
             fontFamily: 'Cairo', // bundled app font: same look on every phone
             fontSize: size,
             fontWeight: weight,
-            height: 1.25,
-            shadows: shadow,
+            height: 1.35,
           ),
         ),
         textDirection: TextDirection.rtl,
@@ -102,25 +163,42 @@ class PhotoWatermark {
     }
 
     final lines = <TextPainter>[
-      if (branchName.isNotEmpty) painter(branchName, FontWeight.w700, fontSize),
-      painter(stamp, FontWeight.w500, fontSize * 0.9),
+      if (branchName.isNotEmpty)
+        painter(branchName, FontWeight.w700, base * 1.15),
+      for (final line in detailLines(
+        capturedAt: capturedAt,
+        geo: geo,
+        address: place?.address,
+      ))
+        painter(line, FontWeight.w500, base * 0.85),
     ];
-    final gap = fontSize * 0.25;
-    final textHeight =
-        lines.fold<double>(0, (h, p) => h + p.height) +
-        gap * (lines.length - 1);
-    final height = (textHeight + padding * 2).ceil();
+    final textHeight = lines.fold<double>(0, (h, p) => h + p.height);
+    final panelHeight = textHeight + padding * 2;
+    final height = (panelHeight + margin).ceil();
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-      Paint()..color = const Color(0x8C000000),
+    final panel = Paint()..color = Colors.black.withValues(alpha: 0.6);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(margin, 0, width - margin, panelHeight),
+        radius,
+      ),
+      panel,
     );
-    var y = padding;
+    if (geo != null && !geo.isMocked) {
+      final pin = base * 3;
+      _drawPin(
+        canvas,
+        Offset(margin + padding + pin * 0.34, (panelHeight + pin) / 2),
+        pin,
+      );
+    }
+    var y = (panelHeight - textHeight) / 2;
     for (final line in lines) {
-      line.paint(canvas, Offset(width - padding - line.width, y));
-      y += line.height + gap;
+      line.paint(canvas, Offset(width - margin - padding - line.width, y));
+      y += line.height;
+      line.dispose();
     }
     final picture = recorder.endRecording();
     final image = await picture.toImage(width, height);
@@ -142,6 +220,23 @@ class PhotoWatermark {
     } finally {
       image.dispose();
     }
+  }
+
+  /// A red map pin whose tip is on [tip].
+  static void _drawPin(Canvas canvas, Offset tip, double height) {
+    final r = height * 0.34;
+    final head = tip.translate(0, -(height - r));
+    final body = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(head.dx - r * 0.86, head.dy + r * 0.5)
+      ..arcToPoint(
+        Offset(head.dx + r * 0.86, head.dy + r * 0.5),
+        radius: Radius.circular(r),
+        largeArc: true,
+      )
+      ..close();
+    canvas.drawPath(body, Paint()..color = Colors.red);
+    canvas.drawCircle(head, r * 0.4, Paint()..color = Colors.white);
   }
 }
 

@@ -259,11 +259,16 @@ class PhotoShot extends Equatable {
   final bool timeTrusted;
   final bool watermarkFailed;
 
+  /// TAS-1149: where this photo was taken; null when the phone gave no
+  /// position.
+  final PhotoGeo? geo;
+
   const PhotoShot({
     required this.file,
     required this.capturedAt,
     required this.timeTrusted,
     this.watermarkFailed = false,
+    this.geo,
   });
 
   @override
@@ -272,6 +277,7 @@ class PhotoShot extends Equatable {
     capturedAt,
     timeTrusted,
     watermarkFailed,
+    geo,
   ];
 }
 
@@ -287,8 +293,6 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
   final String delegateName;
   final List<PhotoShot> shots;
   final String comment;
-  final double latitude;
-  final double longitude;
 
   List<File> get imageFiles => [for (final s in shots) s.file];
 
@@ -304,8 +308,6 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
     required this.delegateName,
     required this.shots,
     required this.comment,
-    required this.latitude,
-    required this.longitude,
   });
 
   @override
@@ -321,7 +323,5 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
     delegateName,
     shots,
     comment,
-    latitude,
-    longitude,
   ];
 }

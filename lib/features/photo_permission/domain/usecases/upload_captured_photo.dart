@@ -34,6 +34,9 @@ class UploadCapturedPhoto
       timeTrusted: params.timeTrusted,
       watermarkFailed: params.watermarkFailed,
       photoId: params.photoId,
+      altitude: params.altitude,
+      locationAccuracy: params.locationAccuracy,
+      locationMocked: params.locationMocked,
     );
   }
 }
@@ -69,6 +72,11 @@ class UploadCapturedPhotoParams extends Equatable {
   /// retry never makes a second file or doc.
   final String photoId;
 
+  /// TAS-1149: beside [latitude] / [longitude] (0,0 = no position).
+  final double? altitude;
+  final double? locationAccuracy;
+  final bool locationMocked;
+
   const UploadCapturedPhotoParams({
     required this.organizationUID,
     required this.companyUID,
@@ -87,6 +95,9 @@ class UploadCapturedPhotoParams extends Equatable {
     required this.timeTrusted,
     required this.watermarkFailed,
     required this.photoId,
+    this.altitude,
+    this.locationAccuracy,
+    this.locationMocked = false,
   });
 
   @override
@@ -108,5 +119,8 @@ class UploadCapturedPhotoParams extends Equatable {
     timeTrusted,
     watermarkFailed,
     photoId,
+    altitude,
+    locationAccuracy,
+    locationMocked,
   ];
 }

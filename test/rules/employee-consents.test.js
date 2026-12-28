@@ -15,7 +15,7 @@ const PROJECT_ID = "demo-employee-consents";
 const RECORD = (uid, extra = {}) => ({
   uid,
   event: "accept",
-  consentVersion: "2026-12-v1",
+  consentVersion: "2026-12-v2",
   language: "ar",
   deviceId: "dev-1",
   box1: true,

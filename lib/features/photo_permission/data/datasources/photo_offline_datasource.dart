@@ -20,7 +20,9 @@ class PhotoOfflineDataSource {
   /// claim of unknown owner: both sides leave it alone until it ends.
   /// TAS-556: v7 adds `timeTrusted` (1 = the capture time came from the
   /// server's clock). Null on older rows: uploaded as not trusted.
-  static const int schemaVersion = 7;
+  /// TAS-1149: v8 adds the photo's altitude, location accuracy and whether
+  /// the position was mocked. Null on older rows.
+  static const int schemaVersion = 8;
 
   /// SQL run by [_onUpgrade] from [oldVersion] (pure, unit-tested).
   static List<String> upgradeStatements(int oldVersion) => [
@@ -39,6 +41,11 @@ class PhotoOfflineDataSource {
       'ALTER TABLE $tableName ADD COLUMN claimedUntilMs INTEGER',
     if (oldVersion < 6) 'ALTER TABLE $tableName ADD COLUMN claimedBy TEXT',
     if (oldVersion < 7) 'ALTER TABLE $tableName ADD COLUMN timeTrusted INTEGER',
+    if (oldVersion < 8) ...[
+      'ALTER TABLE $tableName ADD COLUMN altitude REAL',
+      'ALTER TABLE $tableName ADD COLUMN locationAccuracy REAL',
+      'ALTER TABLE $tableName ADD COLUMN locationMocked INTEGER',
+    ],
   ];
 
   /// TAS-646: opens the queue on [factory] (an FFI SQLite in tests) with the
@@ -112,7 +119,10 @@ class PhotoOfflineDataSource {
         photoId TEXT,
         claimedUntilMs INTEGER,
         claimedBy TEXT,
-        timeTrusted INTEGER
+        timeTrusted INTEGER,
+        altitude REAL,
+        locationAccuracy REAL,
+        locationMocked INTEGER
       )
     ''');
   }

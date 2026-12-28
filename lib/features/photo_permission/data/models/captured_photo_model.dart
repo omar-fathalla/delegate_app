@@ -72,7 +72,10 @@ class CapturedPhotoModel extends CapturedPhoto {
       else
         'photoUrl': photoUrl,
       'comment': comment,
-      'location': GeoPoint(latitude, longitude),
+      // TAS-1149: 0,0 means the phone gave no position; nothing is stored
+      // then (readers already treat a missing location as none).
+      if (latitude != 0 || longitude != 0)
+        'location': GeoPoint(latitude, longitude),
       'capturedAt': Timestamp.fromDate(capturedAt),
       'monthKey': monthKey,
     };

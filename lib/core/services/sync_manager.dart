@@ -534,6 +534,10 @@ class SyncManager {
             timeTrusted: pendingPhotoTimeTrusted(photoData),
             watermarkFailed: ((photoData['watermarkFailed'] as int?) ?? 0) != 0,
             photoId: photoId,
+            altitude: (photoData['altitude'] as num?)?.toDouble(),
+            locationAccuracy: (photoData['locationAccuracy'] as num?)
+                ?.toDouble(),
+            locationMocked: ((photoData['locationMocked'] as int?) ?? 0) != 0,
           );
           try {
             await upload.timeout(kPhotoSyncWait);

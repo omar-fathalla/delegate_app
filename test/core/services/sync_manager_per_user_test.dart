@@ -681,8 +681,8 @@ void main() {
         contains('lastError'),
       ),
     );
-    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(10));
-    expect(PhotoOfflineDataSource.upgradeStatements(7), isEmpty);
+    expect(PhotoOfflineDataSource.upgradeStatements(1), hasLength(13));
+    expect(PhotoOfflineDataSource.upgradeStatements(8), isEmpty);
   });
 
   // TAS-554: v3 -> v4 adds the photo's fixed id.
@@ -691,7 +691,7 @@ void main() {
       PhotoOfflineDataSource.upgradeStatements(3).first,
       'ALTER TABLE pending_photos ADD COLUMN photoId TEXT',
     );
-    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(8));
+    expect(PhotoOfflineDataSource.upgradeStatements(2), hasLength(11));
   });
 
   // TAS-629: v4 -> v5 adds the online try's claim, nothing else.
@@ -700,7 +700,7 @@ void main() {
       PhotoOfflineDataSource.upgradeStatements(4).first,
       'ALTER TABLE pending_photos ADD COLUMN claimedUntilMs INTEGER',
     );
-    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(4));
+    expect(PhotoOfflineDataSource.upgradeStatements(3), hasLength(7));
   });
 
   // TAS-643: v5 -> v6 adds who holds the claim, nothing else.
@@ -709,28 +709,38 @@ void main() {
       PhotoOfflineDataSource.upgradeStatements(5).first,
       'ALTER TABLE pending_photos ADD COLUMN claimedBy TEXT',
     );
-    expect(PhotoOfflineDataSource.upgradeStatements(5), hasLength(2));
+    expect(PhotoOfflineDataSource.upgradeStatements(5), hasLength(5));
   });
 
   // TAS-556: v6 -> v7 adds whether the capture time is trusted, nullable
   // (null = unknown, uploaded as false), and every older version gets it.
-  test(
-    'queue migration v6 -> v7 adds timeTrusted only, from every version',
-    () {
-      const add = 'ALTER TABLE pending_photos ADD COLUMN timeTrusted INTEGER';
-      expect(PhotoOfflineDataSource.upgradeStatements(6), [add]);
-      expect(PhotoOfflineDataSource.schemaVersion, 7);
-      for (var v = 1; v <= 6; v++) {
-        final sql = PhotoOfflineDataSource.upgradeStatements(v);
-        expect(sql.last, add, reason: 'from v$v');
-        expect(
-          sql.where((s) => s.contains('timeTrusted')),
-          hasLength(1),
-          reason: 'from v$v',
-        );
-      }
-    },
-  );
+  test('queue migration v6 -> v7 adds timeTrusted, from every version', () {
+    const add = 'ALTER TABLE pending_photos ADD COLUMN timeTrusted INTEGER';
+    expect(PhotoOfflineDataSource.upgradeStatements(6).first, add);
+    for (var v = 1; v <= 6; v++) {
+      expect(
+        PhotoOfflineDataSource.upgradeStatements(v).where((s) => s == add),
+        hasLength(1),
+        reason: 'from v$v',
+      );
+    }
+  });
+
+  // TAS-1149: v7 -> v8 adds the photo's altitude, accuracy and mock flag.
+  test('queue migration v7 -> v8 adds the position columns', () {
+    const add = [
+      'ALTER TABLE pending_photos ADD COLUMN altitude REAL',
+      'ALTER TABLE pending_photos ADD COLUMN locationAccuracy REAL',
+      'ALTER TABLE pending_photos ADD COLUMN locationMocked INTEGER',
+    ];
+    expect(PhotoOfflineDataSource.schemaVersion, 8);
+    expect(PhotoOfflineDataSource.upgradeStatements(7), add);
+    for (var v = 1; v <= 6; v++) {
+      final sql = PhotoOfflineDataSource.upgradeStatements(v);
+      expect(sql.sublist(sql.length - 3), add, reason: 'from v$v');
+    }
+    expect(PhotoOfflineDataSource.upgradeStatements(8), isEmpty);
+  });
 
   // TAS-629: the background sync (own isolate) leaves a row alone while the
   // online try that saved it may still run; the foreground sync does not.
