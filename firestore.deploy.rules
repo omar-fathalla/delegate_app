@@ -906,14 +906,23 @@ allow read: if staffToken() && staffTargetDelegateOk(orgId, compId);
 allow write: if false;
 }
 match /requests/{requestId} {
+function portalInMaintenance() {
+let p = /databases/$(database)/documents/system_config/web_portal;
+return exists(p) && get(p).data.get('maintenance', false) == true;
+}
+function requestApprover(tOrg) {
+let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+let r = u.get('role', '');
+return r in staffRoleListGlobal()
+|| (tOrg == u.get('organizationUID', '') && r in orgAdminRoleList());
+}
 function staffRequestWriteOk(tOrg, tCo) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
 let r = u.get('role', '');
 let org = u.get('organizationUID', '');
 let co = u.get('companyUID', '');
 let orgOk = org is string && org != '' && org == tOrg;
-let approver = r in staffRoleListGlobal()
-|| (orgOk && r in orgAdminRoleList());
+let approver = requestApprover(tOrg);
 let next = request.resource.data.get('status', '');
 let prev = request.method == 'create' ? '' : resource.data.get('status', '');
 let undecided = request.method == 'create'
@@ -922,7 +931,7 @@ let undecided = request.method == 'create'
 || (next == 'cancelled' && prev in ['pending', 'action_required'])
 || (next == 'pending' && prev in ['pending', 'action_required']));
 return approver
-|| (undecided && (
+|| (undecided && !portalInMaintenance() && (
 (orgOk && r in staffRoleListOrg())
 || (co is string && co != '' && co == tCo && r in staffRoleListCompany())));
 }
@@ -936,7 +945,8 @@ allow read: if signedIn() && (
 staffToken() ? nestedRequestStaffReadOk(orgId, compId) : delegateInCompany(compId)
 );
 allow create, update: if staffToken() && staffRequestWriteOk(orgId, compId);
-allow delete: if staffToken() && staffTargetOk(orgId, compId, true);
+allow delete: if staffToken() && staffTargetOk(orgId, compId, true)
+&& (!portalInMaintenance() || requestApprover(orgId));
 }
 match /notifications/{notificationId} {
 allow read: if signedIn() && (
@@ -2873,6 +2883,25 @@ allow read, write: if false;
 match /system_config/{docId} {
 allow read: if docId in ['session_control', 'attendance_rules', 'help_videos'] && knownIdentity();
 allow write: if docId in ['session_control', 'attendance_rules', 'help_videos'] && isSuperAdmin();
+}
+match /system_config/web_portal {
+function webPortalWriterOk() {
+let u = userDataRaw();
+let r = u.get('role', '');
+return r in superAdminRoleList()
+|| (r in orgAdminRoleList()
+&& u.get('organizationUID', '') in get(/databases/$(database)/documents/config/subscriptions)
+.data.get('freeChainOrgUids', []));
+}
+function webPortalShapeOk(d) {
+return d.keys().hasOnly(['maintenance', 'reopenDate', 'message', 'updatedAt'])
+&& d.maintenance is bool
+&& d.reopenDate is string && d.reopenDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+&& d.message is string && d.message.size() <= 500
+&& d.updatedAt == request.time;
+}
+allow get: if true;
+allow create, update: if signedIn() && webPortalWriterOk() && webPortalShapeOk(request.resource.data);
 }
 match /config/subscriptions {
 allow read: if knownIdentity();
