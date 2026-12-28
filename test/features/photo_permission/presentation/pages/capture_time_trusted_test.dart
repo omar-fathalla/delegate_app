@@ -136,7 +136,13 @@ void main() {
             photoClock: () => readings[clockReads++],
             pickPhoto: () async => XFile('seed-fake-shot.jpg'),
             stampPhoto:
-                (original, {required branchName, required capturedAt}) async {
+                (
+                  original, {
+                  required branchName,
+                  required capturedAt,
+                  geo,
+                  place,
+                }) async {
                   stamps.add((branchName, capturedAt));
                   return File('seed-fake-shot_${stamps.length}.jpg');
                 },

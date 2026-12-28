@@ -942,7 +942,7 @@
   "@employeeConsentTitle": {
     "description": "TAS-850 consent screen title (Document 03 part b)"
   },
-  "employeeConsentBody": "Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.",
+  "employeeConsentBody": "Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Field photos you take are saved with the branch, your GPS location, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.",
   "@employeeConsentBody": {
     "description": "TAS-850 consent text, verbatim from Document 03 part (b). Changing it needs kEmployeeConsentVersion raised."
   },
@@ -2160,6 +2160,12 @@
       }
     }
   },
+  "photoStampLocating": "Finding your location…",
+  "photoStampReady": "This location goes on the photo",
+  "photoStampNoLocation": "Location not available",
+  "photoStampNoLocationHint": "The photo is saved without a location. Check that GPS and the location permission are on.",
+  "photoStampMocked": "Location not trusted (mock location). The photo will say so",
+  "photoStampRetry": "Find location again",
   "captureTapToReview": "Tap a photo to view it large, retake or remove it.",
   "settingsAppearance": "Appearance",
   "settingsAuto": "Auto",

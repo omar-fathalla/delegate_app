@@ -694,7 +694,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get employeeConsentBody =>
-      'يسجّل تطبيق تسهيل للموظفين موقعك (GPS) عند تسجيل الحضور أو الانصراف. وإذا فعّلته شركتك فإنه يُظهر موقعك لمشرفك فقط أثناء ورديتك، ويظهر إشعار أثناء عمله. كما نفحص الموقع المزيف ونربط حسابك بهاتفك. وتُحفظ الصور التي تلتقطها مع اسم الفرع والتاريخ والوقت. وتُخزَّن بياناتك على خوادم Google Cloud وقد يكون ذلك خارج بلدك. يمكنك قراءة سياسة الخصوصية كاملة، أو طلب الاطلاع على بياناتك أو حذفها، أو سحب الموافقة من الإعدادات.';
+      'يسجّل تطبيق تسهيل للموظفين موقعك (GPS) عند تسجيل الحضور أو الانصراف. وإذا فعّلته شركتك فإنه يُظهر موقعك لمشرفك فقط أثناء ورديتك، ويظهر إشعار أثناء عمله. كما نفحص الموقع المزيف ونربط حسابك بهاتفك. وتُحفظ الصور الميدانية التي تلتقطها مع اسم الفرع وموقعك (GPS) والتاريخ والوقت. وتُخزَّن بياناتك على خوادم Google Cloud وقد يكون ذلك خارج بلدك. يمكنك قراءة سياسة الخصوصية كاملة، أو طلب الاطلاع على بياناتك أو حذفها، أو سحب الموافقة من الإعدادات.';
 
   @override
   String get employeeConsentBox1 =>
@@ -2059,6 +2059,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String capturePermissionUntil(String date) {
     return 'الإذن ساري لحد $date';
   }
+
+  @override
+  String get photoStampLocating => 'جارٍ تحديد موقعك…';
+
+  @override
+  String get photoStampReady => 'سيُكتب هذا الموقع على الصورة';
+
+  @override
+  String get photoStampNoLocation => 'الموقع غير متاح';
+
+  @override
+  String get photoStampNoLocationHint =>
+      'ستُحفظ الصورة بدون موقع. تأكد من تشغيل GPS وإذن الموقع.';
+
+  @override
+  String get photoStampMocked =>
+      'الموقع غير موثوق (موقع وهمي)، وسيُكتب ذلك على الصورة';
+
+  @override
+  String get photoStampRetry => 'إعادة تحديد الموقع';
 
   @override
   String get captureTapToReview =>

@@ -1338,7 +1338,7 @@ abstract class AppLocalizations {
   /// TAS-850 consent text, verbatim from Document 03 part (b). Changing it needs kEmployeeConsentVersion raised.
   ///
   /// In en, this message translates to:
-  /// **'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.'**
+  /// **'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Field photos you take are saved with the branch, your GPS location, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.'**
   String get employeeConsentBody;
 
   /// TAS-850 checkbox 1
@@ -3698,6 +3698,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Permission valid until {date}'**
   String capturePermissionUntil(String date);
+
+  /// No description provided for @photoStampLocating.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your location…'**
+  String get photoStampLocating;
+
+  /// No description provided for @photoStampReady.
+  ///
+  /// In en, this message translates to:
+  /// **'This location goes on the photo'**
+  String get photoStampReady;
+
+  /// No description provided for @photoStampNoLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location not available'**
+  String get photoStampNoLocation;
+
+  /// No description provided for @photoStampNoLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is saved without a location. Check that GPS and the location permission are on.'**
+  String get photoStampNoLocationHint;
+
+  /// No description provided for @photoStampMocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Location not trusted (mock location). The photo will say so'**
+  String get photoStampMocked;
+
+  /// No description provided for @photoStampRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Find location again'**
+  String get photoStampRetry;
 
   /// No description provided for @captureTapToReview.
   ///

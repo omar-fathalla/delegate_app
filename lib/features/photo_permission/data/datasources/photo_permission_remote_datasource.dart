@@ -105,6 +105,9 @@ abstract class PhotoPermissionRemoteDataSource {
     required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
+    double? altitude,
+    double? locationAccuracy,
+    bool locationMocked = false,
   });
 
   Future<List<CapturedPhotoModel>> getCapturedPhotos({
@@ -468,6 +471,9 @@ class PhotoPermissionRemoteDataSourceImpl
     required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
+    double? altitude,
+    double? locationAccuracy,
+    bool locationMocked = false,
   }) async {
     final running = _inFlight[photoId];
     if (running != null) return running;
@@ -489,6 +495,9 @@ class PhotoPermissionRemoteDataSourceImpl
       timeTrusted: timeTrusted,
       watermarkFailed: watermarkFailed,
       photoId: photoId,
+      altitude: altitude,
+      locationAccuracy: locationAccuracy,
+      locationMocked: locationMocked,
     );
     _inFlight[photoId] = upload;
     try {
@@ -516,6 +525,9 @@ class PhotoPermissionRemoteDataSourceImpl
     required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
+    double? altitude,
+    double? locationAccuracy,
+    bool locationMocked = false,
   }) async {
     try {
       // TAS-554: the same name on every try (storage.rules wants
@@ -596,6 +608,9 @@ class PhotoPermissionRemoteDataSourceImpl
             legacyUrl: legacyUrl,
             timeTrusted: timeTrusted,
             watermarkFailed: watermarkFailed,
+            altitude: altitude,
+            locationAccuracy: locationAccuracy,
+            locationMocked: locationMocked,
           ),
         );
       } on FirebaseException catch (e) {
@@ -1229,6 +1244,9 @@ Map<String, dynamic> capturedPhotoWriteData(
   String? legacyUrl,
   required bool timeTrusted,
   bool watermarkFailed = false,
+  double? altitude,
+  double? locationAccuracy,
+  bool locationMocked = false,
 }) {
   final data = model.toFirestore();
   if (legacyUrl != null && legacyUrl.isNotEmpty) data['photoUrl'] = legacyUrl;
@@ -1236,5 +1254,11 @@ Map<String, dynamic> capturedPhotoWriteData(
   data['capturedAt'] = FieldValue.serverTimestamp();
   data['timeTrusted'] = timeTrusted;
   if (watermarkFailed) data['watermarkFailed'] = true;
+  // TAS-1149: beside `location`, only when the phone gave them.
+  if (data.containsKey('location')) {
+    if (altitude != null) data['altitude'] = altitude;
+    if (locationAccuracy != null) data['locationAccuracy'] = locationAccuracy;
+    if (locationMocked) data['locationMocked'] = true;
+  }
   return data;
 }

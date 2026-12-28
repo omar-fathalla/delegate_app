@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_geo.dart';
 import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
@@ -764,8 +765,6 @@ void main() {
               ),
           ],
           comment: '',
-          latitude: 0,
-          longitude: 0,
         );
 
     test('one uploaded, one failed -> success with the failed file', () async {
@@ -823,7 +822,19 @@ void main() {
       delegateName: 'D',
       shots: [
         // TAS-556: one trusted capture time and one not.
-        PhotoShot(file: File('a.jpg'), capturedAt: t1, timeTrusted: true),
+        PhotoShot(
+          file: File('a.jpg'),
+          capturedAt: t1,
+          timeTrusted: true,
+          // TAS-1149: one photo with a position and one without.
+          geo: const PhotoGeo(
+            latitude: 30.1,
+            longitude: 31.2,
+            altitude: 20,
+            accuracy: 8,
+            isMocked: true,
+          ),
+        ),
         PhotoShot(
           file: File('b.jpg'),
           capturedAt: t2,
@@ -832,8 +843,6 @@ void main() {
         ),
       ],
       comment: '',
-      latitude: 0,
-      longitude: 0,
     );
 
     test('online: each upload gets its own capture time and flag', () async {
@@ -848,6 +857,14 @@ void main() {
       expect(sent.map((p) => p.capturedAt), [t1, t2]);
       expect(sent.map((p) => p.watermarkFailed), [false, true]);
       expect(sent.map((p) => p.timeTrusted), [true, false], reason: 'TAS-556');
+      // TAS-1149: each upload and each queue row has its own position.
+      expect(sent.map((p) => (p.latitude, p.longitude)), [
+        (30.1, 31.2),
+        (0, 0),
+      ]);
+      expect(sent.map((p) => p.altitude), [20, null]);
+      expect(sent.map((p) => p.locationAccuracy), [8, null]);
+      expect(sent.map((p) => p.locationMocked), [true, false]);
       expect(queue.rows, isEmpty);
     });
 
@@ -868,6 +885,12 @@ void main() {
           t2.millisecondsSinceEpoch,
         ]);
         expect(queue.rows.map((r) => r['watermarkFailed']), [0, 1]);
+        // TAS-1149
+        expect(queue.rows.map((r) => r['latitude']), [30.1, null]);
+        expect(queue.rows.map((r) => r['longitude']), [31.2, null]);
+        expect(queue.rows.map((r) => r['altitude']), [20, null]);
+        expect(queue.rows.map((r) => r['locationAccuracy']), [8, null]);
+        expect(queue.rows.map((r) => r['locationMocked']), [1, 0]);
         expect(queue.rows.map((r) => r['timeTrusted']), [
           1,
           0,

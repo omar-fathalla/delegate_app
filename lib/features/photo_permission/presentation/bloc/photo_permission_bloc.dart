@@ -3,6 +3,7 @@ import 'package:delegate_app/features/photo_permission/domain/photo_permission_f
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_geo.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:bloc/bloc.dart';
@@ -709,8 +710,11 @@ class PhotoPermissionBloc
         delegateName: event.delegateName,
         imageFile: file,
         comment: event.comment,
-        latitude: event.latitude,
-        longitude: event.longitude,
+        latitude: shot.geo?.latitude ?? 0.0,
+        longitude: shot.geo?.longitude ?? 0.0,
+        altitude: shot.geo?.altitude,
+        locationAccuracy: shot.geo?.accuracy,
+        locationMocked: shot.geo?.isMocked ?? false,
         capturedAt: shot.capturedAt,
         timeTrusted: shot.timeTrusted,
         watermarkFailed: shot.watermarkFailed,
@@ -742,8 +746,12 @@ class PhotoPermissionBloc
           'delegateName': event.delegateName,
           'imagePath': queuedPath,
           'comment': event.comment,
-          'latitude': event.latitude,
-          'longitude': event.longitude,
+          // TAS-1149: each photo's own position (null = none).
+          'latitude': shot.geo?.latitude,
+          'longitude': shot.geo?.longitude,
+          'altitude': shot.geo?.altitude,
+          'locationAccuracy': shot.geo?.accuracy,
+          'locationMocked': (shot.geo?.isMocked ?? false) ? 1 : 0,
           'timestamp': now,
           // TAS-537: the upload later writes these, not the queue time.
           'capturedAtMs': shot.capturedAt.millisecondsSinceEpoch,

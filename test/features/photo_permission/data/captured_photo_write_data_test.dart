@@ -106,4 +106,48 @@ void main() {
       }
     }
   });
+
+  // TAS-1149: the position's details go beside `location`; with no position
+  // there is no `location` at all (never 0,0).
+  test('position details are written only with a position', () {
+    final at = capturedPhotoWriteData(
+      model,
+      timeTrusted: true,
+      altitude: 21.5,
+      locationAccuracy: 7,
+      locationMocked: true,
+    );
+    expect(at['location'], isA<GeoPoint>());
+    expect(at['altitude'], 21.5);
+    expect(at['locationAccuracy'], 7);
+    expect(at['locationMocked'], isTrue);
+    expect(
+      capturedPhotoWriteData(model, timeTrusted: true).keys,
+      isNot(contains('locationMocked')),
+    );
+
+    final none = capturedPhotoWriteData(
+      CapturedPhotoModel(
+        uid: 'ph3',
+        permissionId: 'p1',
+        organizationUID: 'org_a',
+        companyUID: 'co_1',
+        branchId: 'b1',
+        branchName: 'Fake branch',
+        delegateUID: 'd1',
+        delegateName: 'Fake',
+        photoUrl: 'x',
+        comment: '',
+        latitude: 0,
+        longitude: 0,
+        capturedAt: deviceTime,
+      ),
+      timeTrusted: true,
+      altitude: 1,
+      locationAccuracy: 1,
+    );
+    for (final k in ['location', 'altitude', 'locationAccuracy']) {
+      expect(none.containsKey(k), isFalse, reason: k);
+    }
+  });
 }

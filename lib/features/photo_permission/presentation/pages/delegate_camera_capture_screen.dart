@@ -11,7 +11,11 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:delegate_app/features/consent/employee_consent_screen.dart';
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,10 +24,13 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/services/trusted_time_anchor.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
+import '../../data/services/photo_location_service.dart';
 import '../../data/services/photo_watermark.dart';
+import '../widgets/photo_stamp_location_card.dart';
 import '../widgets/sync_status_banner.dart';
 import '../widgets/captured_photo_full_screen_viewer.dart';
 import '../bloc/photo_permission_bloc.dart';
+import '../../domain/entities/photo_geo.dart';
 import '../../domain/entities/photo_permission.dart';
 import '../../domain/entities/photo_permission_departments.dart';
 import '../widgets/photo_request_branches.dart';
@@ -50,8 +57,17 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
     File original, {
     required String branchName,
     required DateTime capturedAt,
+    PhotoGeo? geo,
+    PhotoStampPlace? place,
   })?
   stampPhoto;
+
+  /// TAS-1149: the phone's position and address; tests pass their own.
+  final PhotoLocationReader? locationReader;
+
+  /// Test hook: the small map of the stamp.
+  @visibleForTesting
+  final Widget Function(PhotoGeo at)? stampMapBuilder;
 
   const DelegateCameraCaptureScreen({
     super.key,
@@ -61,6 +77,8 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
     this.photoClock,
     this.pickPhoto,
     this.stampPhoto,
+    this.locationReader,
+    this.stampMapBuilder,
   });
 
   @override
@@ -116,6 +134,88 @@ class _DelegateCameraCaptureScreenState
   final List<_StampedShot> _shots = [];
   List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
   bool _isStamping = false;
+
+  /// TAS-1149: the last position read, and the address and map around it.
+  late final PhotoLocationReader _location =
+      widget.locationReader ?? PhotoLocationReader();
+  PhotoGeo? _geo;
+  PhotoStampPlace? _place;
+  bool _locating = false;
+
+  /// The photos are on their way: their files must not change any more.
+  bool _sending = false;
+
+  /// Reads the position (null: none, the photo is still taken). A delegate
+  /// who did not agree to the use of the location is never located.
+  Future<PhotoGeo?> _readGeo({bool force = false}) async {
+    if (consentAppliesTo(widget.delegate) &&
+        !EmployeeConsentGate.allowsTracking()) {
+      return null;
+    }
+    if (mounted) setState(() => _locating = true);
+    final geo = await _location.read(force: force);
+    if (!mounted) return geo;
+    setState(() {
+      _locating = false;
+      _geo = geo;
+    });
+    if (geo != null && !geo.isMocked) unawaited(_loadPlace(geo));
+    return geo;
+  }
+
+  Future<void> _loadPlace(PhotoGeo geo) async {
+    final known = _place;
+    if (known == null || !known.covers(geo)) {
+      setState(() => _place = PhotoStampPlace(at: geo));
+    } else if (known.address != null) {
+      return;
+    }
+    final address = await _location.address(geo);
+    if (address != null) _addToPlace(geo, address: address);
+  }
+
+  void _addToPlace(PhotoGeo at, {String? address, Uint8List? map}) {
+    final place = _place;
+    if (!mounted || place == null || !place.covers(at)) return;
+    setState(() => _place = place.copyWith(address: address, map: map));
+    unawaited(_refreshStamps());
+  }
+
+  /// The address and map for [geo], if they are known.
+  PhotoStampPlace? _placeFor(PhotoGeo? geo, [PhotoStampPlace? had]) {
+    final place = _place;
+    if (geo == null || geo.isMocked) return null;
+    if (place == null || !place.covers(geo) || !place.addsTo(had)) return had;
+    return place.copyWith(address: had?.address, map: had?.map);
+  }
+
+  /// Stamps again the photos taken before the address or the map arrived.
+  Future<void> _refreshStamps() async {
+    bool stale(_StampedShot s) =>
+        !identical(_placeFor(s.geo, s.place), s.place);
+    if (_isStamping || _sending || !mounted || !_shots.any(stale)) return;
+    setState(() => _isStamping = true);
+    for (var i = 0; i < _shots.length; i++) {
+      final shot = _shots[i];
+      if (!stale(shot)) continue;
+      final updated = await _stampAgain(shot, shot.branchName);
+      if (!mounted) return;
+      if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
+    }
+    if (mounted) setState(() => _isStamping = false);
+  }
+
+  /// The same photo, time and position, with [branchName] and whatever is
+  /// known about the place by now.
+  Future<_StampedShot> _stampAgain(_StampedShot shot, String branchName) =>
+      _stamp(
+        shot.original,
+        shot.takenAt,
+        branchName,
+        timeTrusted: shot.timeTrusted,
+        geo: shot.geo,
+        place: _placeFor(shot.geo, shot.place),
+      );
 
   /// TAS-610: photos, a photo being stamped, or a typed note not sent yet.
   bool get _hasUnsentWork =>
@@ -191,6 +291,7 @@ class _DelegateCameraCaptureScreenState
     }
     _loadOrganizationBranches();
     _loadOngoingPermissions();
+    unawaited(_readGeo()); // TAS-1149: ready before the first photo
     // TAS-613: registered last, so a screen whose initState threw (and is
     // never disposed) is not left in the list.
     DelegateCameraCaptureScreen._open.add(this);
@@ -262,11 +363,18 @@ class _DelegateCameraCaptureScreenState
         final reading = (widget.photoClock ?? photoTakenAtNow)();
         final original = File(photo.path);
         setState(() => _isStamping = true);
+        // A permission question left open must not hold the photo.
+        final geo = await _readGeo().timeout(
+          const Duration(seconds: 12),
+          onTimeout: () => null,
+        );
         final shot = await _stamp(
           original,
           reading.at,
           branchName,
           timeTrusted: reading.trusted,
+          geo: geo,
+          place: _placeFor(geo),
         );
         if (!mounted) return;
         setState(() {
@@ -278,6 +386,7 @@ class _DelegateCameraCaptureScreenState
             _shots[_selectedPhotoIndex] = shot;
           }
         });
+        unawaited(_refreshStamps());
       }
     } catch (e, st) {
       if (mounted) setState(() => _isStamping = false);
@@ -317,6 +426,8 @@ class _DelegateCameraCaptureScreenState
     DateTime takenAt,
     String branchName, {
     required bool timeTrusted,
+    PhotoGeo? geo,
+    PhotoStampPlace? place,
   }) async {
     final display = BranchDisplayCache.instance.displayName(
       branchName,
@@ -327,6 +438,8 @@ class _DelegateCameraCaptureScreenState
         original,
         branchName: display,
         capturedAt: SubscriptionCycleHelper.cairoTime(takenAt),
+        geo: geo,
+        place: place,
       );
       return _StampedShot(
         original,
@@ -334,6 +447,8 @@ class _DelegateCameraCaptureScreenState
         stamped,
         branchName,
         timeTrusted: timeTrusted,
+        geo: geo,
+        place: place,
       );
     } catch (e) {
       debugPrint('TAS-302: photo stamp failed: $e');
@@ -347,6 +462,8 @@ class _DelegateCameraCaptureScreenState
         branchName,
         timeTrusted: timeTrusted,
         watermarkFailed: true,
+        geo: geo,
+        place: place,
       );
     }
   }
@@ -360,12 +477,7 @@ class _DelegateCameraCaptureScreenState
     for (var i = 0; i < _shots.length; i++) {
       final shot = _shots[i];
       if (shot.branchName == branchName) continue;
-      final updated = await _stamp(
-        shot.original,
-        shot.takenAt,
-        branchName,
-        timeTrusted: shot.timeTrusted,
-      );
+      final updated = await _stampAgain(shot, branchName);
       if (!mounted) return;
       if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
     }
@@ -423,6 +535,7 @@ class _DelegateCameraCaptureScreenState
                 ? state.failedFiles.map((f) => f.path).toSet()
                 : const <String>{};
             setState(() {
+              _sending = false;
               _shots.removeWhere((s) => !failed.contains(s.stamped.path));
               _selectedPhotoIndex = 0;
               if (failed.isEmpty) _commentController.clear();
@@ -439,6 +552,7 @@ class _DelegateCameraCaptureScreenState
           } else if (state is PhotoPermissionError) {
             final problem = state.problem;
             if (problem != null) {
+              _sending = false; // the batch failed; the photos are still here
               // TAS-467: the delegate's message, nothing retries here.
               showDelegateMessage(
                 context,
@@ -797,6 +911,17 @@ class _DelegateCameraCaptureScreenState
     }
 
     final branchName = branch.value;
+    final locationCard = Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.md),
+      child: PhotoStampLocationCard(
+        loading: _locating,
+        geo: _geo,
+        place: _placeFor(_geo),
+        onMap: (at, picture) => _addToPlace(at, map: picture),
+        onRetry: () => unawaited(_readGeo(force: true)),
+        mapBuilder: widget.stampMapBuilder,
+      ),
+    );
     Widget addTile({bool big = false}) => Card.outlined(
       key: Key(big ? 'capture_first_photo' : 'capture_add_photo'),
       margin: EdgeInsets.zero,
@@ -844,6 +969,7 @@ class _DelegateCameraCaptureScreenState
 
     if (_shots.isEmpty) {
       return [
+        locationCard,
         if (_isStamping)
           const Skeleton(height: 180, radius: TashilRadius.large)
         else
@@ -855,6 +981,7 @@ class _DelegateCameraCaptureScreenState
     final singleUploading = state is PhotoPermissionUploadInProgress;
 
     return [
+      locationCard,
       GridView.count(
         key: const Key('capture_grid'),
         crossAxisCount: 3,
@@ -959,8 +1086,12 @@ class _DelegateCameraCaptureScreenState
       return;
     }
     // TAS-302: every uploaded photo must carry the branch it is sent for.
+    _sending = true;
     await _restampForBranch(branch.value);
-    if (!context.mounted || _capturedPhotos.isEmpty) return;
+    if (!context.mounted || _capturedPhotos.isEmpty) {
+      _sending = false;
+      return;
+    }
     final uploaderName = widget.delegate.role == UserRole.admin
         ? l10n.nameCompanySupervisor(_chain.fullName)
         : _chain.fullName;
@@ -988,11 +1119,10 @@ class _DelegateCameraCaptureScreenState
               capturedAt: s.takenAt,
               timeTrusted: s.timeTrusted,
               watermarkFailed: s.watermarkFailed,
+              geo: s.geo,
             ),
         ],
         comment: _commentController.text,
-        latitude: 0.0,
-        longitude: 0.0,
       ),
     );
   }
@@ -1031,6 +1161,11 @@ class _StampedShot {
   /// TAS-556: [takenAt] came from the server's clock (written as
   /// `timeTrusted`). Kept when the shot is re-stamped for another branch.
   final bool timeTrusted;
+
+  /// TAS-1149: where the photo was taken (null: no position) and the address
+  /// and map its stamp carries. Kept when it is stamped again.
+  final PhotoGeo? geo;
+  final PhotoStampPlace? place;
   const _StampedShot(
     this.original,
     this.takenAt,
@@ -1038,5 +1173,7 @@ class _StampedShot {
     this.branchName, {
     required this.timeTrusted,
     this.watermarkFailed = false,
+    this.geo,
+    this.place,
   });
 }

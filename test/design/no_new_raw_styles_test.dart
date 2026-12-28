@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _fontSizeBaseline =
     803; // TAS-404/433/438, TAS-600, TAS-601, TAS-602, TAS-603, TAS-604, TAS-605, TAS-804, TAS-810, TAS-746, TAS-989, TAS-937, TAS-958, TAS-966, TAS-1058, TAS-1059, TAS-1099, TAS-1100, TAS-1132
 const _hexColorBaseline =
-    125; // TAS-411, TAS-600, TAS-601, TAS-602, TAS-605, TAS-804, TAS-958, TAS-956, TAS-1099, TAS-1132
+    122; // TAS-1149, TAS-411, TAS-600, TAS-601, TAS-602, TAS-605, TAS-804, TAS-958, TAS-956, TAS-1099, TAS-1132
 
 void main() {
   final fontSize = RegExp(r'\bfontSize\s*:');

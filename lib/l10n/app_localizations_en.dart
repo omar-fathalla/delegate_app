@@ -699,7 +699,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get employeeConsentBody =>
-      'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.';
+      'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Field photos you take are saved with the branch, your GPS location, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.';
 
   @override
   String get employeeConsentBox1 =>
@@ -2050,6 +2050,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String capturePermissionUntil(String date) {
     return 'Permission valid until $date';
   }
+
+  @override
+  String get photoStampLocating => 'Finding your location…';
+
+  @override
+  String get photoStampReady => 'This location goes on the photo';
+
+  @override
+  String get photoStampNoLocation => 'Location not available';
+
+  @override
+  String get photoStampNoLocationHint =>
+      'The photo is saved without a location. Check that GPS and the location permission are on.';
+
+  @override
+  String get photoStampMocked =>
+      'Location not trusted (mock location). The photo will say so';
+
+  @override
+  String get photoStampRetry => 'Find location again';
 
   @override
   String get captureTapToReview =>

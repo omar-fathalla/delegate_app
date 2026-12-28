@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Version of the consent text (ARB keys `employeeConsent*`). Raise it when
 /// the text changes (for example after the lawyer's review): every delegate
 /// sees the screen again.
-const String kEmployeeConsentVersion = '2026-12-v1';
+const String kEmployeeConsentVersion = '2026-12-v2';
 
 const String kEmployeeConsentsCollection = 'employee_consents';
 
