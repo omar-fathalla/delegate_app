@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:delegate_app/features/photo_permission/presentation/widgets/photo_stamp_location_card.dart';
+import 'package:image/image.dart' as img;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
@@ -94,6 +97,8 @@ Branch _b(String id, String name) => Branch(
   organizationUID: 'seed-fake-org',
 );
 
+final Uint8List _png = img.encodePng(img.Image(width: 4, height: 4));
+
 class _FakeLocation extends PhotoLocationReader {
   _FakeLocation(this.next);
   PhotoGeo? next;
@@ -118,8 +123,11 @@ void main() {
   late _MockPhotoBloc bloc;
   late List<({PhotoGeo? geo, PhotoStampPlace? place, DateTime at})> stamps;
 
+  Completer<void>? hold;
+
   Future<void> open(WidgetTester t, _FakeLocation location) async {
     stamps = [];
+    hold = null;
     bloc = _MockPhotoBloc();
     whenListen(
       bloc,
@@ -158,6 +166,7 @@ void main() {
                   place,
                 }) async {
                   stamps.add((geo: geo, place: place, at: capturedAt));
+                  await hold?.future;
                   return File('seed-fake-shot_${stamps.length}.jpg');
                 },
           ),
@@ -196,6 +205,32 @@ void main() {
     final shot = await send(t);
     expect(shot.geo, here);
     expect(shot.file.path, 'seed-fake-shot_2.jpg');
+  });
+
+  testWidgets('a map that arrives while re-stamping is added too', (t) async {
+    final location = _FakeLocation(here);
+    await open(t, location);
+    await t.tap(find.byKey(const Key('capture_first_photo')));
+    await t.pumpAndSettle();
+    final card = t.widget<PhotoStampLocationCard>(
+      find.byType(PhotoStampLocationCard),
+    );
+    hold = Completer();
+    location.addressReady.complete('Fake Street');
+    await t.pump();
+    await t.pump();
+    expect(stamps, hasLength(2), reason: 'the address pass is running');
+    card.onMap(here, _png);
+    await t.pump();
+    expect(stamps, hasLength(2), reason: 'one re-stamp at a time');
+    final running = hold!;
+    hold = null;
+    running.complete();
+    await t.pumpAndSettle();
+    expect(stamps, hasLength(3));
+    expect(stamps.last.place?.address, 'Fake Street');
+    expect(stamps.last.place?.map, _png);
+    expect((await send(t)).file.path, 'seed-fake-shot_3.jpg');
   });
 
   testWidgets('photos already being sent are not stamped again', (t) async {

@@ -103,19 +103,20 @@ class PhotoLocationReader {
         return Future.value(last);
       }
     }
-    return _running ??= _read()
-        .then((geo) {
-          _failedAt = geo == null ? _now() : null;
-          return geo;
-        })
-        .whenComplete(() => _running = null);
+    return _running ??= _read().whenComplete(() => _running = null);
   }
 
   Future<PhotoGeo?> _read() async {
     try {
       if (!await (_ensurePermission ?? _permitted)()) return null;
+      // Only a search that found nothing holds the next one back: GPS off or
+      // a refused permission answers at once and may change any moment.
+      _failedAt = null;
       final fix = await _fetcher.fetch();
-      if (fix == null) return null;
+      if (fix == null) {
+        _failedAt = _now();
+        return null;
+      }
       final geo = photoGeoOf(fix.position);
       if (geo != null) {
         _last = geo;

@@ -79,17 +79,32 @@ void main() {
     expect(await broken.read(), isNull);
   });
 
-  test('a failure is not retried for 30 s unless asked', () async {
-    var fail = true;
+  test('a search with no fix is not repeated for 30 s unless asked', () async {
+    var none = true;
     final (r, reads) = reader(
-      () async => fail ? throw StateError('gps') : pos(),
+      () async => none ? throw TimeoutException('no fix') : pos(),
     );
     expect(await r.read(), isNull);
-    fail = false;
+    expect(reads(), 2, reason: 'high, then medium accuracy');
+    none = false;
     expect(await r.read(), isNull);
-    expect(reads(), 1);
-    expect(await r.read(force: true), isNotNull);
     expect(reads(), 2);
+    expect(await r.read(force: true), isNotNull);
+  });
+
+  test('GPS switched on after a refusal is used at once', () async {
+    var allowed = false;
+    final r = PhotoLocationReader(
+      fetcher: AttendanceLocationFetcher(
+        getCurrentPosition: (_) async => pos(),
+        now: () => now,
+      ),
+      ensurePermission: () async => allowed,
+      now: () => now,
+    );
+    expect(await r.read(), isNull);
+    allowed = true;
+    expect(await r.read(), isNotNull);
   });
 
   test('mock flag kept; unknown altitude and 0,0 dropped', () {

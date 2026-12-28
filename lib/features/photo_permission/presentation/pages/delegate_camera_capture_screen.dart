@@ -191,18 +191,35 @@ class _DelegateCameraCaptureScreenState
 
   /// Stamps again the photos taken before the address or the map arrived.
   Future<void> _refreshStamps() async {
-    bool stale(_StampedShot s) =>
-        !identical(_placeFor(s.geo, s.place), s.place);
-    if (_isStamping || _sending || !mounted || !_shots.any(stale)) return;
-    setState(() => _isStamping = true);
-    for (var i = 0; i < _shots.length; i++) {
-      final shot = _shots[i];
-      if (!stale(shot)) continue;
-      final updated = await _stampAgain(shot, shot.branchName);
-      if (!mounted) return;
-      if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
-    }
+    if (_isStamping || _sending || !mounted) return;
+    await _restamp();
+  }
+
+  /// Every re-stamp goes through this one loop, so two never work on the
+  /// same photos. It repeats until each photo carries [_stampBranch] (when
+  /// set) and all that is known about its place.
+  Future<void> _restamp() => _restamping ??= _restampLoop().whenComplete(() {
+    _restamping = null;
     if (mounted) setState(() => _isStamping = false);
+  });
+  Future<void>? _restamping;
+  String? _stampBranch;
+
+  Future<void> _restampLoop() async {
+    while (mounted) {
+      final i = _shots.indexWhere(
+        (s) =>
+            s.branchName != (_stampBranch ?? s.branchName) ||
+            !identical(_placeFor(s.geo, s.place), s.place),
+      );
+      if (i < 0) return;
+      final shot = _shots[i];
+      if (!_isStamping) setState(() => _isStamping = true);
+      final updated = await _stampAgain(shot, _stampBranch ?? shot.branchName);
+      // The photo may have been removed or moved meanwhile.
+      final at = _shots.indexOf(shot);
+      if (at >= 0) _shots[at] = updated;
+    }
   }
 
   /// The same photo, time and position, with [branchName] and whatever is
@@ -472,16 +489,8 @@ class _DelegateCameraCaptureScreenState
   /// the branch after taking photos). Capture times stay as they were, and
   /// so does whether each was trusted (TAS-556: no new reading).
   Future<void> _restampForBranch(String branchName) async {
-    if (_shots.every((s) => s.branchName == branchName)) return;
-    setState(() => _isStamping = true);
-    for (var i = 0; i < _shots.length; i++) {
-      final shot = _shots[i];
-      if (shot.branchName == branchName) continue;
-      final updated = await _stampAgain(shot, branchName);
-      if (!mounted) return;
-      if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
-    }
-    if (mounted) setState(() => _isStamping = false);
+    _stampBranch = branchName;
+    await _restamp();
   }
 
   void _removePhotoAt(int index) {
