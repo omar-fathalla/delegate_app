@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:delegate_app/features/photo_permission/data/services/photo_watermark.dart';
-import 'package:delegate_app/features/photo_permission/data/services/photo_location_service.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_geo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -59,7 +58,7 @@ void main() {
       expect(lines(geo: geo, address: 'شارع تجريبي، القاهرة'), [
         'شارع تجريبي، القاهرة',
         'Lat 30.044420°  Long 31.235712°',
-        'الارتفاع 23 م  •  الدقة ±8 م',
+        'الارتفاع تقريبًا 23 م  •  الدقة ±8 م',
         'الاثنين  30/11/2026  4:27 م',
       ]);
     });
@@ -73,13 +72,15 @@ void main() {
       expect(lines(), ['الموقع غير متاح', 'الاثنين  30/11/2026  4:27 م']);
     });
 
-    test('a mocked position is marked and gets no address', () {
+    test('a mocked position is marked, with no coordinates or address', () {
       final out = lines(
         geo: const PhotoGeo(latitude: 1, longitude: 2, isMocked: true),
         address: 'x',
       );
-      expect(out, contains('الموقع غير موثوق (موقع وهمي)'));
-      expect(out, isNot(contains('x')));
+      expect(out, [
+        'الموقع غير موثوق (موقع وهمي)',
+        'الاثنين  30/11/2026  4:27 م',
+      ]);
     });
   });
 
@@ -151,32 +152,6 @@ void main() {
         );
         final decoded = img.decodeJpg(out)!;
         expect(meanLuma(decoded, 275, 285), lessThan(0.6));
-      });
-    });
-
-    // TAS-1149: the map square is on the left, beside the text panel.
-    testWidgets('draws the map picture, and stamps without a broken one', (
-      tester,
-    ) async {
-      await tester.runAsync(() async {
-        const geo = PhotoGeo(latitude: 30, longitude: 31);
-        final green = img.Image(width: 120, height: 120);
-        img.fill(green, color: img.ColorRgb8(0, 200, 0));
-        Future<img.Image> stamp(Uint8List map) async => img.decodeJpg(
-          await PhotoWatermark.stampBytes(
-            Uint8List.fromList(whiteJpeg(600, 800)),
-            branchName: 'فرع',
-            capturedAt: DateTime(2026, 11, 24, 9),
-            geo: geo,
-            place: PhotoStampPlace(at: geo, map: map),
-          ),
-        )!;
-        final withMap = await stamp(img.encodePng(green));
-        final p = withMap.getPixel(40, 760);
-        expect(p.g, greaterThan(150));
-        expect(p.r, lessThan(60));
-        final broken = await stamp(Uint8List.fromList([1, 2, 3]));
-        expect(broken.getPixel(40, 760).luminanceNormalized, lessThan(0.6));
       });
     });
 

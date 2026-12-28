@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:delegate_app/features/attendance/presentation/attendance_location_fetcher.dart';
 import 'package:delegate_app/features/photo_permission/data/services/photo_location_service.dart';
@@ -7,7 +6,6 @@ import 'package:delegate_app/features/photo_permission/domain/entities/photo_geo
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image/image.dart' as img;
 
 /// TAS-1149. Made-up positions only.
 void main() {
@@ -140,7 +138,7 @@ void main() {
 
   test('a place covers photos within 30 m', () {
     const at = PhotoGeo(latitude: 30, longitude: 31);
-    const place = PhotoStampPlace(at: at);
+    const place = PhotoStampPlace(at: at, address: 'x');
     expect(
       place.covers(const PhotoGeo(latitude: 30.0002, longitude: 31)),
       isTrue,
@@ -151,25 +149,16 @@ void main() {
     );
   });
 
-  test('a map with no tiles is blank, a drawn one is not', () async {
-    Uint8List png(int Function(int x, int y) grey) {
-      final i = img.Image(width: 90, height: 90);
-      for (final p in i) {
-        final g = grey(p.x, p.y);
-        p.setRgb(g, g, g);
-      }
-      return img.encodePng(i);
-    }
-
-    // Flat, with a logo in a corner.
-    expect(
-      await isBlankMapPicture(png((x, y) => x < 30 && y > 80 ? 40 : 230)),
-      isTrue,
+  test('only a real position within 100 m names a place', () {
+    PhotoGeo at(double? accuracy, {bool mocked = false}) => PhotoGeo(
+      latitude: 30,
+      longitude: 31,
+      accuracy: accuracy,
+      isMocked: mocked,
     );
-    expect(
-      await isBlankMapPicture(png((x, y) => (x * 7 + y * 13) % 256)),
-      isFalse,
-    );
-    expect(await isBlankMapPicture(Uint8List.fromList([1, 2])), isTrue);
+    expect(at(100).isPrecise, isTrue);
+    expect(at(101).isPrecise, isFalse);
+    expect(at(null).isPrecise, isFalse);
+    expect(at(5, mocked: true).isPrecise, isFalse);
   });
 }

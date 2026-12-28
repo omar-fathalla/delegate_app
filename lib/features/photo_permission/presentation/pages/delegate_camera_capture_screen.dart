@@ -13,7 +13,6 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:delegate_app/features/consent/employee_consent_screen.dart';
 import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -65,10 +64,6 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
   /// TAS-1149: the phone's position and address; tests pass their own.
   final PhotoLocationReader? locationReader;
 
-  /// Test hook: the small map of the stamp.
-  @visibleForTesting
-  final Widget Function(PhotoGeo at)? stampMapBuilder;
-
   const DelegateCameraCaptureScreen({
     super.key,
     required this.delegate,
@@ -78,7 +73,6 @@ class DelegateCameraCaptureScreen extends StatefulWidget {
     this.pickPhoto,
     this.stampPhoto,
     this.locationReader,
-    this.stampMapBuilder,
   });
 
   @override
@@ -135,7 +129,7 @@ class _DelegateCameraCaptureScreenState
   List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
   bool _isStamping = false;
 
-  /// TAS-1149: the last position read, and the address and map around it.
+  /// TAS-1149: the last position read, and the address around it.
   late final PhotoLocationReader _location =
       widget.locationReader ?? PhotoLocationReader();
   PhotoGeo? _geo;
@@ -159,37 +153,26 @@ class _DelegateCameraCaptureScreenState
       _locating = false;
       _geo = geo;
     });
-    if (geo != null && !geo.isMocked) unawaited(_loadPlace(geo));
+    if (geo != null && geo.isPrecise) unawaited(_loadPlace(geo));
     return geo;
   }
 
   Future<void> _loadPlace(PhotoGeo geo) async {
-    final known = _place;
-    if (known == null || !known.covers(geo)) {
-      setState(() => _place = PhotoStampPlace(at: geo));
-    } else if (known.address != null) {
-      return;
-    }
+    if (_place?.covers(geo) ?? false) return;
     final address = await _location.address(geo);
-    if (address != null) _addToPlace(geo, address: address);
-  }
-
-  void _addToPlace(PhotoGeo at, {String? address, Uint8List? map}) {
-    final place = _place;
-    if (!mounted || place == null || !place.covers(at)) return;
-    setState(() => _place = place.copyWith(address: address, map: map));
+    if (address == null || !mounted) return;
+    setState(() => _place = PhotoStampPlace(at: geo, address: address));
     unawaited(_refreshStamps());
   }
 
-  /// The address and map for [geo], if they are known.
+  /// The address for [geo], if it is known. A photo that [had] one keeps it.
   PhotoStampPlace? _placeFor(PhotoGeo? geo, [PhotoStampPlace? had]) {
+    if (had != null || geo == null || !geo.isPrecise) return had;
     final place = _place;
-    if (geo == null || geo.isMocked) return null;
-    if (place == null || !place.covers(geo) || !place.addsTo(had)) return had;
-    return place.copyWith(address: had?.address, map: had?.map);
+    return place != null && place.covers(geo) ? place : null;
   }
 
-  /// Stamps again the photos taken before the address or the map arrived.
+  /// Stamps again the photos taken before the address arrived.
   Future<void> _refreshStamps() async {
     if (_isStamping || _sending || !mounted) return;
     await _restamp();
@@ -926,9 +909,7 @@ class _DelegateCameraCaptureScreenState
         loading: _locating,
         geo: _geo,
         place: _placeFor(_geo),
-        onMap: (at, picture) => _addToPlace(at, map: picture),
         onRetry: () => unawaited(_readGeo(force: true)),
-        mapBuilder: widget.stampMapBuilder,
       ),
     );
     Widget addTile({bool big = false}) => Card.outlined(
@@ -1172,7 +1153,7 @@ class _StampedShot {
   final bool timeTrusted;
 
   /// TAS-1149: where the photo was taken (null: no position) and the address
-  /// and map its stamp carries. Kept when it is stamped again.
+  /// its stamp carries. Kept when it is stamped again.
   final PhotoGeo? geo;
   final PhotoStampPlace? place;
   const _StampedShot(

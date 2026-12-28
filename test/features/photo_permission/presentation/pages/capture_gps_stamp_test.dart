@@ -1,8 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
-import 'package:delegate_app/features/photo_permission/presentation/widgets/photo_stamp_location_card.dart';
-import 'package:image/image.dart' as img;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
@@ -25,7 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 /// TAS-1149: each photo is stamped and sent with its own position; an address
-/// or map that arrives late is added with the same time and position, never
+/// that arrives late is added with the same time and position, never
 /// after the photos were sent. Fake data only.
 class _MockPhotoBloc
     extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
@@ -97,8 +94,6 @@ Branch _b(String id, String name) => Branch(
   organizationUID: 'seed-fake-org',
 );
 
-final Uint8List _png = img.encodePng(img.Image(width: 4, height: 4));
-
 class _FakeLocation extends PhotoLocationReader {
   _FakeLocation(this.next);
   PhotoGeo? next;
@@ -156,7 +151,6 @@ void main() {
             photoClock: () => TrustedNow(at: takenAt, trusted: true),
             pickPhoto: () async => XFile('seed-fake-shot.jpg'),
             locationReader: location,
-            stampMapBuilder: (_) => const SizedBox(key: Key('fake_map')),
             stampPhoto:
                 (
                   original, {
@@ -189,7 +183,6 @@ void main() {
   ) async {
     final location = _FakeLocation(here);
     await open(t, location);
-    expect(find.byKey(const Key('fake_map')), findsOneWidget);
     await t.tap(find.byKey(const Key('capture_first_photo')));
     await t.pumpAndSettle();
     expect(stamps.single.geo, here);
@@ -207,30 +200,36 @@ void main() {
     expect(shot.file.path, 'seed-fake-shot_2.jpg');
   });
 
-  testWidgets('a map that arrives while re-stamping is added too', (t) async {
+  testWidgets('an address that arrives while a photo is being stamped is added '
+      'after it', (t) async {
     final location = _FakeLocation(here);
     await open(t, location);
+    final running = hold = Completer();
     await t.tap(find.byKey(const Key('capture_first_photo')));
-    await t.pumpAndSettle();
-    final card = t.widget<PhotoStampLocationCard>(
-      find.byType(PhotoStampLocationCard),
-    );
-    hold = Completer();
+    await t.pump();
+    await t.pump();
+    expect(stamps, hasLength(1));
     location.addressReady.complete('Fake Street');
     await t.pump();
-    await t.pump();
-    expect(stamps, hasLength(2), reason: 'the address pass is running');
-    card.onMap(here, _png);
-    await t.pump();
-    expect(stamps, hasLength(2), reason: 'one re-stamp at a time');
-    final running = hold!;
+    expect(stamps, hasLength(1), reason: 'one stamp at a time');
     hold = null;
     running.complete();
     await t.pumpAndSettle();
-    expect(stamps, hasLength(3));
+    expect(stamps, hasLength(2));
     expect(stamps.last.place?.address, 'Fake Street');
-    expect(stamps.last.place?.map, _png);
-    expect((await send(t)).file.path, 'seed-fake-shot_3.jpg');
+    expect((await send(t)).file.path, 'seed-fake-shot_2.jpg');
+  });
+
+  testWidgets('a position worse than 100 m gets no address', (t) async {
+    final location = _FakeLocation(
+      const PhotoGeo(latitude: 30.1, longitude: 31.2, accuracy: 900),
+    );
+    location.addressReady.complete('Fake Street');
+    await open(t, location);
+    await t.tap(find.byKey(const Key('capture_first_photo')));
+    await t.pumpAndSettle();
+    expect(stamps.single.geo?.accuracy, 900);
+    expect(stamps.single.place, isNull);
   });
 
   testWidgets('photos already being sent are not stamped again', (t) async {

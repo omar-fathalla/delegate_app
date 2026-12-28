@@ -5,24 +5,23 @@ import 'package:delegate_app/features/attendance/presentation/attendance_locatio
 import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image/image.dart' as img;
 
 import '../../domain/entities/photo_geo.dart';
 
-/// TAS-1149: what the internet adds to a stamp for one spot: its address and
-/// a small map picture. Either may be missing (no internet, slow network).
+/// TAS-1149: the address of one spot, which needs the internet.
+///
+/// No map picture: the Google Maps Platform terms (3.2.3) do not allow map
+/// images to be stored or shared outside the maps SDK. The photo's details
+/// page draws a live map from the stored position instead.
 @immutable
 class PhotoStampPlace {
-  const PhotoStampPlace({required this.at, this.address, this.map});
+  const PhotoStampPlace({required this.at, required this.address});
 
-  /// The position the address and the map were made for.
+  /// The position the address was looked up for.
   final PhotoGeo at;
-  final String? address;
+  final String address;
 
-  /// PNG / JPEG bytes of the map around [at], no marker on it.
-  final Uint8List? map;
-
-  /// Photos this close share the address and the map.
+  /// Photos this close share the address.
   static const double reuseMeters = 30;
 
   bool covers(PhotoGeo geo) =>
@@ -33,18 +32,6 @@ class PhotoStampPlace {
         geo.longitude,
       ) <=
       reuseMeters;
-
-  /// True when this has something [other] lacks.
-  bool addsTo(PhotoStampPlace? other) =>
-      (address != null && other?.address == null) ||
-      (map != null && other?.map == null);
-
-  PhotoStampPlace copyWith({String? address, Uint8List? map}) =>
-      PhotoStampPlace(
-        at: at,
-        address: address ?? this.address,
-        map: map ?? this.map,
-      );
 }
 
 /// Reads the phone's position for the photo stamp. GPS only, so it works
@@ -73,7 +60,6 @@ class PhotoLocationReader {
 
   /// How long one good reading serves the next photos.
   static const Duration maxAge = Duration(minutes: 2);
-  static const double maxReuseAccuracyMeters = 100;
   static const Duration addressTimeout = Duration(seconds: 6);
 
   PhotoGeo? _last;
@@ -99,7 +85,7 @@ class PhotoLocationReader {
       final age = _now().difference(at);
       if (!age.isNegative &&
           age <= maxAge &&
-          (last.accuracy ?? double.infinity) <= maxReuseAccuracyMeters) {
+          (last.accuracy ?? double.infinity) <= PhotoGeo.preciseMeters) {
         return Future.value(last);
       }
     }
@@ -192,29 +178,4 @@ String? photoAddressOf(Placemark p) {
     parts.add(part);
   }
   return parts.isEmpty ? null : parts.join('، ');
-}
-
-/// True when a map picture has no map in it yet: tiles not loaded (offline)
-/// leave one flat colour and the Google logo.
-Future<bool> isBlankMapPicture(Uint8List bytes) => compute(_isBlank, bytes);
-
-bool _isBlank(Uint8List bytes) {
-  final image = img.decodeImage(bytes);
-  if (image == null) return true;
-  final counts = <int, int>{};
-  var total = 0;
-  for (var y = 0; y < image.height; y += 3) {
-    for (var x = 0; x < image.width; x += 3) {
-      final p = image.getPixel(x, y);
-      final key =
-          ((p.r.toInt() >> 3) << 10) |
-          ((p.g.toInt() >> 3) << 5) |
-          (p.b.toInt() >> 3);
-      counts[key] = (counts[key] ?? 0) + 1;
-      total++;
-    }
-  }
-  if (total == 0) return true;
-  final top = counts.values.toList()..sort((a, b) => b.compareTo(a));
-  return top.take(2).fold<int>(0, (s, c) => s + c) / total > 0.8;
 }

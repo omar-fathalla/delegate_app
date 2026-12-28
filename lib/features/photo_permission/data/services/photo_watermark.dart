@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:delegate_app/core/design/bidi.dart';
@@ -12,7 +11,7 @@ import 'photo_location_service.dart';
 
 /// TAS-302: burns the branch name and the capture date/time into a field
 /// photo. TAS-1149: with the position (coordinates, altitude, accuracy), and
-/// the address and a small map when the phone was online.
+/// the address when the phone was online.
 ///
 /// The stamp is part of the JPEG pixels, so every place that shows, downloads
 /// or shares the uploaded file carries it, with no change on the viewer side.
@@ -100,7 +99,7 @@ class PhotoWatermark {
     'الأحد',
   ];
 
-  /// The lines under the branch name, in order. Address and map need the
+  /// The lines under the branch name, in order. The address needs the
   /// internet; everything else comes from the phone.
   static List<String> detailLines({
     required DateTime capturedAt,
@@ -111,23 +110,24 @@ class PhotoWatermark {
       address!.trim(),
     if (geo == null)
       'الموقع غير متاح'
+    // A faked position is not printed as if it were a place.
+    else if (geo.isMocked)
+      'الموقع غير موثوق (موقع وهمي)'
     else ...[
       Bidi.ltr(formatCoordinates(geo)),
       if (geo.altitude != null || geo.accuracy != null)
         [
           if (geo.altitude != null)
-            'الارتفاع ${Bidi.ltr('${geo.altitude!.round()}')} م',
+            'الارتفاع تقريبًا ${Bidi.ltr('${geo.altitude!.round()}')} م',
           if (geo.accuracy != null)
             'الدقة ${Bidi.ltr('±${geo.accuracy!.ceil()}')} م',
         ].join('  •  '),
-      if (geo.isMocked) 'الموقع غير موثوق (موقع وهمي)',
     ],
     '${_weekdays[capturedAt.weekday - 1]}  ${formatStamp(capturedAt)}',
   ];
 
-  /// The stamp as a picture as wide as the photo: a rounded map square on
-  /// the left (a pin when there is no map) and a dark rounded panel with the
-  /// text beside it. With no position at all, the panel takes the width.
+  /// The stamp as a picture as wide as the photo: a dark rounded panel with
+  /// the text, and a red pin at its left end when there is a position.
   static Future<img.Image> _renderStrip({
     required int width,
     required String branchName,
@@ -139,9 +139,9 @@ class PhotoWatermark {
     final margin = base * 0.7;
     final padding = base * 0.7;
     final radius = Radius.circular(base * 0.5);
-    final minSquare = geo == null ? 0.0 : width * 0.24;
-    final panelLeft = geo == null ? margin : margin + minSquare + margin * 0.6;
-    final maxTextWidth = width - margin - panelLeft - padding * 2;
+    // A pin at the left end when there is a position.
+    final pinSpace = geo == null || geo.isMocked ? 0.0 : base * 2.7;
+    final maxTextWidth = width - (margin + padding) * 2 - pinSpace;
 
     TextPainter painter(String text, FontWeight weight, double size) {
       return TextPainter(
@@ -173,49 +173,26 @@ class PhotoWatermark {
         painter(line, FontWeight.w500, base * 0.85),
     ];
     final textHeight = lines.fold<double>(0, (h, p) => h + p.height);
-    final panelHeight = math.max(textHeight + padding * 2, minSquare);
+    final panelHeight = textHeight + padding * 2;
     final height = (panelHeight + margin).ceil();
-
-    final mapBytes = geo == null || geo.isMocked ? null : place?.map;
-    final map = mapBytes == null ? null : await _decodeMap(mapBytes);
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final panel = Paint()..color = Colors.black.withValues(alpha: 0.6);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTRB(panelLeft, 0, width - margin, panelHeight),
+        Rect.fromLTRB(margin, 0, width - margin, panelHeight),
         radius,
       ),
       panel,
     );
-    if (geo != null) {
-      final square = Rect.fromLTWH(
-        margin,
-        panelHeight - minSquare,
-        minSquare,
-        minSquare,
+    if (geo != null && !geo.isMocked) {
+      final pin = base * 3;
+      _drawPin(
+        canvas,
+        Offset(margin + padding + pin * 0.34, (panelHeight + pin) / 2),
+        pin,
       );
-      final shape = RRect.fromRectAndRadius(square, radius);
-      canvas.save();
-      canvas.clipRRect(shape);
-      if (map != null) {
-        final side = math.min(map.width, map.height).toDouble();
-        canvas.drawImageRect(
-          map,
-          Rect.fromCenter(
-            center: Offset(map.width / 2, map.height / 2),
-            width: side,
-            height: side,
-          ),
-          square,
-          Paint()..filterQuality = FilterQuality.high,
-        );
-      } else {
-        canvas.drawRect(square, panel);
-      }
-      canvas.restore();
-      _drawPin(canvas, square.center, minSquare * 0.3);
     }
     var y = (panelHeight - textHeight) / 2;
     for (final line in lines) {
@@ -226,7 +203,6 @@ class PhotoWatermark {
     final picture = recorder.endRecording();
     final image = await picture.toImage(width, height);
     picture.dispose();
-    map?.dispose();
     try {
       final data = await image.toByteData(
         format: ui.ImageByteFormat.rawStraightRgba,
@@ -243,18 +219,6 @@ class PhotoWatermark {
       );
     } finally {
       image.dispose();
-    }
-  }
-
-  /// A map that cannot be read costs the map, never the stamp.
-  static Future<ui.Image?> _decodeMap(Uint8List bytes) async {
-    try {
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      return frame.image;
-    } catch (_) {
-      return null;
     }
   }
 

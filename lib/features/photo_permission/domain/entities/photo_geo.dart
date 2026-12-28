@@ -24,6 +24,11 @@ class PhotoGeo extends Equatable {
   /// The phone said the position comes from a mock-location app.
   final bool isMocked;
 
+  /// Good enough to name a place: real, and within [preciseMeters].
+  static const double preciseMeters = 100;
+  bool get isPrecise =>
+      !isMocked && (accuracy ?? double.infinity) <= preciseMeters;
+
   @override
   List<Object?> get props => [
     latitude,
