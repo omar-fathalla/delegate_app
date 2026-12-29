@@ -13,6 +13,10 @@
  *
  * --org <chain id> limits the run to one chain (only Fathalla prints cards).
  *
+ * --originals (TAS-1158) fixes the active delegates that are NOT auto-linked
+ * instead. It needs --org, and skips (and counts) a doc whose organizationUID
+ * is another chain: the print list goes by that field, not by the path.
+ *
  * The rollback file lists the paths before anything is written.
  */
 "use strict";
@@ -21,7 +25,7 @@ const fs = require("fs");
 const {PROD_PROJECTS, normalizeProject} = require("./p0-common");
 
 function parseArgs(argv) {
-  const out = {project: "", apply: false, readOnlyProd: false, allowProd: "", rollback: "", org: ""};
+  const out = {project: "", apply: false, readOnlyProd: false, allowProd: "", rollback: "", org: "", originals: false};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") out.apply = true;
@@ -29,6 +33,7 @@ function parseArgs(argv) {
     else if (a === "--project") out.project = normalizeProject(argv[++i]);
     else if (a.startsWith("--allow-prod-project=")) out.allowProd = normalizeProject(a.slice(21));
     else if (a === "--rollback") out.rollback = argv[++i] || "";
+    else if (a === "--originals") out.originals = true;
     else if (a === "--org") {
       out.org = argv[++i] || "";
       if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(out.org)) throw new Error("--org needs a chain id.");
@@ -40,6 +45,7 @@ function parseArgs(argv) {
 function assertSafe(args) {
   const p = args.project;
   if (!p) throw new Error("--project is required (no default project).");
+  if (args.originals && !args.org) throw new Error("--originals needs --org <chain id>.");
   if (args.apply && !args.rollback) throw new Error("--apply needs --rollback <file>.");
   if (PROD_PROJECTS.has(p)) {
     if (args.apply && args.allowProd !== p) throw new Error("Prod writes need --allow-prod-project=<the same prod id>.");
@@ -51,6 +57,7 @@ function assertSafe(args) {
 }
 
 const needsFlag = (d) => d.autoLinked === true && d.isPrinted === undefined;
+const needsFlagOriginal = (d) => d.autoLinked !== true && d.status === "active" && d.isPrinted === undefined;
 const inOrg = (path, org) => !org || path.startsWith(`organizations/${org}/`);
 
 async function main() {
@@ -60,9 +67,11 @@ async function main() {
   const {getFirestore} = require("firebase-admin/firestore");
   initializeApp({projectId: project});
   const db = getFirestore();
-  const snap = await db.collectionGroup("delegates").select("autoLinked", "isPrinted", "status").get();
-  const todo = snap.docs.filter((d) => needsFlag(d.data()) && inOrg(d.ref.path, args.org));
-  const counts = {delegates: snap.size, toFix: todo.length, active: todo.filter((d) => d.data().status === "active").length,
+  const snap = await db.collectionGroup("delegates").select("autoLinked", "isPrinted", "status", "organizationUID").get();
+  const needs = args.originals ? needsFlagOriginal : needsFlag;
+  const found = snap.docs.filter((d) => needs(d.data()) && inOrg(d.ref.path, args.org));
+  const todo = args.originals ? found.filter((d) => d.data().organizationUID === args.org) : found;
+  const counts = {delegates: snap.size, toFix: todo.length, otherChainField: found.length - todo.length, active: todo.filter((d) => d.data().status === "active").length,
     written: 0, changedMeanwhile: 0};
   if (args.apply) {
     fs.writeFileSync(args.rollback, JSON.stringify({project, unset: "isPrinted", paths: todo.map((d) => d.ref.path)}, null, 1), {flag: "wx"});
@@ -76,10 +85,10 @@ async function main() {
       }
     }
   }
-  console.log(JSON.stringify({project, mode: args.apply ? "apply" : "dry-run", org: args.org || "all", counts}, null, 2));
+  console.log(JSON.stringify({project, mode: args.apply ? "apply" : "dry-run", org: args.org || "all", kind: args.originals ? "originals" : "auto-linked", counts}, null, 2));
 }
 
-module.exports = {parseArgs, assertSafe, needsFlag, inOrg};
+module.exports = {parseArgs, assertSafe, needsFlag, needsFlagOriginal, inOrg};
 if (require.main === module) {
   main().catch((e) => {
     console.error(String(e.message || e));

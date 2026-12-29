@@ -1,5 +1,7 @@
 /**
  * Stamps delegateSource on a new (or still-unstamped) nested delegate doc.
+ * Also sets isPrinted: false when a doc becomes active without the field
+ * (TAS-1158), so the card print list finds it.
  * Admin SDK only. Clients cannot write these fields (firestore.rules).
  *
  * Deploy: functions:tashil-mobile-notifications:stampDelegateSource
@@ -18,6 +20,7 @@ import {
   type RequestEvidence,
   type WebCreateEvidence,
 } from "./delegate_source_logic";
+import {needsPrintFlag} from "./delegate_print_flag_logic";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -171,12 +174,41 @@ export async function inferPersonSourceNow(
   return {source: person.source, confidence: person.confidence};
 }
 
+/** Re-reads the doc in a transaction, so a card printed meanwhile stays printed. */
+export async function setPrintFlagIfMissing(
+  db: FirebaseFirestore.Firestore,
+  ref: FirebaseFirestore.DocumentReference,
+): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!needsPrintFlag(undefined, snap.data())) return false;
+    tx.update(ref, {isPrinted: false});
+    return true;
+  });
+}
+
 export const stampDelegateSource = functions.firestore
   .document("organizations/{orgId}/companies/{companyId}/delegates/{delegateId}")
   .onWrite(async (change, context) => {
     if (!change.after.exists) return null;
     const data = change.after.data() || {};
-    if (shouldSkipStamp(data)) return null;
+    // A failure here must not stop the stamp; it is rethrown at the end.
+    let printFlagError: unknown = null;
+    if (needsPrintFlag(change.before.data(), data)) {
+      try {
+        await setPrintFlagIfMissing(getFirestore(), change.after.ref);
+      } catch (e) {
+        printFlagError = e;
+        functions.logger.error("stampDelegateSource print flag failed", {
+          path: change.after.ref.path,
+          message: String(e),
+        });
+      }
+    }
+    if (shouldSkipStamp(data)) {
+      if (printFlagError) throw printFlagError;
+      return null;
+    }
     try {
       await stampIfMissing(change.after.ref, data, context.params.delegateId);
     } catch (e) {
@@ -186,5 +218,6 @@ export const stampDelegateSource = functions.firestore
       });
       throw e;
     }
+    if (printFlagError) throw printFlagError;
     return null;
   });
