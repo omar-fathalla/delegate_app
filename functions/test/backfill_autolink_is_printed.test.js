@@ -33,3 +33,14 @@ test("TAS-1154 backfill: --org limits the run to one chain", () => {
     assert.throws(() => B.parseArgs(bad), /--org/);
   }
 });
+
+test("TAS-1158 backfill: --originals takes active originals only, and one chain only", () => {
+  assert.equal(B.needsFlagOriginal({status: "active"}), true);
+  for (const d of [{status: "pending"}, {status: "active", autoLinked: true},
+    {status: "active", isPrinted: true}, {status: "active", isPrinted: false}]) {
+    assert.equal(B.needsFlagOriginal(d), false);
+  }
+  const args = ["--project", "tashil-dev", "--originals"];
+  assert.throws(() => B.assertSafe(B.parseArgs(args)), /--org/);
+  assert.equal(B.assertSafe(B.parseArgs([...args, "--org", "orgA"])), "tashil-dev");
+});
