@@ -290,6 +290,9 @@ export function buildAutoLinkedCopy(opts: {
   out.autoLinked = true;
   out.autoLinkedFromOrganizationUID = opts.source.orgId;
   out.autoLinkReason = "company_chain";
+  // TAS-1154: this chain has not printed its card yet. The print list filters
+  // isPrinted == false, which never matches a missing field.
+  out.isPrinted = false;
   return out;
 }
 
