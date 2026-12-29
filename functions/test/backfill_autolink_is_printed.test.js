@@ -21,3 +21,15 @@ test("TAS-1154 backfill: guards", () => {
   assert.throws(() => safe("--project", prod, "--apply", "--rollback", "x"));
   assert.equal(safe("--project", prod, "--read-only-prod"), prod);
 });
+
+test("TAS-1154 backfill: --org limits the run to one chain", () => {
+  const path = "organizations/orgA/companies/c1/delegates/d1";
+  assert.equal(B.inOrg(path, ""), true);
+  assert.equal(B.inOrg(path, "orgA"), true);
+  assert.equal(B.inOrg(path, "org"), false);
+  assert.equal(B.inOrg(path, "orgB"), false);
+  assert.equal(B.parseArgs(["--org", "orgA"]).org, "orgA");
+  for (const bad of [["--org"], ["--org", "--apply"], ["--org", "a/b"]]) {
+    assert.throws(() => B.parseArgs(bad), /--org/);
+  }
+});
