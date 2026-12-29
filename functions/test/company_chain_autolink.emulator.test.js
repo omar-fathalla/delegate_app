@@ -38,6 +38,10 @@ test("new copies and their siblings get Promoter; a fully linked delegate is lef
   }
 
   const res = await reconcileCompanyChainLinks(db, co);
+  // TAS-1154: the exact filter of the card print list finds the new copy.
+  const printList = await db.collection(`organizations/tas489-b/companies/${co}/delegates`)
+    .where("status", "==", "active").where("isPrinted", "==", false).get();
+  assert.deepEqual(printList.docs.map((d) => d.id), ["tas489-d1"]);
   assert.equal(res.created, 1, JSON.stringify(res));
 
   const get = async (org, uid) => (await db.doc(`organizations/${org}/companies/${co}/delegates/${uid}`).get()).data();

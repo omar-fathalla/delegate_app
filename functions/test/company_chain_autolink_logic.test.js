@@ -93,6 +93,13 @@ test("built copy: chain fields, plain position, autoLinked, no device binding", 
   assert.equal(d.fullName, "مندوب تجريبي");
 });
 
+test("built copy starts as not printed, even when the source chain printed its card (TAS-1154)", () => {
+  for (const isPrinted of [undefined, false, true]) {
+    const src = copy("A", {status: "active", organizationName: "سلسلة أ", isPrinted});
+    assert.equal(L.buildAutoLinkedCopy({source: src, chain: chains[1], allNames: ["سلسلة ب"]}).isPrinted, false);
+  }
+});
+
 test("plain position (TAS-234 / TAS-489): always Promoter, never Supervisor", () => {
   assert.equal(L.plainPosition(), "Promoter");
   // A new copy cloned from a Supervisor source is written as Promoter.
