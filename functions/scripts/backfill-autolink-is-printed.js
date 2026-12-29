@@ -11,6 +11,8 @@
  *   node scripts/backfill-autolink-is-printed.js --project <prod> --apply \
  *     --allow-prod-project=<prod> --rollback ./rb.json
  *
+ * --org <chain id> limits the run to one chain (only Fathalla prints cards).
+ *
  * The rollback file lists the paths before anything is written.
  */
 "use strict";
@@ -19,7 +21,7 @@ const fs = require("fs");
 const {PROD_PROJECTS, normalizeProject} = require("./p0-common");
 
 function parseArgs(argv) {
-  const out = {project: "", apply: false, readOnlyProd: false, allowProd: "", rollback: ""};
+  const out = {project: "", apply: false, readOnlyProd: false, allowProd: "", rollback: "", org: ""};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") out.apply = true;
@@ -27,7 +29,10 @@ function parseArgs(argv) {
     else if (a === "--project") out.project = normalizeProject(argv[++i]);
     else if (a.startsWith("--allow-prod-project=")) out.allowProd = normalizeProject(a.slice(21));
     else if (a === "--rollback") out.rollback = argv[++i] || "";
-    else throw new Error(`Unknown argument: ${a}`);
+    else if (a === "--org") {
+      out.org = argv[++i] || "";
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(out.org)) throw new Error("--org needs a chain id.");
+    } else throw new Error(`Unknown argument: ${a}`);
   }
   return out;
 }
@@ -46,6 +51,7 @@ function assertSafe(args) {
 }
 
 const needsFlag = (d) => d.autoLinked === true && d.isPrinted === undefined;
+const inOrg = (path, org) => !org || path.startsWith(`organizations/${org}/`);
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
@@ -55,7 +61,7 @@ async function main() {
   initializeApp({projectId: project});
   const db = getFirestore();
   const snap = await db.collectionGroup("delegates").select("autoLinked", "isPrinted", "status").get();
-  const todo = snap.docs.filter((d) => needsFlag(d.data()));
+  const todo = snap.docs.filter((d) => needsFlag(d.data()) && inOrg(d.ref.path, args.org));
   const counts = {delegates: snap.size, toFix: todo.length, active: todo.filter((d) => d.data().status === "active").length,
     written: 0, changedMeanwhile: 0};
   if (args.apply) {
@@ -70,10 +76,10 @@ async function main() {
       }
     }
   }
-  console.log(JSON.stringify({project, mode: args.apply ? "apply" : "dry-run", counts}, null, 2));
+  console.log(JSON.stringify({project, mode: args.apply ? "apply" : "dry-run", org: args.org || "all", counts}, null, 2));
 }
 
-module.exports = {parseArgs, assertSafe, needsFlag};
+module.exports = {parseArgs, assertSafe, needsFlag, inOrg};
 if (require.main === module) {
   main().catch((e) => {
     console.error(String(e.message || e));
