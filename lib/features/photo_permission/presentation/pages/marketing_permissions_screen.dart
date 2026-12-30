@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/desktop_table.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -37,8 +38,8 @@ class MarketingPermissionsScreen extends StatefulWidget {
   /// tab and status filter that hold it, shows it first and outlines it.
   final String? focusPermissionId;
 
-  /// Inside the branch marketing desktop shell (TAS-1162): no app bar of its
-  /// own, one toolbar row and the cards beside each other.
+  /// Inside a marketing desktop shell (TAS-1162, TAS-1167): no app bar of its
+  /// own, one toolbar row and the permissions in a table.
   final bool desktop;
 
   const MarketingPermissionsScreen({
@@ -121,9 +122,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       widget.marketingDelegate.role == UserRole.branchesMarketingManager ||
       widget.marketingDelegate.role == UserRole.superAdmin;
 
-  /// The desktop layout is for branch marketing, which has one list. The
-  /// roles with review tabs keep theirs.
-  bool get _desktop => widget.desktop && !_isPromotionUser;
+  /// The desktop layout has no approve / reject / pause controls, so it is
+  /// for the roles that only read: branch marketing (one list) and the
+  /// branches marketing manager (pending and ongoing).
+  bool get _desktop => widget.desktop && !_canApproveOrReject;
 
   bool get _isSuperAdmin =>
       widget.marketingDelegate.role == UserRole.superAdmin;
@@ -164,6 +166,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
 
   bool _canEditDatesFor(PhotoPermission permission) =>
       _canEditDates && _isPermissionInScope(permission);
+
+  /// The pending requests are on screen, not the ongoing permissions.
+  bool get _showsPending => _isPromotionUser && _tabController.index == 0;
 
   /// TAS-595: the person stopped waiting for the focused request.
   void _stopFocus() => _focusApplied = true;
@@ -1482,6 +1487,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         if (!_isPromotionUser) {
           return _buildOngoingTab(context, state, theme);
         }
+        if (_desktop) {
+          return ListenableBuilder(
+            listenable: _tabController,
+            builder: (context, _) => _showsPending
+                ? _buildPendingReviewTab(context, state, theme)
+                : _buildOngoingTab(context, state, theme),
+          );
+        }
         return TabBarView(
           controller: _tabController,
           children: [
@@ -1835,7 +1848,18 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     if (_desktop) {
       return DesktopToolbar(
         leading: [
-          SizedBox(width: 360, child: _searchBar()),
+          if (_isPromotionUser)
+            ButtonGroup<int>(
+              key: const Key('permissions_desktop_tabs'),
+              variant: ButtonGroupVariant.connected,
+              selected: {_tabController.index},
+              onSelectionChanged: (tab) => _tabController.index = tab.single,
+              items: [
+                ButtonGroupItem(value: 0, label: l10n.mppTabPending),
+                ButtonGroupItem(value: 1, label: l10n.mppTabOngoing),
+              ],
+            ),
+          if (!_showsPending) SizedBox(width: 360, child: _searchBar()),
           chip,
           pin,
         ],
@@ -1889,7 +1913,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     ThemeData theme,
   ) {
     if (state is PhotoPermissionLoading) {
-      return const Center(child: TashilLoadingIndicator());
+      return Center(
+        child: _desktop
+            ? const DelayedLoadingIndicator()
+            : const TashilLoadingIndicator(),
+      );
     }
 
     if (state is PhotoPermissionError || !_queryScope.shouldQuery) {
@@ -1918,6 +1946,13 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             .toList();
       }
       pendingPermissions = focusPermissionFirst(pendingPermissions, _focusId);
+      final l10n = AppLocalizations.of(context)!;
+      final emptyText = _selectedDepartments.isNotEmpty
+          ? l10n.mppNoPendingInDepartments
+          : l10n.mppNoPending;
+      if (_desktop) {
+        return _buildDesktopList(theme, pendingPermissions, emptyText);
+      }
 
       return Column(
         children: [
@@ -1934,14 +1969,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           const Divider(height: 1),
           Expanded(
             child: pendingPermissions.isEmpty
-                ? _buildEmptyState(
-                    theme,
-                    _selectedDepartments.isNotEmpty
-                        ? AppLocalizations.of(
-                            context,
-                          )!.mppNoPendingInDepartments
-                        : AppLocalizations.of(context)!.mppNoPending,
-                  )
+                ? _buildEmptyState(theme, emptyText)
                 : ListView.builder(
                     padding: const EdgeInsets.all(TashilSpacing.lg),
                     itemCount: pendingPermissions.length,
@@ -2195,7 +2223,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   ) => DesktopContent(
     maxWidth: DesktopContent.tableWidth,
     builder: (context, margin, width) {
-      final table = !_canApproveOrReject && DesktopTable.fits(context, width);
+      final table = DesktopTable.fits(context, width);
       final tableColumns = _tableColumns(AppLocalizations.of(context)!);
       final columns = desktopCardColumns(context, width);
       final rows = permissions.slices(columns).toList();
@@ -3142,11 +3170,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     DesktopTableColumn(l10n.attDurationLabel, flex: 5),
     DesktopTableColumn(l10n.branches, flex: 3),
     DesktopTableColumn(l10n.sapDepartmentColumn, flex: 3),
-    DesktopTableColumn(l10n.tableApprovedBy, flex: 4, showFrom: 1000),
-    DesktopTableColumn(
-      l10n.ltColActions,
-      width: _canContactSupervisor ? 300 : 248,
-    ),
+    // A request nobody approved yet has no approver, photos or date change.
+    if (!_showsPending) ...[
+      DesktopTableColumn(l10n.tableApprovedBy, flex: 4, showFrom: 1000),
+      DesktopTableColumn(
+        l10n.ltColActions,
+        width: _canContactSupervisor ? 300 : 248,
+      ),
+    ],
   ];
 
   Widget _permissionRow(
@@ -3195,29 +3226,31 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           DesktopTableText('—', color: muted)
         else
           DesktopTableText(photoDepartmentLabel(l10n, department)),
-        if (approver.isEmpty)
-          DesktopTableText('—', color: muted)
-        else
-          ApproverNameText(
-            approvedBy: approver,
-            organizationUID: orgUid,
-            companyUID: permission.companyUID,
-            currentUserUid: widget.marketingDelegate.uid,
-            currentUserName: widget.marketingDelegate.fullName,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: theme.textTheme.bodyMedium,
+        if (!_showsPending) ...[
+          if (approver.isEmpty)
+            DesktopTableText('—', color: muted)
+          else
+            ApproverNameText(
+              approvedBy: approver,
+              organizationUID: orgUid,
+              companyUID: permission.companyUID,
+              currentUserUid: widget.marketingDelegate.uid,
+              currentUserName: widget.marketingDelegate.fullName,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: theme.textTheme.bodyMedium,
+            ),
+          Row(
+            spacing: TashilSpacing.xs,
+            children: [
+              // TAS-595: a pending request has no field photos yet.
+              if (!_isPending(permission))
+                Flexible(child: _photosButton(permission)),
+              if (_canContactSupervisor) _callSupervisorButton(permission),
+              if (_hasMenu(permission)) _permissionMenu(permission),
+            ],
           ),
-        Row(
-          spacing: TashilSpacing.xs,
-          children: [
-            // TAS-595: a pending request has no field photos yet.
-            if (!_isPending(permission))
-              Flexible(child: _photosButton(permission)),
-            if (_canContactSupervisor) _callSupervisorButton(permission),
-            if (_hasMenu(permission)) _permissionMenu(permission),
-          ],
-        ),
+        ],
       ],
     );
   }

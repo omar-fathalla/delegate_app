@@ -13394,4 +13394,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String tableDateRange(String start, String end) {
     return '$start → $end';
   }
+
+  @override
+  String get bmmPendingPhotos => 'Pending photo requests';
+
+  @override
+  String get bmmPendingPenalties => 'Penalties waiting for your approval';
+
+  @override
+  String get bmmOpenTasks => 'Open tasks';
+
+  @override
+  String get bmmNoPendingPenalties => 'No penalties waiting for you';
+
+  @override
+  String get bmmNoOpenTasks => 'No open tasks';
+
+  @override
+  String get taskCreatedColumn => 'Created';
+
+  @override
+  String bmmRequestsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count requests',
+      one: '1 request',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bmmPenaltiesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count penalties',
+      one: '1 penalty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bmmTasksCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks',
+      one: '1 task',
+    );
+    return '$_temp0';
+  }
 }

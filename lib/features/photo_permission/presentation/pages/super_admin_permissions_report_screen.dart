@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -25,7 +27,14 @@ String reportCompanyScope(Delegate d) =>
 class SuperAdminPermissionsReportScreen extends StatefulWidget {
   final Delegate delegate;
 
-  const SuperAdminPermissionsReportScreen({super.key, required this.delegate});
+  /// Inside the manager's desktop shell (TAS-1167): no app bar of its own.
+  final bool desktop;
+
+  const SuperAdminPermissionsReportScreen({
+    super.key,
+    required this.delegate,
+    this.desktop = false,
+  });
 
   @override
   State<SuperAdminPermissionsReportScreen> createState() =>
@@ -139,6 +148,29 @@ class _SuperAdminPermissionsReportScreenState
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    if (widget.desktop) {
+      return DesktopContent(
+        builder: (context, margin, _) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: margin),
+          child: Column(
+            children: [
+              DesktopToolbar(
+                actions: [
+                  IconButton(
+                    key: const Key('permissions_report_refresh'),
+                    tooltip: AppLocalizations.of(context)!.refreshAction,
+                    onPressed: _loadData,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ],
+              ),
+              Expanded(child: _body(theme)),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: AppBar(
@@ -162,250 +194,252 @@ class _SuperAdminPermissionsReportScreenState
           ),
         ],
       ),
-      body: BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
-        builder: (context, state) {
-          if (state is PhotoPermissionLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: _body(theme),
+    );
+  }
 
-          if (state is PhotoPermissionError) {
+  Widget _body(ThemeData theme) {
+    final colorScheme = theme.colorScheme;
+    return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
+      builder: (context, state) {
+        if (state is PhotoPermissionLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (state is PhotoPermissionError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 64,
+                  color: colorScheme.error,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  state.message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _loadData,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('إعادة المحاولة'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        if (state is PhotoPermissionsLoaded) {
+          // Filter by organization UID (if not global super admin) and approved status
+          final filtered = state.permissions.where((p) {
+            final matchesOrg =
+                widget.delegate.organizationUID.isEmpty ||
+                p.organizationUID == widget.delegate.organizationUID;
+            return matchesOrg && p.status.toLowerCase() == 'approved';
+          }).toList();
+
+          // Group by company UID to make billing per-company unique
+          final Map<String, PhotoPermission> uniqueCompanies = {};
+          for (var perm in filtered) {
+            if (!uniqueCompanies.containsKey(perm.companyUID)) {
+              uniqueCompanies[perm.companyUID] = perm;
+            }
+          }
+          final activePermissions = uniqueCompanies.values.toList();
+          _fetchCompanyCodes(activePermissions);
+
+          if (activePermissions.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.error_outline_rounded,
+                    Icons.analytics_rounded,
                     size: 64,
-                    color: colorScheme.error,
+                    color: colorScheme.outline,
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    state.message,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _loadData,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('إعادة المحاولة'),
+                    'لا توجد شركات لديها أذونات تصوير نشطة حالياً.',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             );
           }
 
-          if (state is PhotoPermissionsLoaded) {
-            // Filter by organization UID (if not global super admin) and approved status
-            final filtered = state.permissions.where((p) {
-              final matchesOrg =
-                  widget.delegate.organizationUID.isEmpty ||
-                  p.organizationUID == widget.delegate.organizationUID;
-              return matchesOrg && p.status.toLowerCase() == 'approved';
-            }).toList();
+          final totalBilling = activePermissions.length * 500;
 
-            // Group by company UID to make billing per-company unique
-            final Map<String, PhotoPermission> uniqueCompanies = {};
-            for (var perm in filtered) {
-              if (!uniqueCompanies.containsKey(perm.companyUID)) {
-                uniqueCompanies[perm.companyUID] = perm;
-              }
-            }
-            final activePermissions = uniqueCompanies.values.toList();
-            _fetchCompanyCodes(activePermissions);
-
-            if (activePermissions.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Summary Cards Row
+                Row(
                   children: [
-                    Icon(
-                      Icons.analytics_rounded,
-                      size: 64,
-                      color: colorScheme.outline,
+                    Expanded(
+                      child: Card(
+                        color: colorScheme.primaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'الشركات المفعّلة',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colorScheme.onPrimaryContainer,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${activePermissions.length}',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'لا توجد شركات لديها أذونات تصوير نشطة حالياً.',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.onSurfaceVariant,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Card(
+                        color: colorScheme.secondaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'إجمالي الخصم',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '$totalBilling',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              );
-            }
+                const SizedBox(height: 24),
 
-            final totalBilling = activePermissions.length * 500;
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Summary Cards Row
-                  Row(
+                // Table Card
+                Card(
+                  elevation: 0,
+                  color: colorScheme.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: colorScheme.outlineVariant),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Card(
-                          color: colorScheme.primaryContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'الشركات المفعّلة',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: colorScheme.onPrimaryContainer,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '${activePermissions.length}',
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onPrimaryContainer,
-                                      ),
-                                ),
-                              ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 12.0,
+                        ),
+                        color: colorScheme.surfaceContainerHighest,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'تفاصيل الأذونات النشطة',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
+                            IconButton.filled(
+                              onPressed: () => _exportToCSV(activePermissions),
+                              icon: const Icon(Icons.file_download_rounded),
+                              tooltip: 'تصدير Excel',
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Card(
-                          color: colorScheme.secondaryContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'إجمالي الخصم',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: colorScheme.onSecondaryContainer,
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: DataTable(
+                          columns: const [
+                            DataColumn(
+                              label: Text(
+                                'اسم الشركة',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            DataColumn(
+                              label: Text(
+                                'كود الشركة',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            DataColumn(
+                              label: Text(
+                                'قيمة الإذن شهرياً',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                          rows: activePermissions.map((p) {
+                            return DataRow(
+                              cells: [
+                                DataCell(Text(p.companyName)),
+                                DataCell(
+                                  Text(
+                                    _companyCodes[p.companyUID]?.toString() ??
+                                        p.companyCode?.toString() ??
+                                        '-',
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '$totalBilling',
-                                  style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.onSecondaryContainer,
-                                      ),
+                                DataCell(
+                                  Text(
+                                    '500',
+                                    style: TextStyle(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
                               ],
-                            ),
-                          ),
+                            );
+                          }).toList(),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                ),
+              ],
+            ),
+          );
+        }
 
-                  // Table Card
-                  Card(
-                    elevation: 0,
-                    color: colorScheme.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: colorScheme.outlineVariant),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0,
-                            vertical: 12.0,
-                          ),
-                          color: colorScheme.surfaceContainerHighest,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'تفاصيل الأذونات النشطة',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              IconButton.filled(
-                                onPressed: () =>
-                                    _exportToCSV(activePermissions),
-                                icon: const Icon(Icons.file_download_rounded),
-                                tooltip: 'تصدير Excel',
-                              ),
-                            ],
-                          ),
-                        ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
-                            columns: const [
-                              DataColumn(
-                                label: Text(
-                                  'اسم الشركة',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'كود الشركة',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'قيمة الإذن شهرياً',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ],
-                            rows: activePermissions.map((p) {
-                              return DataRow(
-                                cells: [
-                                  DataCell(Text(p.companyName)),
-                                  DataCell(
-                                    Text(
-                                      _companyCodes[p.companyUID]?.toString() ??
-                                          p.companyCode?.toString() ??
-                                          '-',
-                                      style: const TextStyle(
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      '500',
-                                      style: TextStyle(
-                                        color: colorScheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return const SizedBox.shrink();
-        },
-      ),
+        return const SizedBox.shrink();
+      },
     );
   }
 }

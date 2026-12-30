@@ -33,6 +33,7 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evidence_viewer.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_response_panel.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_decision.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
 import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
@@ -792,7 +793,9 @@ class _CompanyPenaltiesSettingsPageState
     final rows = penalties.slices(columns).toList();
     final tableColumns = _penaltyColumns(
       l10n,
-      decides: penalties.any((p) => _decisionFor(p, widget.delegate) != null),
+      decides: penalties.any(
+        (p) => penaltyDecisionFor(p, widget.delegate) != null,
+      ),
     );
     final material = MaterialLocalizations.of(context);
     return [
@@ -1971,38 +1974,6 @@ List<DesktopTableColumn> _penaltyColumns(
   DesktopTableColumn(l10n.ltColActions, width: decides ? 272 : 80),
 ];
 
-/// What [user] may decide on [penalty] now: the status an approval and a
-/// rejection give it, or null.
-({PenaltyStatus approve, PenaltyStatus reject})? _decisionFor(
-  PenaltyEntity penalty,
-  Delegate? user,
-) {
-  final status = penalty.status;
-  switch (user?.role) {
-    // Phase 1: branches marketing manager.
-    case UserRole.branchesMarketingManager
-        when status == PenaltyStatus.pendingBranchesMarketing:
-      return (
-        approve: penalty.fineAmount <= 1000.0
-            ? PenaltyStatus.issued
-            : PenaltyStatus.pendingGeneralManager,
-        reject: PenaltyStatus.rejectedByBranchesMarketing,
-      );
-    // Phase 2: general manager / super admin.
-    case UserRole.organizationAdmin ||
-            UserRole.superAdmin ||
-            UserRole.technicalSupport
-        when status == PenaltyStatus.pendingGeneralManager ||
-            status == PenaltyStatus.pendingBranchesMarketing:
-      return (
-        approve: PenaltyStatus.issued,
-        reject: PenaltyStatus.rejectedByGeneralManager,
-      );
-    default:
-      return null;
-  }
-}
-
 class _PenaltyCard extends StatefulWidget {
   final PenaltyEntity penalty;
   final Delegate? currentDelegate;
@@ -2083,57 +2054,25 @@ class _PenaltyCardState extends State<_PenaltyCard> {
     }
   }
 
-  void _showRejectionDialog(BuildContext context, PenaltyStatus nextStatus) {
-    final controller = TextEditingController();
-    // TAS-357 (C-27): kit dialog, text buttons, confirm last.
-    showTashilDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.rejectionReason),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          decoration: InputDecoration(
-            hintText: AppLocalizations.of(context)!.rejectionReasonHint,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppLocalizations.of(context)!.cancel),
-          ),
-          // TAS-1141: the reason is required, so confirm stays off until written.
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (_, value, child) {
-              final reason = value.text.trim();
-              return TextButton(
-                onPressed: reason.isEmpty
-                    ? null
-                    : () {
-                        Navigator.pop(ctx);
-                        context.read<PenaltyBloc>().add(
-                          UpdatePenaltyStatusEvent(
-                            penaltyId: widget.penalty.penaltyId,
-                            status: nextStatus,
-                            rejectionReason: reason,
-                            reviewerName: widget.currentDelegate?.fullName,
-                          ),
-                        );
-                      },
-                child: child!,
-              );
-            },
-            child: Text(AppLocalizations.of(context)!.confirmRejection),
-          ),
-        ],
+  Future<void> _showRejectionDialog(
+    BuildContext context,
+    PenaltyStatus nextStatus,
+  ) async {
+    final bloc = context.read<PenaltyBloc>();
+    final reason = await showPenaltyRejectionDialog(context);
+    if (reason == null || !mounted) return;
+    bloc.add(
+      UpdatePenaltyStatusEvent(
+        penaltyId: widget.penalty.penaltyId,
+        status: nextStatus,
+        rejectionReason: reason,
+        reviewerName: widget.currentDelegate?.fullName,
       ),
     );
   }
 
   void _approve() {
-    final decision = _decisionFor(widget.penalty, widget.currentDelegate);
+    final decision = penaltyDecisionFor(widget.penalty, widget.currentDelegate);
     if (decision == null) return;
     context.read<PenaltyBloc>().add(
       UpdatePenaltyStatusEvent(
@@ -2179,7 +2118,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
     final scheme = Theme.of(context).colorScheme;
     final sem = TashilSemanticColors.of(context);
     final p = widget.penalty;
-    final decision = _decisionFor(p, widget.currentDelegate);
+    final decision = penaltyDecisionFor(p, widget.currentDelegate);
     final (container, onContainer) = switch (p.status) {
       PenaltyStatus.pendingBranchesMarketing ||
       PenaltyStatus.pendingGeneralManager => (
