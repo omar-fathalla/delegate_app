@@ -61,8 +61,14 @@ class NotificationsPage extends StatelessWidget {
               if (state is NotificationLoading) {
                 return const Center(child: M3DelayedLoading());
               }
-              Widget retry() => FilledButton.tonalIcon(
-                onPressed: () => _load(context),
+              Widget retry({bool offline = false}) => FilledButton.tonalIcon(
+                onPressed: () async {
+                  // Offline: load only once the connection is really back.
+                  if (offline && !await ConnectivityStatus.instance.recheck()) {
+                    return;
+                  }
+                  if (context.mounted) _load(context);
+                },
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text(l10n.retry),
               );
@@ -86,7 +92,7 @@ class NotificationsPage extends StatelessWidget {
                     title: offline
                         ? l10n.offlineNotifications
                         : l10n.noNotifications,
-                    action: offline ? retry() : null,
+                    action: offline ? retry(offline: true) : null,
                   ),
                 );
               }

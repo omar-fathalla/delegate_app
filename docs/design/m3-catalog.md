@@ -93,6 +93,7 @@ matches the page to these IDs, compares, and records the result.
 | P-04 | NumericKeypad (7-8-9 on top) | C-01 | `widgets/pos_widgets.dart` | `playground_test.dart` | مكونات تسهيل / NumericKeypad | Components | 2026-11-26 |
 | P-05 | ReceiptPreview 58mm | F-05, F-13 | `widgets/receipt_preview.dart` | `playground_test.dart` | مكونات تسهيل / ReceiptPreview | Money and numbers | 2026-11-26 |
 | P-06 | EmptyState (empty list, and a failed load with retry) | foundations | `widgets/empty_state.dart` (app; m3-kit: `widgets/pos_widgets.dart`) | `playground_test.dart` | مكونات تسهيل / EmptyState | Components | 2026-11-26 |
+| P-10 | Desktop page kit for the web shell: DesktopContent (centred, 1200dp lists / 720dp reading), DesktopToolbar (one row, wraps), desktopCardColumns + desktopCardRow, showDesktopPageDialog | F-07, F-11, C-27 | `widgets/desktop_page.dart` (hand-built composition, TAS-1162) | `marketing_desktop_pages_test.dart` | — | — | 2026-12-30 |
 
 ## Open gaps
 

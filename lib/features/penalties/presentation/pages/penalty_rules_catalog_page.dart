@@ -618,7 +618,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     '${item.displayIndex}',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
+                      color: colorScheme.onPrimary,
                     ),
                   ),
                 ),
