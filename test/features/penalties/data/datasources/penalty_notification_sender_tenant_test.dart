@@ -61,6 +61,33 @@ void main() {
       }
     });
 
+    // TAS-1172: the manager's role reads both spellings of its name.
+    test(
+      'an issued penalty tells the branches marketing manager once',
+      () async {
+        final ds = PenaltyRemoteDataSourceImpl(
+          firestore: firestore,
+          storage: _MockStorage(),
+          currentUid: () => 'seed-fake-bmm',
+        );
+        await ds.updatePenaltyStatus(
+          penaltyId: 'pen-1',
+          status: PenaltyStatus.issued,
+          reviewerName: 'مدير وهمي',
+        );
+        final targets = [
+          for (final n in await notifications()) n['delegateUid'],
+        ];
+        expect(
+          targets,
+          unorderedEquals([
+            'branchesMarketingManager',
+            'company_seed-fake-co-a',
+          ]),
+        );
+      },
+    );
+
     test('company staff stamp both their organization and company', () async {
       await firestore.collection('users').doc('seed-fake-ca').set({
         'role': 'company-admin',

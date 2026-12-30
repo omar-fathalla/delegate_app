@@ -13445,4 +13445,37 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get permReportTitle => 'Photo permissions billing report';
+
+  @override
+  String get permReportActiveCompanies => 'Active companies';
+
+  @override
+  String get permReportTotalDeduction => 'Total deduction';
+
+  @override
+  String get permReportDetails => 'Active permissions';
+
+  @override
+  String get permReportMonthlyValue => 'Monthly permission fee';
+
+  @override
+  String get permReportEmpty =>
+      'No companies have active photo permissions right now.';
+
+  @override
+  String get permReportExport => 'Export to Excel';
+
+  @override
+  String get permReportExportFailed =>
+      'Could not export the report. Please try again later.';
+
+  @override
+  String get permReportShareText => 'Company photo permissions billing report';
+
+  @override
+  String get permReportCsvHeader =>
+      'Company name,Company code,Monthly subscription';
 }

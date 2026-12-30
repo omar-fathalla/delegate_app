@@ -110,9 +110,10 @@ class _SuperAdminPermissionsReportScreenState
   }
 
   Future<void> _exportToCSV(List<PhotoPermission> activePermissions) async {
+    final l10n = AppLocalizations.of(context)!;
     try {
       // UTF-8 BOM to make Arabic characters load correctly in Excel
-      final csvHeader = '\uFEFFاسم الشركة,كود الشركة,قيمة الاشتراك الشهري\n';
+      final csvHeader = '\uFEFF${l10n.permReportCsvHeader}\n';
       final csvRows = activePermissions
           .map((p) {
             final name = p.companyName.replaceAll(',', ' ');
@@ -131,20 +132,18 @@ class _SuperAdminPermissionsReportScreenState
       await FileDownloadHelper.downloadString(
         content: csvContent,
         fileName: 'photo_permissions_billing.csv',
-        shareText: 'تقرير فواتير أذونات التصوير للشركات',
+        shareText: l10n.permReportShareText,
       );
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(
-          context,
-          'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.',
-        );
+        showTashilSnackBar(context, l10n.permReportExportFailed);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -158,7 +157,7 @@ class _SuperAdminPermissionsReportScreenState
                 actions: [
                   IconButton(
                     key: const Key('permissions_report_refresh'),
-                    tooltip: AppLocalizations.of(context)!.refreshAction,
+                    tooltip: l10n.refreshAction,
                     onPressed: _loadData,
                     icon: const Icon(Icons.refresh_rounded),
                   ),
@@ -183,12 +182,13 @@ class _SuperAdminPermissionsReportScreenState
             width: 0.8,
           ),
         ),
-        title: const Text(
-          'تقرير أذونات التصوير المالي',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.permReportTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
+            tooltip: l10n.refreshAction,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,
           ),
@@ -199,6 +199,7 @@ class _SuperAdminPermissionsReportScreenState
   }
 
   Widget _body(ThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
     final colorScheme = theme.colorScheme;
     return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
       builder: (context, state) {
@@ -226,7 +227,7 @@ class _SuperAdminPermissionsReportScreenState
                 FilledButton.icon(
                   onPressed: _loadData,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('إعادة المحاولة'),
+                  label: Text(l10n.retry),
                 ),
               ],
             ),
@@ -264,7 +265,7 @@ class _SuperAdminPermissionsReportScreenState
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'لا توجد شركات لديها أذونات تصوير نشطة حالياً.',
+                    l10n.permReportEmpty,
                     style: TextStyle(
                       fontSize: 16,
                       color: colorScheme.onSurfaceVariant,
@@ -294,7 +295,7 @@ class _SuperAdminPermissionsReportScreenState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'الشركات المفعّلة',
+                                l10n.permReportActiveCompanies,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: colorScheme.onPrimaryContainer,
                                 ),
@@ -322,7 +323,7 @@ class _SuperAdminPermissionsReportScreenState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'إجمالي الخصم',
+                                l10n.permReportTotalDeduction,
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: colorScheme.onSecondaryContainer,
                                 ),
@@ -366,7 +367,7 @@ class _SuperAdminPermissionsReportScreenState
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'تفاصيل الأذونات النشطة',
+                              l10n.permReportDetails,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -374,7 +375,7 @@ class _SuperAdminPermissionsReportScreenState
                             IconButton.filled(
                               onPressed: () => _exportToCSV(activePermissions),
                               icon: const Icon(Icons.file_download_rounded),
-                              tooltip: 'تصدير Excel',
+                              tooltip: l10n.permReportExport,
                             ),
                           ],
                         ),
@@ -382,23 +383,29 @@ class _SuperAdminPermissionsReportScreenState
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
-                          columns: const [
+                          columns: [
                             DataColumn(
                               label: Text(
-                                'اسم الشركة',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                l10n.afCsvCompany,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             DataColumn(
                               label: Text(
-                                'كود الشركة',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                l10n.sapCompanyCode,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             DataColumn(
                               label: Text(
-                                'قيمة الإذن شهرياً',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                l10n.permReportMonthlyValue,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ],

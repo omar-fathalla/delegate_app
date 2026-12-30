@@ -612,33 +612,30 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
                 'تم اعتماد الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}) بفرع ($branchStr) من قبل ($revName).';
 
             // Also inform Branches Marketing Manager if approved by GM
-            for (final r in [
-              'branchesMarketingManager',
-              'branches_marketing',
-            ]) {
-              await firestore.collection('notifications').add({
-                ...await _sender(),
-                'title': 'اعتماد نهائي للغرامة',
-                'body':
-                    'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}).',
-                'type': 'penalty',
-                'penaltyId': penaltyId,
-                'companyId': pen.companyId,
-                'companyName': pen.companyName,
-                'branchId': pen.branchId,
-                'branchName': pen.branchName,
-                'targetDelegateId': pen.targetDelegateId,
-                'targetDelegateName': pen.targetDelegateName,
-                'fineAmount': pen.fineAmount,
-                'senderName': revName,
-                'senderRole': 'superAdmin',
-                'delegateUid': r,
-                'isRead': false,
-                'read': false,
-                'createdAt': FieldValue.serverTimestamp(),
-                'deletedBy': <String>[],
-              });
-            }
+            // One document: the role reads all its spellings, so a second one
+            // showed the notice twice (TAS-1172).
+            await firestore.collection('notifications').add({
+              ...await _sender(),
+              'title': 'اعتماد نهائي للغرامة',
+              'body':
+                  'اعتمد $revName الغرامة رسمياً بمبلغ $fineStr $cur على المندوب ($delegateStr) بشركة (${pen.companyName}).',
+              'type': 'penalty',
+              'penaltyId': penaltyId,
+              'companyId': pen.companyId,
+              'companyName': pen.companyName,
+              'branchId': pen.branchId,
+              'branchName': pen.branchName,
+              'targetDelegateId': pen.targetDelegateId,
+              'targetDelegateName': pen.targetDelegateName,
+              'fineAmount': pen.fineAmount,
+              'senderName': revName,
+              'senderRole': 'superAdmin',
+              'delegateUid': 'branchesMarketingManager',
+              'isRead': false,
+              'read': false,
+              'createdAt': FieldValue.serverTimestamp(),
+              'deletedBy': <String>[],
+            });
           } else if (status == PenaltyStatus.deducted) {
             updateTitle = 'خصم قيمة المخالفة';
             updateBody =

@@ -22420,6 +22420,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
   String bmmTasksCount(int count);
+
+  /// No description provided for @permReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions billing report'**
+  String get permReportTitle;
+
+  /// No description provided for @permReportActiveCompanies.
+  ///
+  /// In en, this message translates to:
+  /// **'Active companies'**
+  String get permReportActiveCompanies;
+
+  /// No description provided for @permReportTotalDeduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Total deduction'**
+  String get permReportTotalDeduction;
+
+  /// No description provided for @permReportDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Active permissions'**
+  String get permReportDetails;
+
+  /// No description provided for @permReportMonthlyValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly permission fee'**
+  String get permReportMonthlyValue;
+
+  /// No description provided for @permReportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No companies have active photo permissions right now.'**
+  String get permReportEmpty;
+
+  /// No description provided for @permReportExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to Excel'**
+  String get permReportExport;
+
+  /// No description provided for @permReportExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export the report. Please try again later.'**
+  String get permReportExportFailed;
+
+  /// No description provided for @permReportShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Company photo permissions billing report'**
+  String get permReportShareText;
+
+  /// No description provided for @permReportCsvHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Company name,Company code,Monthly subscription'**
+  String get permReportCsvHeader;
 }
 
 class _AppLocalizationsDelegate
