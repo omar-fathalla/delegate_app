@@ -1,4 +1,9 @@
+import 'package:collection/collection.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/features/photo_permission/presentation/widgets/permission_desktop_dialogs.dart';
 import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
@@ -31,10 +36,15 @@ class MarketingPermissionsScreen extends StatefulWidget {
   /// tab and status filter that hold it, shows it first and outlines it.
   final String? focusPermissionId;
 
+  /// Inside the branch marketing desktop shell (TAS-1162): no app bar of its
+  /// own, one toolbar row and the cards beside each other.
+  final bool desktop;
+
   const MarketingPermissionsScreen({
     super.key,
     required this.marketingDelegate,
     this.focusPermissionId,
+    this.desktop = false,
   });
 
   @override
@@ -109,6 +119,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       widget.marketingDelegate.role == UserRole.marketingPromotion ||
       widget.marketingDelegate.role == UserRole.branchesMarketingManager ||
       widget.marketingDelegate.role == UserRole.superAdmin;
+
+  /// The desktop layout is for branch marketing, which has one list. The
+  /// roles with review tabs keep theirs.
+  bool get _desktop => widget.desktop && !_isPromotionUser;
 
   bool get _isSuperAdmin =>
       widget.marketingDelegate.role == UserRole.superAdmin;
@@ -345,6 +359,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     String companyName,
     List<String> branchNames,
   ) {
+    if (_desktop) {
+      showPermissionBranchesDialog(
+        context,
+        companyName: companyName,
+        branchNames: branchNames,
+      );
+      return;
+    }
     final isDesktop = MediaQuery.sizeOf(context).width > 768;
 
     Widget buildContent(BuildContext modalContext) {
@@ -833,6 +855,21 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     PhotoPermission permission,
   ) {
     final bloc = parentContext.read<PhotoPermissionBloc>();
+    if (_desktop) {
+      showPermissionDatesDialog(parentContext, permission).then((dates) {
+        if (dates == null || bloc.isClosed) return;
+        bloc.add(
+          UpdatePhotoPermissionDatesRequested(
+            organizationUID: permission.organizationUID,
+            companyUID: permission.companyUID,
+            permissionId: permission.uid,
+            startDate: dates.start,
+            endDate: dates.end,
+          ),
+        );
+      });
+      return;
+    }
     DateTime tempStart = permission.startDate;
     DateTime tempEnd = permission.endDate;
     final theme = Theme.of(parentContext);
@@ -1358,6 +1395,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    if (_desktop) return _buildPermissions(theme);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -1391,58 +1430,92 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               )
             : null,
       ),
-      body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
-        buildWhen: (previous, current) =>
-            current is PhotoPermissionsLoaded ||
-            current is OngoingPermissionsLoaded ||
-            current is PhotoPermissionError ||
-            (current is PhotoPermissionLoading &&
-                previous is! PhotoPermissionsLoaded &&
-                previous is! OngoingPermissionsLoaded &&
-                previous is! PhotoPermissionError),
-        listener: (context, state) {
-          if (state is PermissionActionSuccess) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionText(
-                AppLocalizations.of(context)!,
-                state.result,
-              ),
-            );
-            _loadData();
-          } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionText(
-                AppLocalizations.of(context)!,
-                state.result,
-              ),
-            );
-            _loadData();
-          } else if (state is PhotoPermissionError ||
-              state is PhotoPermissionActionFailure) {
-            final message = state is PhotoPermissionError
-                ? state.message
-                : photoPermissionActionFailureText(
-                    AppLocalizations.of(context)!,
-                    state as PhotoPermissionActionFailure,
-                  );
-            showTashilSnackBar(context, message);
-          }
-        },
-        builder: (context, state) {
-          if (!_isPromotionUser) {
-            return _buildOngoingTab(context, state, theme);
-          }
-          return TabBarView(
-            controller: _tabController,
-            children: [
-              _buildPendingReviewTab(context, state, theme),
-              _buildOngoingTab(context, state, theme),
-            ],
+      body: _buildPermissions(theme),
+    );
+  }
+
+  Widget _buildPermissions(ThemeData theme) {
+    return BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+      buildWhen: (previous, current) =>
+          current is PhotoPermissionsLoaded ||
+          current is OngoingPermissionsLoaded ||
+          current is PhotoPermissionError ||
+          (current is PhotoPermissionLoading &&
+              previous is! PhotoPermissionsLoaded &&
+              previous is! OngoingPermissionsLoaded &&
+              previous is! PhotoPermissionError),
+      listener: (context, state) {
+        if (state is PermissionActionSuccess) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionText(
+              AppLocalizations.of(context)!,
+              state.result,
+            ),
           );
-        },
-      ),
+          _loadData();
+        } else if (state is PhotoPermissionActionSuccess) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionText(
+              AppLocalizations.of(context)!,
+              state.result,
+            ),
+          );
+          _loadData();
+        } else if (state is PhotoPermissionError ||
+            state is PhotoPermissionActionFailure) {
+          final message = state is PhotoPermissionError
+              ? state.message
+              : photoPermissionActionFailureText(
+                  AppLocalizations.of(context)!,
+                  state as PhotoPermissionActionFailure,
+                );
+          showTashilSnackBar(context, message);
+        }
+      },
+      builder: (context, state) {
+        if (!_isPromotionUser) {
+          return _buildOngoingTab(context, state, theme);
+        }
+        return TabBarView(
+          controller: _tabController,
+          children: [
+            _buildPendingReviewTab(context, state, theme),
+            _buildOngoingTab(context, state, theme),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _saveDepartmentFilter(Set<String> selected, bool pinned) async {
+    setState(() {
+      _selectedDepartments = selected;
+      _isPinned = pinned;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'pinned_photo_departments_${widget.marketingDelegate.uid}';
+    if (pinned && selected.isNotEmpty) {
+      await prefs.setStringList(key, selected.toList());
+    } else {
+      await prefs.remove(key);
+      if (mounted) setState(() => _isPinned = false);
+    }
+  }
+
+  void _showPinnedMessage(
+    BuildContext context,
+    Set<String> selected,
+    bool pinned,
+  ) {
+    if (!pinned || selected.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    showTashilSnackBar(
+      context,
+      selected.length == 1
+          ? l10n.mppPinnedOne(photoDepartmentLabel(l10n, selected.first))
+          : l10n.mppPinnedMany(l10n.departmentsCount(selected.length)),
     );
   }
 
@@ -1450,6 +1523,19 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     BuildContext context,
     ThemeData theme,
   ) async {
+    if (_desktop) {
+      final picked = await showPermissionDepartmentsDialog(
+        context,
+        selected: _selectedDepartments,
+        pinned: _isPinned,
+      );
+      if (picked == null || !mounted) return;
+      await _saveDepartmentFilter(picked.departments, picked.pinned);
+      if (context.mounted) {
+        _showPinnedMessage(context, picked.departments, picked.pinned);
+      }
+      return;
+    }
     final colorScheme = theme.colorScheme;
     final isDesktop = MediaQuery.sizeOf(context).width > 768;
 
@@ -1644,42 +1730,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 primaryIcon: Icons.check_rounded,
                 primaryColor: colorScheme.primary,
                 onPrimary: () async {
-                  setState(() {
-                    _selectedDepartments = tempSelected;
-                    _isPinned = tempPinned;
-                  });
-                  final prefs = await SharedPreferences.getInstance();
-                  final key =
-                      'pinned_photo_departments_${widget.marketingDelegate.uid}';
-                  if (tempPinned && tempSelected.isNotEmpty) {
-                    await prefs.setStringList(key, tempSelected.toList());
-                  } else {
-                    await prefs.remove(key);
-                    if (mounted) {
-                      setState(() => _isPinned = false);
-                    }
-                  }
+                  await _saveDepartmentFilter(tempSelected, tempPinned);
                   if (modalContext.mounted) {
                     Navigator.pop(modalContext);
                   }
-                  if (context.mounted &&
-                      tempPinned &&
-                      tempSelected.isNotEmpty) {
-                    showTashilSnackBar(
-                      context,
-                      tempSelected.length == 1
-                          ? AppLocalizations.of(context)!.mppPinnedOne(
-                              photoDepartmentLabel(
-                                AppLocalizations.of(context)!,
-                                tempSelected.first,
-                              ),
-                            )
-                          : AppLocalizations.of(context)!.mppPinnedMany(
-                              AppLocalizations.of(
-                                context,
-                              )!.departmentsCount(tempSelected.length),
-                            ),
-                    );
+                  if (context.mounted) {
+                    _showPinnedMessage(context, tempSelected, tempPinned);
                   }
                 },
               ),
@@ -1742,42 +1798,84 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
 
     // TAS-392: the department filter is a FilterChip that opens the picker,
     // and pinning is a toggle icon button (no amber, no hand-made pills).
+    final chip = FilterChip(
+      key: const Key('permissions_department_filter'),
+      avatar: const Icon(Icons.category_rounded),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              currentLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Icon(Icons.arrow_drop_down_rounded),
+        ],
+      ),
+      selected: !isSelectedAll,
+      showCheckmark: false,
+      onSelected: (_) => _showDepartmentFilterPicker(context, theme),
+    );
+    final pin = IconButton(
+      key: const Key('permissions_pin_filter'),
+      isSelected: _isPinned,
+      icon: const Icon(Icons.push_pin_outlined),
+      selectedIcon: const Icon(Icons.push_pin_rounded),
+      tooltip: _isPinned ? l10n.mppUnpinFilter : l10n.mppPinFilter,
+      onPressed: _togglePinCurrentFilter,
+    );
+    if (_desktop) {
+      return DesktopToolbar(
+        leading: [
+          SizedBox(width: 360, child: _searchBar()),
+          chip,
+          pin,
+        ],
+        actions: [
+          IconButton(
+            key: const Key('permissions_desktop_refresh'),
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: l10n.mppRefresh,
+            onPressed: _loadData,
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
-        Flexible(
-          child: FilterChip(
-            key: const Key('permissions_department_filter'),
-            avatar: const Icon(Icons.category_rounded),
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    currentLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const Icon(Icons.arrow_drop_down_rounded),
-              ],
-            ),
-            selected: !isSelectedAll,
-            showCheckmark: false,
-            onSelected: (_) => _showDepartmentFilterPicker(context, theme),
-          ),
-        ),
+        Flexible(child: chip),
         const Spacer(),
-        IconButton(
-          key: const Key('permissions_pin_filter'),
-          isSelected: _isPinned,
-          icon: const Icon(Icons.push_pin_outlined),
-          selectedIcon: const Icon(Icons.push_pin_rounded),
-          tooltip: _isPinned ? l10n.mppUnpinFilter : l10n.mppPinFilter,
-          onPressed: _togglePinCurrentFilter,
-        ),
+        pin,
       ],
     );
   }
+
+  // شريط البحث المعتمد وفق معايير Material 3
+  Widget _searchBar() => SearchBar(
+    controller: _searchController,
+    hintText: AppLocalizations.of(context)!.mppSearchHint,
+    leading: const Icon(Icons.search_rounded),
+    trailing: [
+      if (_searchQuery.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.clear_rounded, size: 20),
+          tooltip: AppLocalizations.of(context)!.mppClearSearch,
+          onPressed: () {
+            // TAS-403: drop the focus too, or the keyboard comes
+            // back when the next dialog or sheet closes.
+            FocusManager.instance.primaryFocus?.unfocus();
+            _searchController.clear();
+            setState(() => _searchQuery = '');
+          },
+        ),
+    ],
+    elevation: const WidgetStatePropertyAll(0),
+    // TAS-403: a tap anywhere else ends the search focus first.
+    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+    onChanged: (val) => setState(() => _searchQuery = val),
+  );
 
   Widget _buildPendingReviewTab(
     BuildContext context,
@@ -1855,7 +1953,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     ThemeData theme,
   ) {
     if (state is PhotoPermissionLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: _desktop
+            ? const DelayedLoadingIndicator()
+            : const CircularProgressIndicator(),
+      );
     }
 
     if (state is PhotoPermissionError || !_queryScope.shouldQuery) {
@@ -1957,35 +2059,24 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       }
       filtered = focusPermissionFirst(filtered, focusId);
 
+      final l10n = AppLocalizations.of(context)!;
+      final String emptyText;
+      if (_searchQuery.isNotEmpty) {
+        emptyText = l10n.mppNoSearchResults(_searchQuery);
+      } else if (_selectedDepartments.isNotEmpty) {
+        emptyText = l10n.mppNoPermissionsInDepartments;
+      } else if (!_canApproveOrReject) {
+        emptyText = l10n.mppNoActivePermissions;
+      } else {
+        emptyText = l10n.mppNoPermissions;
+      }
+      if (_desktop) return _buildDesktopList(theme, filtered, emptyText);
+
       return Column(
         children: [
-          // شريط البحث المعتمد وفق معايير Material 3
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: SearchBar(
-              controller: _searchController,
-              hintText: AppLocalizations.of(context)!.mppSearchHint,
-              leading: const Icon(Icons.search_rounded),
-              trailing: [
-                if (_searchQuery.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.clear_rounded, size: 20),
-                    tooltip: AppLocalizations.of(context)!.mppClearSearch,
-                    onPressed: () {
-                      // TAS-403: drop the focus too, or the keyboard comes
-                      // back when the next dialog or sheet closes.
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  ),
-              ],
-              elevation: const WidgetStatePropertyAll(0),
-              // TAS-403: a tap anywhere else ends the search focus first.
-              onTapOutside: (_) =>
-                  FocusManager.instance.primaryFocus?.unfocus(),
-              onChanged: (val) => setState(() => _searchQuery = val),
-            ),
+            child: _searchBar(),
           ),
 
           // فلاتر الحالة (تظهر فقط لمن له صلاحية الاعتماد والإدارة - أما موظف التسويق فيرى النشطة فقط بدون فلتر)
@@ -2054,24 +2145,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
 
           Expanded(
             child: filtered.isEmpty
-                ? _buildEmptyState(
-                    theme,
-                    _searchQuery.isNotEmpty
-                        ? AppLocalizations.of(
-                            context,
-                          )!.mppNoSearchResults(_searchQuery)
-                        : (_selectedDepartments.isNotEmpty
-                              ? AppLocalizations.of(
-                                  context,
-                                )!.mppNoPermissionsInDepartments
-                              : (!_canApproveOrReject
-                                    ? AppLocalizations.of(
-                                        context,
-                                      )!.mppNoActivePermissions
-                                    : AppLocalizations.of(
-                                        context,
-                                      )!.mppNoPermissions)),
-                  )
+                ? _buildEmptyState(theme, emptyText)
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: filtered.length,
@@ -2088,7 +2162,50 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     return Center(child: Text(AppLocalizations.of(context)!.mppLoadingOngoing));
   }
 
+  Widget _buildDesktopList(
+    ThemeData theme,
+    List<PhotoPermission> permissions,
+    String emptyText,
+  ) => DesktopContent(
+    builder: (context, margin, width) {
+      final columns = desktopCardColumns(context, width);
+      final rows = permissions.slices(columns).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: margin),
+            child: _buildDepartmentDropdownToolbar(theme),
+          ),
+          Expanded(
+            child: rows.isEmpty
+                ? _buildEmptyState(theme, emptyText)
+                : ListView.builder(
+                    key: const Key('permissions_desktop_list'),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      margin,
+                      0,
+                      margin,
+                      TashilSpacing.xl,
+                    ),
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) => desktopCardRow([
+                      for (final p in rows[i])
+                        _buildOngoingCard(context, p, theme),
+                    ], columns: columns),
+                  ),
+          ),
+        ],
+      );
+    },
+  );
+
   Widget _buildEmptyState(ThemeData theme, String text) {
+    if (_desktop) {
+      return Center(
+        child: EmptyState(icon: Icons.inbox_rounded, title: text),
+      );
+    }
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -3025,6 +3142,19 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   }
 
   Widget _buildPermissionsLoadError(ThemeData theme, String message) {
+    if (_desktop) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: message,
+          action: FilledButton.tonalIcon(
+            onPressed: _loadData,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(AppLocalizations.of(context)!.retry),
+          ),
+        ),
+      );
+    }
     final colorScheme = theme.colorScheme;
     return Center(
       child: Padding(

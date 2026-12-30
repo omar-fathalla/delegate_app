@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/marketing_search/presentation/marketing_search_l10n.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'dart:developer' as developer;
 
@@ -6,6 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
 
 import '../../../../injection_container.dart' as di;
 import '../../../auth/data/datasources/auth_local_data_source.dart';
@@ -22,21 +25,36 @@ import 'package:delegate_app/features/auth/domain/current_session.dart';
 class MarketingSearchScreen extends StatelessWidget {
   final String? organizationUID;
 
-  const MarketingSearchScreen({super.key, this.organizationUID});
+  /// Inside the desktop shell (TAS-1162): no app bar of its own, the search
+  /// on one toolbar row and the results beside each other.
+  final bool desktop;
+
+  const MarketingSearchScreen({
+    super.key,
+    this.organizationUID,
+    this.desktop = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => di.sl<MarketingSearchBloc>(),
-      child: _MarketingSearchView(organizationUID: organizationUID),
+      child: _MarketingSearchView(
+        organizationUID: organizationUID,
+        desktop: desktop,
+      ),
     );
   }
 }
 
 class _MarketingSearchView extends StatefulWidget {
   final String? organizationUID;
+  final bool desktop;
 
-  const _MarketingSearchView({required this.organizationUID});
+  const _MarketingSearchView({
+    required this.organizationUID,
+    required this.desktop,
+  });
 
   @override
   State<_MarketingSearchView> createState() => _MarketingSearchViewState();
@@ -93,12 +111,12 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
     final companyName = _companyNameController.text.trim();
 
     if (companyName.isEmpty) {
-      _showSnackBar('يرجى إدخال كود الشركة');
+      _showSnackBar(searchL10n(context).msrEnterCompanyCode);
       return;
     }
 
     if (_actualOrganizationUID == null) {
-      _showSnackBar('خطأ: لم يتم العثور على معرف المنظمة');
+      _showSnackBar(searchL10n(context).msrNoOrgError);
       return;
     }
 
@@ -121,12 +139,12 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
     final phoneNumber = _phoneNumberController.text.trim();
 
     if (name.isEmpty && phoneNumber.isEmpty) {
-      _showSnackBar('يرجى إدخال اسم المندوب أو رقم الموبايل');
+      _showSnackBar(searchL10n(context).msrEnterDelegate);
       return;
     }
 
     if (_actualOrganizationUID == null) {
-      _showSnackBar('خطأ: لم يتم العثور على معرف المنظمة');
+      _showSnackBar(searchL10n(context).msrNoOrgError);
       return;
     }
 
@@ -154,6 +172,86 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
     context.read<MarketingSearchBloc>().add(const ClearSearchRequested());
   }
 
+  Widget _clearButton() =>
+      BlocBuilder<MarketingSearchBloc, MarketingSearchState>(
+        builder: (context, state) {
+          if (state is CompanySearchSuccess ||
+              state is DelegateSearchSuccess ||
+              state is MarketingSearchEmpty) {
+            return IconButton(
+              icon: const Icon(Icons.clear_all_rounded),
+              tooltip: searchL10n(context).msrClearSearch,
+              onPressed: _onClearSearch,
+            );
+          }
+          return const SizedBox.shrink();
+        },
+      );
+
+  Widget _modeGroup() => ButtonGroup<_SearchMode>(
+    key: const Key('marketing_search_mode'),
+    // C-06: one of two exclusive options is a connected group.
+    variant: widget.desktop
+        ? ButtonGroupVariant.connected
+        : ButtonGroupVariant.standard,
+    expand: !widget.desktop,
+    selected: {_mode},
+    onSelectionChanged: (v) => setState(() => _mode = v.first),
+    items: [
+      ButtonGroupItem(
+        key: const Key('marketing_search_mode_company'),
+        value: _SearchMode.company,
+        label: searchL10n(context).msrCompany,
+        icon: Icons.business_rounded,
+      ),
+      ButtonGroupItem(
+        key: const Key('marketing_search_mode_delegate'),
+        value: _SearchMode.delegate,
+        label: searchL10n(context).msrDelegate,
+        icon: Icons.person_rounded,
+      ),
+    ],
+  );
+
+  Widget _fields() => _mode == _SearchMode.company
+      ? CompanySearchSection(
+          key: const ValueKey('company'),
+          controller: _companyNameController,
+          onSearch: _onSearchCompany,
+          inline: widget.desktop,
+        )
+      : DelegateSearchSection(
+          key: const ValueKey('delegate'),
+          nameController: _delegateNameController,
+          phoneController: _phoneNumberController,
+          onSearch: _onSearchDelegate,
+          inline: widget.desktop,
+        );
+
+  Widget _buildDesktop() => DesktopContent(
+    builder: (context, margin, width) => ListView(
+      key: const Key('marketing_search_desktop'),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        margin,
+        0,
+        margin,
+        TashilSpacing.xl,
+      ),
+      children: [
+        DesktopToolbar(
+          leading: [_modeGroup(), _fields()],
+          actions: [_clearButton()],
+        ),
+        BlocBuilder<MarketingSearchBloc, MarketingSearchState>(
+          builder: (context, state) => SearchResultsSection(
+            state: state,
+            desktopColumns: desktopCardColumns(context, width),
+          ),
+        ),
+      ],
+    ),
+  );
+
   /// Show snackbar message
   void _showSnackBar(String message) {
     showTashilSnackBar(context, message);
@@ -166,8 +264,17 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
 
     // Show error if no organization UID
     if (_actualOrganizationUID == null) {
+      if (widget.desktop) {
+        return Center(
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: searchL10n(context).msrNoOrg,
+            message: searchL10n(context).msrSignInAgain,
+          ),
+        );
+      }
       return Scaffold(
-        appBar: AppBar(title: const Text('البحث')),
+        appBar: AppBar(title: Text(searchL10n(context).msrTitle)),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -179,14 +286,14 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
               ),
               const SizedBox(height: 16),
               Text(
-                'لم يتم العثور على معرف المنظمة',
+                searchL10n(context).msrNoOrg,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: colorScheme.error,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                'يرجى تسجيل الدخول مرة أخرى',
+                searchL10n(context).msrSignInAgain,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -197,66 +304,23 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
       );
     }
 
+    if (widget.desktop) return _buildDesktop();
+
     // TAS-392: one search at a time. A connected ButtonGroup picks company or
     // delegate, so the screen keeps a single FilledButton.
     return Scaffold(
       appBar: AppBar(
-        title: const Text('البحث'),
-        actions: [
-          BlocBuilder<MarketingSearchBloc, MarketingSearchState>(
-            builder: (context, state) {
-              if (state is CompanySearchSuccess ||
-                  state is DelegateSearchSuccess ||
-                  state is MarketingSearchEmpty) {
-                return IconButton(
-                  icon: const Icon(Icons.clear_all_rounded),
-                  tooltip: 'مسح البحث',
-                  onPressed: _onClearSearch,
-                );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-        ],
+        title: Text(searchL10n(context).msrTitle),
+        actions: [_clearButton()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(TashilSpacing.lg),
         children: [
-          ButtonGroup<_SearchMode>(
-            key: const Key('marketing_search_mode'),
-            expand: true,
-            selected: {_mode},
-            onSelectionChanged: (v) => setState(() => _mode = v.first),
-            items: const [
-              ButtonGroupItem(
-                key: Key('marketing_search_mode_company'),
-                value: _SearchMode.company,
-                label: 'شركة',
-                icon: Icons.business_rounded,
-              ),
-              ButtonGroupItem(
-                key: Key('marketing_search_mode_delegate'),
-                value: _SearchMode.delegate,
-                label: 'مندوب',
-                icon: Icons.person_rounded,
-              ),
-            ],
-          ),
+          _modeGroup(),
           const SizedBox(height: TashilSpacing.lg),
           AnimatedSwitcher(
             duration: AppMotionDurations.short4,
-            child: _mode == _SearchMode.company
-                ? CompanySearchSection(
-                    key: const ValueKey('company'),
-                    controller: _companyNameController,
-                    onSearch: _onSearchCompany,
-                  )
-                : DelegateSearchSection(
-                    key: const ValueKey('delegate'),
-                    nameController: _delegateNameController,
-                    phoneController: _phoneNumberController,
-                    onSearch: _onSearchDelegate,
-                  ),
+            child: _fields(),
           ),
           const SizedBox(height: TashilSpacing.xl),
           BlocBuilder<MarketingSearchBloc, MarketingSearchState>(

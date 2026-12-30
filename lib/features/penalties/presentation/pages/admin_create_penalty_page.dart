@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'dart:io';
@@ -976,6 +977,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: desktopDialogClose(context),
         title: Text(
           _isEditMode
               ? AppLocalizations.of(context)!.penEditPenalty

@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -276,13 +277,15 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
             ),
           ],
         ),
-        leading: Navigator.canPop(context)
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: AppLocalizations.of(context)!.backAction,
-                onPressed: () => Navigator.of(context).pop(),
-              )
-            : null,
+        leading:
+            desktopDialogClose(context) ??
+            (Navigator.canPop(context)
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    tooltip: AppLocalizations.of(context)!.backAction,
+                    onPressed: () => Navigator.of(context).pop(),
+                  )
+                : null),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),

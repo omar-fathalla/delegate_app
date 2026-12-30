@@ -1,0 +1,730 @@
+// TAS-1162: on a desktop browser every branch marketing page opens beside the
+// rail, not over it. The phone still pushes them as routes. Run with
+// SHOTS=<dir> to also write PNGs of each page.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/core/cubit/theme_cubit.dart';
+import 'package:delegate_app/core/design/widgets/navigation.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/providers/locale_provider.dart';
+import 'package:delegate_app/features/admin/domain/entities/company.dart';
+import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
+import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
+import 'package:delegate_app/features/marketing/data/services/floor_verification_service.dart';
+import 'package:delegate_app/features/marketing/presentation/bloc/marketing_bloc.dart';
+import 'package:delegate_app/features/marketing/presentation/pages/marketing_main_screen.dart';
+import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
+import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_event.dart';
+import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_state.dart';
+import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
+import 'package:delegate_app/features/marketing_search/presentation/widgets/company_result_card.dart';
+import 'package:delegate_app/features/notifications/domain/entities/notification_entity.dart';
+import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
+import 'package:delegate_app/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
+import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
+import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
+import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
+import 'package:delegate_app/features/penalties/presentation/pages/company_penalties_settings_page.dart';
+import 'package:delegate_app/features/penalties/presentation/widgets/penalty_branches_dialog.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
+import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
+import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
+import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_event.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_state.dart';
+import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
+import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/main.dart' show localeProvider;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _NotificationBloc extends MockBloc<NotificationEvent, NotificationState>
+    implements NotificationBloc {}
+
+class _MarketingBloc extends MockBloc<MarketingEvent, MarketingState>
+    implements MarketingBloc {}
+
+class _PhotoBloc extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
+    implements PhotoPermissionBloc {}
+
+class _SearchBloc extends MockBloc<MarketingSearchEvent, MarketingSearchState>
+    implements MarketingSearchBloc {}
+
+class _TasksBloc extends MockBloc<DelegateTasksEvent, DelegateTasksState>
+    implements DelegateTasksBloc {}
+
+class _PenaltyBloc extends MockBloc<PenaltyEvent, PenaltyState>
+    implements PenaltyBloc {}
+
+class _PhotoEvent extends Fake implements PhotoPermissionEvent {}
+
+class _NotificationEvent extends Fake implements NotificationEvent {}
+
+class _TasksEvent extends Fake implements DelegateTasksEvent {}
+
+class _Floor extends Mock implements FloorVerificationService {}
+
+class _Prefs extends Mock implements BranchPreferenceService {}
+
+class _DataSource extends Mock implements MarketingRemoteDataSource {}
+
+DelegateModel _user(UserRole role) => DelegateModel(
+  uid: 'marketing123',
+  firstName: 'رانيا',
+  middleName: 'م',
+  lastName: 'تسويق',
+  fullName: 'رانيا تسويق',
+  nationalityID: '12345678901234',
+  motherName: 'Mother',
+  city: 'Alexandria',
+  phoneNumber: '+201000000000',
+  gender: DelegateGender.female,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1995),
+  organizationUID: 'org1',
+  companyUID: 'comp1',
+  organizationName: 'سلسلة تجريبية',
+  companyName: 'شركة تجريبية',
+  status: DelegateStatus.active,
+  delegatePublicId: 'pub123',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'superAdmin',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
+
+final _now = DateTime.now();
+
+TaskEntity _task(int i, {TaskStatus status = TaskStatus.pending}) => TaskEntity(
+  uid: 't$i',
+  title: 'مراجعة رف العروض رقم $i',
+  description: 'راجع أماكن العروض وصوّرها',
+  priority: TaskPriority.medium,
+  status: status,
+  assignedTo: 'marketing123',
+  assignedToName: 'رانيا تسويق',
+  companyId: 'comp1',
+  createdBy: 'bmm',
+  createdByName: 'مدير تسويق الفروع',
+  dueDate: _now.add(Duration(days: i - 1)),
+  createdAt: _now.subtract(const Duration(days: 3)),
+);
+
+NotificationEntity _notice(int i) => NotificationEntity(
+  id: 'n$i',
+  delegateUid: 'marketing123',
+  organizationId: 'org1',
+  companyId: 'comp1',
+  title: 'مهمة جديدة $i',
+  body: 'عندك مهمة جديدة في فرع سموحة',
+  type: 'task',
+  isRead: i > 2,
+  createdAt: _now.subtract(Duration(hours: i)),
+);
+
+PenaltyEntity _penalty(int i, String company) => PenaltyEntity(
+  penaltyId: 'p$i',
+  companyId: company,
+  companyName: company,
+  createdById: 'marketing123',
+  createdByName: 'رانيا تسويق',
+  title: 'التأخر عن موعد الحضور في الفرع $i',
+  category: ViolationCategory.dataMissing,
+  incidentDescription: 'تأخر ساعة كاملة',
+  fineAmount: 100.0 * i,
+  currency: 'EGP',
+  status: i == 1 ? PenaltyStatus.deducted : PenaltyStatus.issued,
+  evidenceFiles: const [],
+  organizationId: 'org1',
+  targetDelegateName: 'أحمد سمير',
+  branchName: 'فرع سموحة',
+  createdAt: _now.subtract(Duration(days: i)),
+  updatedAt: _now,
+);
+
+PhotoPermission _permission(int i) => PhotoPermission(
+  uid: 'pp$i',
+  organizationUID: 'org1',
+  companyUID: 'comp1',
+  companyName: 'شركة ألفا للأغذية $i',
+  companyCode: 7,
+  branchIds: const ['b1', 'b2'],
+  branchNames: const ['فرع سموحة', 'فرع سيدي جابر'],
+  startDate: _now.subtract(const Duration(days: 1)),
+  endDate: _now.add(const Duration(days: 13)),
+  status: 'approved',
+  requestedBy: 'd1',
+  createdAt: _now,
+  updatedAt: _now,
+  isSupervisorEnabled: true,
+  department: 'معلبات',
+);
+
+Company _company(int i) => Company(
+  uid: 'c$i',
+  name: 'شركة ألفا للأغذية $i',
+  companyCodeInOrg: 'AL-$i',
+  organizationUID: 'org1',
+  type: '',
+  status: 'active',
+  createdAt: _now,
+  updatedAt: _now,
+  admins: 1,
+  delegates: 12,
+  deferredPayment: false,
+);
+
+void main() {
+  late _NotificationBloc notifications;
+  late _PhotoBloc photos;
+  late _PenaltyBloc penalties;
+  late _TasksBloc tasks;
+  final shot = GlobalKey();
+  final shots = Platform.environment['SHOTS'];
+
+  setUpAll(() async {
+    await initializeDateFormatting('ar');
+    await initializeDateFormatting('en');
+    registerFallbackValue(DateTime(2026));
+    registerFallbackValue(const LoadAllPenaltiesEvent());
+    registerFallbackValue(_PhotoEvent());
+    registerFallbackValue(_NotificationEvent());
+    registerFallbackValue(_TasksEvent());
+    // The app's global can only be set once.
+    SharedPreferences.setMockInitialValues({});
+    localeProvider = LocaleProvider(await SharedPreferences.getInstance());
+    if (shots != null) {
+      final manifest =
+          jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+      for (final family in manifest.cast<Map<String, dynamic>>()) {
+        final loader = FontLoader(family['family'] as String);
+        for (final font in family['fonts'] as List) {
+          loader.addFont(rootBundle.load((font as Map)['asset'] as String));
+        }
+        await loader.load();
+      }
+    }
+  });
+
+  setUp(() async {
+    await di.sl.reset();
+    SharedPreferences.setMockInitialValues({});
+    WebRuntimePolicy.debugIsWebOverride = true;
+    final marketing = _MarketingBloc();
+    whenListen(
+      marketing,
+      const Stream<MarketingState>.empty(),
+      initialState: const AllBranchesAttendanceLoaded(
+        data: {},
+        favoriteBranches: [],
+      ),
+    );
+    notifications = _NotificationBloc();
+    whenListen(
+      notifications,
+      const Stream<NotificationState>.empty(),
+      initialState: NotificationLoaded(
+        notifications: [for (var i = 1; i <= 5; i++) _notice(i)],
+        unreadCount: 2,
+      ),
+    );
+    photos = _PhotoBloc();
+    whenListen(
+      photos,
+      const Stream<PhotoPermissionState>.empty(),
+      initialState: PhotoPermissionsLoaded(
+        permissions: [for (var i = 1; i <= 3; i++) _permission(i)],
+      ),
+    );
+    final search = _SearchBloc();
+    whenListen(
+      search,
+      const Stream<MarketingSearchState>.empty(),
+      initialState: CompanySearchSuccess(
+        companies: [for (var i = 1; i <= 3; i++) _company(i)],
+        searchQuery: 'ألفا',
+      ),
+    );
+    tasks = _TasksBloc();
+    whenListen(
+      tasks,
+      const Stream<DelegateTasksState>.empty(),
+      initialState: DelegateTasksLoaded(
+        tasks: [
+          for (var i = 0; i < 5; i++) _task(i),
+          _task(9, status: TaskStatus.completed),
+        ],
+        hasReachedMax: true,
+      ),
+    );
+    penalties = _PenaltyBloc();
+    whenListen(
+      penalties,
+      const Stream<PenaltyState>.empty(),
+      initialState: PenaltyLoadedState(
+        penalties: [for (var i = 1; i <= 5; i++) _penalty(i, 'شركة ألفا')],
+        totalFineAmount: 1500,
+        deductedAmount: 100,
+      ),
+    );
+    for (final BlocBase<Object?> b in [
+      marketing,
+      notifications,
+      photos,
+      search,
+      tasks,
+      penalties,
+    ]) {
+      when(() => b.isClosed).thenReturn(false);
+      when(b.close).thenAnswer((_) async {});
+    }
+    final floor = _Floor();
+    when(() => floor.getLocalVerifications(any())).thenReturn({});
+    final prefs = _Prefs();
+    when(() => prefs.getFavoriteBranches(any())).thenReturn(const []);
+    when(() => prefs.getActiveBranch(any())).thenReturn(null);
+    final store = await SharedPreferences.getInstance();
+    di.sl
+      ..registerFactory<NotificationBloc>(() => notifications)
+      ..registerFactory<MarketingBloc>(() => marketing)
+      ..registerFactory<PhotoPermissionBloc>(() => photos)
+      ..registerFactory<MarketingSearchBloc>(() => search)
+      ..registerFactory<DelegateTasksBloc>(() => tasks)
+      ..registerFactory<PenaltyBloc>(() => penalties)
+      ..registerSingleton<FloorVerificationService>(floor)
+      ..registerSingleton<BranchPreferenceService>(prefs)
+      ..registerSingleton<MarketingRemoteDataSource>(_DataSource())
+      ..registerSingleton<SharedPreferences>(store);
+  });
+
+  tearDown(() async {
+    WebRuntimePolicy.debugReset();
+    await di.sl.reset();
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  Future<void> pump(
+    WidgetTester tester,
+    Size size, {
+    Locale locale = const Locale('ar'),
+    double textScale = 1,
+    bool dark = false,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final theme = ThemeCubit(di.sl<SharedPreferences>());
+    addTearDown(theme.close);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: BlocProvider<ThemeCubit>.value(
+          value: theme,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: dark ? AppTheme.darkTheme() : AppTheme.lightTheme(),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('ar'), Locale('en')],
+            locale: locale,
+            home: MarketingMainScreen(delegate: _user(UserRole.marketing)),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (shots == null) return;
+    await tester.runAsync(() async {
+      final box =
+          shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await box.toImage(pixelRatio: 1);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$shots/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+  }
+
+  TashilNavigationRail railWidget(WidgetTester tester) =>
+      tester.widget(find.byType(TashilNavigationRail));
+
+  /// Rail items: home 0, branches 1, photos 2, search 3, tasks 4, penalties 5.
+  Future<void> goTo(WidgetTester tester, int index) async {
+    railWidget(tester).onDestinationSelected(index);
+    await settle(tester);
+  }
+
+  Future<void> openNotifications(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.notifications_rounded));
+    await settle(tester);
+  }
+
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('marketing_account_menu')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('marketing_account_settings')));
+    await settle(tester);
+  }
+
+  void expectInShell(WidgetTester tester) {
+    expect(find.byType(TashilNavigationRail), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    // The shell's app bar is the only one.
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }
+
+  bool sameRow(WidgetTester tester, Finder a, Finder b) =>
+      (tester.getTopLeft(a).dy - tester.getTopLeft(b).dy).abs() < 1;
+
+  testWidgets('every page opens beside the rail and closes with a tab', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 900));
+    for (final (index, page, name) in [
+      (3, MarketingSearchScreen, 'search'),
+      (4, DelegateTasksScreen, 'tasks'),
+      (5, CompanyPenaltiesSettingsPage, 'penalties'),
+    ]) {
+      await goTo(tester, index);
+      expect(find.byType(page), findsOneWidget);
+      expect(railWidget(tester).selectedIndex, index);
+      expectInShell(tester);
+      await capture(tester, '$name-1440');
+    }
+    await openNotifications(tester);
+    expect(find.byType(NotificationsPage), findsOneWidget);
+    expect(find.byType(CompanyPenaltiesSettingsPage), findsNothing);
+    expectInShell(tester);
+    await capture(tester, 'notifications-1440');
+
+    await openSettings(tester);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expectInShell(tester);
+    await capture(tester, 'settings-1440');
+
+    await goTo(tester, 2);
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(railWidget(tester).selectedIndex, 2);
+    expectInShell(tester);
+    await capture(tester, 'photos-1440');
+  });
+
+  testWidgets('leaving the notifications reads the unread count again '
+      '(TAS-825)', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await openNotifications(tester);
+    clearInteractions(notifications);
+    await goTo(tester, 0);
+    verify(() => notifications.add(any())).called(1);
+  });
+
+  testWidgets('a narrow window shows the tab, a wide one the page again', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 4);
+    tester.view.physicalSize = const Size(700, 900);
+    await settle(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(DelegateTasksScreen), findsNothing);
+    tester.view.physicalSize = const Size(1440, 900);
+    await settle(tester);
+    expect(find.byType(DelegateTasksScreen), findsOneWidget);
+  });
+
+  testWidgets('the phone still pushes a page with its own app bar', (
+    tester,
+  ) async {
+    WebRuntimePolicy.debugIsWebOverride = false;
+    await pump(tester, const Size(412, 900));
+    await tester.tap(find.text('التصوير').last);
+    await settle(tester);
+    expect(find.byKey(const Key('permissions_desktop_list')), findsNothing);
+    expect(find.text('أذونات التصوير النشطة'), findsOneWidget);
+    expect(find.byType(TashilNavigationRail), findsNothing);
+  });
+
+  testWidgets('search: mode, field and button on one row, results in columns', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 3);
+    expect(
+      (tester.getCenter(find.byKey(const Key('marketing_search_mode'))).dy -
+              tester.getCenter(find.byType(FilledButton)).dy)
+          .abs(),
+      lessThan(4),
+    );
+    expect(tester.getSize(find.byType(FilledButton)).width, lessThan(260));
+    final cards = find.byType(CompanyResultCard);
+    expect(cards, findsNWidgets(3));
+    expect(sameRow(tester, cards.at(0), cards.at(1)), isTrue);
+    expect(sameRow(tester, cards.at(0), cards.at(2)), isFalse);
+
+    await tester.tap(find.byKey(const Key('marketing_search_mode_delegate')));
+    await settle(tester);
+    expect(find.byType(TextField), findsNWidgets(2));
+    await capture(tester, 'search-delegate-1440');
+  });
+
+  testWidgets('search follows the English app language', (tester) async {
+    await pump(tester, const Size(1440, 900), locale: const Locale('en'));
+    await goTo(tester, 3);
+    for (final text in [
+      'Company code',
+      'Find company',
+      'Results: \u20663\u2069',
+    ]) {
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+    expect(find.text('12 delegates'), findsNWidgets(3));
+  });
+
+  testWidgets('tasks: the filter works and refresh loads again', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 4);
+    expect(find.text('مراجعة رف العروض رقم 9'), findsNothing);
+    await tester.tap(find.byKey(const Key('tasks_filter_done')));
+    await settle(tester);
+    expect(find.text('مراجعة رف العروض رقم 9'), findsOneWidget);
+    clearInteractions(tasks);
+    await tester.tap(find.byKey(const Key('tasks_desktop_refresh')));
+    await settle(tester);
+    verify(() => tasks.add(any())).called(1);
+  });
+
+  testWidgets(
+    'penalties: one main action, no FAB, a company opens and closes',
+    (tester) async {
+      await pump(tester, const Size(1440, 900));
+      await goTo(tester, 5);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.byKey(const Key('penalties_create')), findsOneWidget);
+      expect(
+        find.byKey(const Key('penalties_desktop_summary')),
+        findsOneWidget,
+      );
+      // One company: its penalties are open, two beside each other.
+      final first = find.byKey(const ValueKey('p1'));
+      expect(sameRow(tester, first, find.byKey(const ValueKey('p2'))), isTrue);
+      await tester.tap(
+        find.byKey(const ValueKey('penalties_company_شركة ألفا')),
+      );
+      await settle(tester);
+      expect(first, findsNothing);
+    },
+  );
+
+  testWidgets('penalties: recording opens in a dialog a stray click keeps', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 5);
+    await tester.tap(find.byKey(const Key('penalties_create')));
+    await settle(tester);
+    expect(find.byType(Dialog), findsOneWidget);
+    await capture(tester, 'penalty-create-1440');
+    await tester.tapAt(const Offset(20, 450));
+    await settle(tester);
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(TashilNavigationRail), findsOneWidget);
+  });
+
+  testWidgets('penalty branches dialog: search, pick, apply', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    Set<String>? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('ar')],
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showPenaltyBranchesDialog(
+              context,
+              branches: const [
+                {'id': 'b1', 'name': 'فرع سموحة'},
+                {'id': 'b2', 'name': 'فرع سيدي جابر'},
+              ],
+              selected: const {'b1'},
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'جابر');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('penalty_branch_b1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('penalty_branch_b2')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('penalty_branches_apply')));
+    await settle(tester);
+    expect(result, {'b1', 'b2'});
+  });
+
+  group('photos', () {
+    testWidgets('toolbar on one row, cards beside each other', (tester) async {
+      await pump(tester, const Size(1440, 900));
+      await goTo(tester, 2);
+      final search = tester.getCenter(find.byType(SearchBar)).dy;
+      for (final key in [
+        'permissions_department_filter',
+        'permissions_pin_filter',
+        'permissions_desktop_refresh',
+      ]) {
+        expect(tester.getCenter(find.byKey(Key(key))).dy, closeTo(search, 4));
+      }
+      expect(
+        sameRow(
+          tester,
+          find.byKey(const ValueKey('permission_card_pp1')),
+          find.byKey(const ValueKey('permission_card_pp2')),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('departments: apply filters the list', (tester) async {
+      await pump(tester, const Size(1440, 900));
+      await goTo(tester, 2);
+      await tester.tap(find.byKey(const Key('permissions_department_filter')));
+      await settle(tester);
+      final dialog = find.byKey(const Key('permission_departments_dialog'));
+      await capture(tester, 'photos-departments-1440');
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.byType(FilterChip)).at(1),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('permission_departments_apply')));
+      await settle(tester);
+      expect(dialog, findsNothing);
+      expect(
+        tester
+            .widget<FilterChip>(
+              find.byKey(const Key('permissions_department_filter')),
+            )
+            .selected,
+        isTrue,
+      );
+    });
+
+    testWidgets('dates: a preset is saved from the dialog', (tester) async {
+      await pump(tester, const Size(1440, 900));
+      await goTo(tester, 2);
+      await tester.tap(find.byKey(const ValueKey('permission_menu_pp1')));
+      await settle(tester);
+      await tester.tap(find.text('تعديل المدة'));
+      await settle(tester);
+      final dialog = find.byKey(const Key('permission_dates_dialog'));
+      expect(dialog, findsOneWidget);
+      await capture(tester, 'photos-dates-1440');
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.byType(FilterChip)).first,
+      );
+      await settle(tester);
+      clearInteractions(photos);
+      await tester.tap(find.byKey(const Key('permission_dates_save')));
+      await settle(tester);
+      final sent =
+          verify(() => photos.add(captureAny())).captured.single
+              as UpdatePhotoPermissionDatesRequested;
+      expect(sent.permissionId, 'pp1');
+      expect(sent.endDate.difference(sent.startDate).inDays, 30);
+    });
+  });
+
+  // An overflow fails the test by itself.
+  for (final (width, scale, locale, dark) in const [
+    (840.0, 1.0, 'ar', false),
+    (840.0, 1.4, 'en', false),
+    (1024.0, 1.0, 'en', false),
+    (1440.0, 2.0, 'ar', false),
+    (1440.0, 1.0, 'ar', true),
+    (1920.0, 1.0, 'en', false),
+  ]) {
+    testWidgets('no overflow at $width x$scale $locale dark:$dark', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        Size(width, 800),
+        textScale: scale,
+        locale: Locale(locale),
+        dark: dark,
+      );
+      final tag = 'w${width.toInt()}-x$scale${dark ? '-dark' : ''}';
+      for (final (index, name) in const [
+        (2, 'photos'),
+        (3, 'search'),
+        (4, 'tasks'),
+        (5, 'penalties'),
+      ]) {
+        await goTo(tester, index);
+        expectInShell(tester);
+        await capture(tester, '$tag-$name');
+      }
+      await openNotifications(tester);
+      expectInShell(tester);
+      await capture(tester, '$tag-notifications');
+      await openSettings(tester);
+      expectInShell(tester);
+      await capture(tester, '$tag-settings');
+    });
+  }
+}
