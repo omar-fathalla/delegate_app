@@ -11997,5 +11997,12 @@
   "msrCode": "Code: {code}",
   "@msrCode": {"placeholders": {"code": {"type": "String"}}},
   "msrDelegatesCount": "{count, plural, =1{1 delegate} other{{count} delegates}}",
-  "@msrDelegatesCount": {"placeholders": {"count": {"type": "int"}}}
+  "@msrDelegatesCount": {"placeholders": {"count": {"type": "int"}}},
+  "tableViolation": "Violation",
+  "tableAmount": "Amount",
+  "tableRecordedBy": "Recorded by",
+  "tableTask": "Task",
+  "tableApprovedBy": "Approved by",
+  "tableDateRange": "{start} → {end}",
+  "@tableDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
 }

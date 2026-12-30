@@ -370,6 +370,7 @@ Material Color Utilities (`ColorScheme.fromSeed`، خوارزمية tonal spot) 
 | تحديث قصير عن حاجة حصلت، ممكن بتراجع | `showTashilSnackBar` | نص بس، فعل واحد |
 | حالة مستمرة (أوفلاين، الوردية مقفولة) | `MaterialBanner` | |
 | تقارير | `DataTable` في scroll أفقي | للتقارير بس |
+| سجلات كتير عليها إجراءات، صفحات الكمبيوتر بس | `DesktopTableHeader` + `DesktopTableRow` | كل سجل على سطر وإجراءاته معاه، والضغط بيفتح التفاصيل. لو `DesktopTable.fits` بـ false ارجع للكروت. ممنوع على الموبايل |
 | إدخال مبلغ أو كمية | `NumericKeypad` | دايماً 7-8-9 فوق |
 | الإيصال | `ReceiptPreview` | 384 نقطة، أبيض وأسود |
 

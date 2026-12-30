@@ -4,7 +4,9 @@ import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
+import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/company_supervisor_navigation.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:delegate_app/core/widgets/header_notifications_button.dart';
@@ -222,7 +224,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         const SizedBox.shrink(key: ValueKey('branch_home_slot')),
         BlocProvider(
           create: (_) => di.sl<PenaltyBloc>(),
-          child: CompanyPenaltiesSettingsPage(delegate: delegate),
+          child: ManagerPenaltiesTab(delegate: delegate),
         ),
       ];
     } else if (isOrganizationAdmin) {
@@ -1578,4 +1580,22 @@ class _AdminMainScreenState extends State<AdminMainScreen>
             ),
     );
   }
+}
+
+/// Penalties of the branches marketing manager: the desktop table on a wide
+/// browser window (TAS-1166), the phone page everywhere else. The page keeps
+/// its state when the window is resized.
+@visibleForTesting
+class ManagerPenaltiesTab extends StatelessWidget {
+  const ManagerPenaltiesTab({super.key, required this.delegate});
+
+  final Delegate delegate;
+
+  @override
+  Widget build(BuildContext context) => CompanyPenaltiesSettingsPage(
+    delegate: delegate,
+    desktop:
+        WebRuntimePolicy.isWeb &&
+        TashilBreakpoint.of(context) >= TashilBreakpoint.expanded,
+  );
 }

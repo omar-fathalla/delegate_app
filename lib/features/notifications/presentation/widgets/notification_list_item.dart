@@ -1,5 +1,6 @@
 import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/features/help_videos/presentation/pages/help_videos_page.dart';
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -11,7 +12,7 @@ import 'package:delegate_app/features/notifications/presentation/bloc/notificati
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide Bidi;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/core/services/push_navigation.dart';
@@ -271,7 +272,9 @@ class _NotificationListItemState extends State<NotificationListItem> {
                                 ),
                               ),
                               Text(
-                                '$displaySenderName · ${_formatDateTime(widget.notification.createdAt)}',
+                                // TAS-1166: isolated, so an English name does not split
+                                // the Arabic date.
+                                '${Bidi.auto(displaySenderName)} · ${Bidi.auto(_formatDateTime(widget.notification.createdAt))}',
                                 style: tt.labelSmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),

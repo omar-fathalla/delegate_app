@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
@@ -5,7 +6,6 @@ import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -259,16 +259,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
           .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
-      final directory = await getTemporaryDirectory();
-      final file = File('${directory.path}/photo_permissions_billing.csv');
-      await file.writeAsString(csvContent);
-
-      if (mounted) {
-        // ignore: deprecated_member_use
-        await Share.shareXFiles([
-          XFile(file.path),
-        ], text: _l10n.sapCsvShareText);
-      }
+      // TAS-1166: a browser has no temporary folder, so the file goes through
+      // the shared helper (download on web, share sheet on the phone).
+      await FileDownloadHelper.downloadString(
+        content: csvContent,
+        fileName: 'photo_permissions_billing.csv',
+        shareText: _l10n.sapCsvShareText,
+      );
     } catch (e, st) {
       if (mounted) {
         showTashilSnackBar(

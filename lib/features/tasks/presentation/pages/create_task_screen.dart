@@ -5,6 +5,7 @@ import 'package:delegate_app/features/tasks/data/services/task_image_storage.dar
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -167,424 +168,449 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               // navigation bar under it; a snackbar that stays (TAS-593)
               // would cover it without the clearance.
               body: SnackBarClearance(
-                builder: (context, clearance) => SingleChildScrollView(
-                  key: const Key('create_task_scroll'),
-                  padding: EdgeInsetsDirectional.fromSTEB(
-                    24,
-                    16,
-                    24,
-                    16 + clearance,
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildSectionHeader(theme, l10n.taskDetails),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _titleController,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: l10n.taskTitle,
-                            filled: true,
-                            fillColor: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.3),
-                            prefixIcon: const Icon(Icons.title_rounded),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
+                // TAS-1166: one readable column on a computer.
+                builder: (context, clearance) => DesktopContent(
+                  maxWidth: DesktopContent.readingWidth,
+                  builder: (context, margin, _) => SingleChildScrollView(
+                    key: const Key('create_task_scroll'),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      margin,
+                      16,
+                      margin,
+                      16 + clearance,
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildSectionHeader(theme, l10n.taskDetails),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _titleController,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
                             ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide(
-                                color: theme.colorScheme.primary,
-                                width: 2,
-                              ),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return l10n.errorFieldRequired;
-                            }
-                            return null;
-                          },
-                          keyboardType: TextInputType.text,
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _descriptionController,
-                          decoration: InputDecoration(
-                            labelText: l10n.taskDescription,
-                            alignLabelWithHint: true,
-                            filled: true,
-                            fillColor: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.3),
-                            prefixIcon: const Padding(
-                              padding: EdgeInsets.only(bottom: 50),
-                              child: Icon(Icons.description_rounded),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide(
-                                color: theme.colorScheme.primary,
-                                width: 2,
-                              ),
-                            ),
-                          ),
-                          maxLines: 4,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return l10n.errorFieldRequired;
-                            }
-                            return null;
-                          },
-                          keyboardType: TextInputType.multiline,
-                        ),
-                        const SizedBox(height: 16),
-                        TaskImagePickerList(
-                          organizationId: widget.adminDelegate.organizationUID,
-                          companyId: widget.adminDelegate.companyUID,
-                          onChanged: (paths) => setState(() => _images = paths),
-                          onUploadingChanged: (v) =>
-                              setState(() => _imageUploading = v),
-                        ),
-                        const SizedBox(height: 24),
-                        _buildSectionHeader(theme, l10n.taskPriority),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: TaskPriority.values.map((p) {
-                            final isSelected = _selectedPriority == p;
-                            final color = _getPriorityColor(p);
-                            // TAS-604: FilterChip with theme colours; the
-                            // priority colour stays on its icon only.
-                            return FilterChip(
-                              avatar: isSelected
-                                  ? null
-                                  : _getPriorityIcon(p, color: color),
-                              label: Text(_getPriorityName(l10n, p)),
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setState(() => _selectedPriority = p);
-                                }
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 24),
-                        _buildSectionHeader(theme, l10n.taskSchedule),
-                        const SizedBox(height: 12),
-                        InkWell(
-                          onTap: () => _selectDate(context),
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest
+                            decoration: InputDecoration(
+                              labelText: l10n.taskTitle,
+                              filled: true,
+                              fillColor: theme
+                                  .colorScheme
+                                  .surfaceContainerHighest
                                   .withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primaryContainer
-                                        .withValues(alpha: 0.5),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    Icons.calendar_month_rounded,
-                                    color: theme.colorScheme.primary,
-                                  ),
+                              prefixIcon: const Icon(Icons.title_rounded),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                borderSide: BorderSide(
+                                  color: theme.colorScheme.primary,
+                                  width: 2,
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return l10n.errorFieldRequired;
+                              }
+                              return null;
+                            },
+                            keyboardType: TextInputType.text,
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _descriptionController,
+                            decoration: InputDecoration(
+                              labelText: l10n.taskDescription,
+                              alignLabelWithHint: true,
+                              filled: true,
+                              fillColor: theme
+                                  .colorScheme
+                                  .surfaceContainerHighest
+                                  .withValues(alpha: 0.3),
+                              prefixIcon: const Padding(
+                                padding: EdgeInsets.only(bottom: 50),
+                                child: Icon(Icons.description_rounded),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                borderSide: BorderSide(
+                                  color: theme.colorScheme.primary,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            maxLines: 4,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return l10n.errorFieldRequired;
+                              }
+                              return null;
+                            },
+                            keyboardType: TextInputType.multiline,
+                          ),
+                          const SizedBox(height: 16),
+                          TaskImagePickerList(
+                            organizationId:
+                                widget.adminDelegate.organizationUID,
+                            companyId: widget.adminDelegate.companyUID,
+                            onChanged: (paths) =>
+                                setState(() => _images = paths),
+                            onUploadingChanged: (v) =>
+                                setState(() => _imageUploading = v),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionHeader(theme, l10n.taskPriority),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: TaskPriority.values.map((p) {
+                              final isSelected = _selectedPriority == p;
+                              final color = _getPriorityColor(p);
+                              // TAS-604: FilterChip with theme colours; the
+                              // priority colour stays on its icon only.
+                              return FilterChip(
+                                avatar: isSelected
+                                    ? null
+                                    : _getPriorityIcon(p, color: color),
+                                label: Text(_getPriorityName(l10n, p)),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    setState(() => _selectedPriority = p);
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionHeader(theme, l10n.taskSchedule),
+                          const SizedBox(height: 12),
+                          InkWell(
+                            onTap: () => _selectDate(context),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.3),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.primaryContainer
+                                          .withValues(alpha: 0.5),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.calendar_month_rounded,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.taskDueDate,
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color:
+                                                    theme.colorScheme.primary,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          DateFormat.yMMMMd(
+                                            Localizations.localeOf(
+                                              context,
+                                            ).toLanguageTag(),
+                                          ).format(_selectedDate),
+                                          style: theme.textTheme.bodyLarge
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.edit_calendar_rounded,
+                                    color: theme.colorScheme.outline,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionHeader(theme, l10n.assignTo),
+                          const SizedBox(height: 12),
+                          BlocBuilder<CreateTaskBloc, CreateTaskState>(
+                            builder: (context, state) {
+                              final allDelegates = (state.delegates ?? [])
+                                  .cast<Delegate>();
+
+                              final isOrgAdmin =
+                                  widget.adminDelegate.role ==
+                                      UserRole.organizationAdmin ||
+                                  widget.adminDelegate.role ==
+                                      UserRole.marketingPromotion;
+
+                              return InkWell(
+                                onTap: () {
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    builder: (_) =>
+                                        _TaskAssigneeSelectionBottomSheet(
+                                          currentSelectedId:
+                                              _selectedAssignedTo,
+                                          allDelegates: allDelegates,
+                                          userRole: widget.adminDelegate.role,
+                                          onSelect: (id, name) {
+                                            setState(() {
+                                              _selectedAssignedTo = id;
+                                              _selectedAssignedToName = name;
+                                            });
+                                          },
+                                        ),
+                                  );
+                                },
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: theme
+                                        .colorScheme
+                                        .surfaceContainerHighest
+                                        .withValues(alpha: 0.3),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant
+                                          .withValues(alpha: 0.5),
+                                    ),
+                                  ),
+                                  child: Row(
                                     children: [
-                                      Text(
-                                        l10n.taskDueDate,
-                                        style: theme.textTheme.labelMedium
-                                            ?.copyWith(
-                                              color: theme.colorScheme.primary,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                      Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: theme
+                                              .colorScheme
+                                              .primaryContainer
+                                              .withValues(alpha: 0.5),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          _selectedAssignedTo ==
+                                                  'all_branch_marketing'
+                                              ? Icons.campaign_rounded
+                                              : _selectedAssignedTo ==
+                                                    'all_marketing_promotion'
+                                              ? Icons.photo_library_rounded
+                                              : _selectedAssignedTo == 'all'
+                                              ? Icons.groups_rounded
+                                              : Icons.person_pin_rounded,
+                                          color: theme.colorScheme.primary,
+                                        ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        DateFormat.yMMMMd(
-                                          Localizations.localeOf(
-                                            context,
-                                          ).toLanguageTag(),
-                                        ).format(_selectedDate),
-                                        style: theme.textTheme.bodyLarge
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.bold,
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              isOrgAdmin
+                                                  ? 'جهة التعيين (موظفي التسويق / القطاع)'
+                                                  : l10n.selectDelegate,
+                                              style: theme.textTheme.labelMedium
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                             ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              _selectedAssignedToName.isNotEmpty
+                                                  ? _selectedAssignedToName
+                                                  : (isOrgAdmin
+                                                        ? 'اختر الموظف أو القطاع'
+                                                        // «all» is what is sent
+                                                        // until one is chosen.
+                                                        : l10n.allDelegates),
+                                              style: theme.textTheme.titleMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.primary
+                                              .withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Text(
+                                              'اختر / تغيير',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelLarge
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Icon(
+                                              Icons.swap_vert_rounded,
+                                              size: 18,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                Icon(
-                                  Icons.edit_calendar_rounded,
-                                  color: theme.colorScheme.outline,
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                        ),
-                        const SizedBox(height: 24),
-                        _buildSectionHeader(theme, l10n.assignTo),
-                        const SizedBox(height: 12),
-                        BlocBuilder<CreateTaskBloc, CreateTaskState>(
-                          builder: (context, state) {
-                            final allDelegates = (state.delegates ?? [])
-                                .cast<Delegate>();
-
-                            final isOrgAdmin =
-                                widget.adminDelegate.role ==
-                                    UserRole.organizationAdmin ||
-                                widget.adminDelegate.role ==
-                                    UserRole.marketingPromotion;
-
-                            return InkWell(
-                              onTap: () {
-                                showModalBottomSheet(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  builder: (_) =>
-                                      _TaskAssigneeSelectionBottomSheet(
-                                        currentSelectedId: _selectedAssignedTo,
-                                        allDelegates: allDelegates,
-                                        userRole: widget.adminDelegate.role,
-                                        onSelect: (id, name) {
-                                          setState(() {
-                                            _selectedAssignedTo = id;
-                                            _selectedAssignedToName = name;
-                                          });
-                                        },
+                          const SizedBox(height: 16),
+                          SwitchListTile(
+                            key: const Key('create_task_proof_required'),
+                            contentPadding: EdgeInsetsDirectional.zero,
+                            value: _proofRequired,
+                            onChanged: (v) =>
+                                setState(() => _proofRequired = v),
+                            secondary: const Icon(Icons.photo_camera_rounded),
+                            title: Text(l10n.taskProofRequiredOption),
+                          ),
+                          const SizedBox(height: 16),
+                          TaskChecklistEditor(
+                            key: ValueKey(
+                              'create_task_checklist_'
+                              '${TaskCompletions.isShared(_selectedAssignedTo)}',
+                            ),
+                            initial: _checklist,
+                            requireAll: _requireAllSteps,
+                            enabled: !TaskCompletions.isShared(
+                              _selectedAssignedTo,
+                            ),
+                            onChanged: (items, requireAll) {
+                              _checklist = items;
+                              _requireAllSteps = requireAll;
+                            },
+                          ),
+                          const SizedBox(height: 32),
+                          BlocBuilder<CreateTaskBloc, CreateTaskState>(
+                            builder: (context, state) {
+                              return FilledButton.icon(
+                                key: const Key('create_task_submit'),
+                                onPressed:
+                                    state is CreateTaskLoading ||
+                                        _imageUploading
+                                    ? null
+                                    : () {
+                                        if (_formKey.currentState!.validate()) {
+                                          context.read<CreateTaskBloc>().add(
+                                            CreateTaskSubmitted(
+                                              organizationId: widget
+                                                  .adminDelegate
+                                                  .organizationUID,
+                                              title: _titleController.text,
+                                              description:
+                                                  _descriptionController.text,
+                                              priority: _selectedPriority,
+                                              dueDate: _selectedDate,
+                                              assignedTo: _selectedAssignedTo,
+                                              assignedToName:
+                                                  _selectedAssignedToName
+                                                      .isEmpty
+                                                  ? l10n.allDelegates
+                                                  : _selectedAssignedToName,
+                                              companyId: widget
+                                                  .adminDelegate
+                                                  .companyUID,
+                                              createdBy:
+                                                  widget.adminDelegate.uid,
+                                              createdByName:
+                                                  '${widget.adminDelegate.firstName} ${widget.adminDelegate.lastName}',
+                                              imageUrl: null,
+                                              imagePath: _images.isEmpty
+                                                  ? null
+                                                  : _images.first,
+                                              imagePaths: _images,
+                                              proofRequired: _proofRequired,
+                                              checklist: _checklist,
+                                              requireAllChecklistItems:
+                                                  _requireAllSteps,
+                                            ),
+                                          );
+                                        }
+                                      },
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 64),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                icon: state is CreateTaskLoading
+                                    ? SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 3,
+                                          color: theme.colorScheme.onPrimary,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 28,
                                       ),
-                                );
-                              },
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: theme
-                                      .colorScheme
-                                      .surfaceContainerHighest
-                                      .withValues(alpha: 0.3),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: theme.colorScheme.outlineVariant
-                                        .withValues(alpha: 0.5),
+                                label: Text(
+                                  l10n.createTask,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: theme.colorScheme.onPrimary,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: theme
-                                            .colorScheme
-                                            .primaryContainer
-                                            .withValues(alpha: 0.5),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(
-                                        _selectedAssignedTo ==
-                                                'all_branch_marketing'
-                                            ? Icons.campaign_rounded
-                                            : _selectedAssignedTo ==
-                                                  'all_marketing_promotion'
-                                            ? Icons.photo_library_rounded
-                                            : _selectedAssignedTo == 'all'
-                                            ? Icons.groups_rounded
-                                            : Icons.person_pin_rounded,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            isOrgAdmin
-                                                ? 'جهة التعيين (موظفي التسويق / القطاع)'
-                                                : l10n.selectDelegate,
-                                            style: theme.textTheme.labelMedium
-                                                ?.copyWith(
-                                                  color:
-                                                      theme.colorScheme.primary,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _selectedAssignedToName.isNotEmpty
-                                                ? _selectedAssignedToName
-                                                : (isOrgAdmin
-                                                      ? 'اختر الموظف أو القطاع'
-                                                      : l10n.selectDelegate),
-                                            style: theme.textTheme.titleMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.primary
-                                            .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Text(
-                                            'اختر / تغيير',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelLarge
-                                                ?.copyWith(
-                                                  color:
-                                                      theme.colorScheme.primary,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            Icons.swap_vert_rounded,
-                                            size: 18,
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        SwitchListTile(
-                          key: const Key('create_task_proof_required'),
-                          contentPadding: EdgeInsetsDirectional.zero,
-                          value: _proofRequired,
-                          onChanged: (v) => setState(() => _proofRequired = v),
-                          secondary: const Icon(Icons.photo_camera_rounded),
-                          title: Text(l10n.taskProofRequiredOption),
-                        ),
-                        const SizedBox(height: 16),
-                        TaskChecklistEditor(
-                          key: ValueKey(
-                            'create_task_checklist_'
-                            '${TaskCompletions.isShared(_selectedAssignedTo)}',
+                              );
+                            },
                           ),
-                          initial: _checklist,
-                          requireAll: _requireAllSteps,
-                          enabled: !TaskCompletions.isShared(
-                            _selectedAssignedTo,
-                          ),
-                          onChanged: (items, requireAll) {
-                            _checklist = items;
-                            _requireAllSteps = requireAll;
-                          },
-                        ),
-                        const SizedBox(height: 32),
-                        BlocBuilder<CreateTaskBloc, CreateTaskState>(
-                          builder: (context, state) {
-                            return FilledButton.icon(
-                              key: const Key('create_task_submit'),
-                              onPressed:
-                                  state is CreateTaskLoading || _imageUploading
-                                  ? null
-                                  : () {
-                                      if (_formKey.currentState!.validate()) {
-                                        context.read<CreateTaskBloc>().add(
-                                          CreateTaskSubmitted(
-                                            organizationId: widget
-                                                .adminDelegate
-                                                .organizationUID,
-                                            title: _titleController.text,
-                                            description:
-                                                _descriptionController.text,
-                                            priority: _selectedPriority,
-                                            dueDate: _selectedDate,
-                                            assignedTo: _selectedAssignedTo,
-                                            assignedToName:
-                                                _selectedAssignedToName.isEmpty
-                                                ? l10n.allDelegates
-                                                : _selectedAssignedToName,
-                                            companyId:
-                                                widget.adminDelegate.companyUID,
-                                            createdBy: widget.adminDelegate.uid,
-                                            createdByName:
-                                                '${widget.adminDelegate.firstName} ${widget.adminDelegate.lastName}',
-                                            imageUrl: null,
-                                            imagePath: _images.isEmpty
-                                                ? null
-                                                : _images.first,
-                                            imagePaths: _images,
-                                            proofRequired: _proofRequired,
-                                            checklist: _checklist,
-                                            requireAllChecklistItems:
-                                                _requireAllSteps,
-                                          ),
-                                        );
-                                      }
-                                    },
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 64),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                elevation: 0,
-                              ),
-                              icon: state is CreateTaskLoading
-                                  ? SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 3,
-                                        color: theme.colorScheme.onPrimary,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 28,
-                                    ),
-                              label: Text(
-                                l10n.createTask,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: theme.colorScheme.onPrimary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                      ],
+                          const SizedBox(height: 24),
+                        ],
+                      ),
                     ),
                   ),
                 ),

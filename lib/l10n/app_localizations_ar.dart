@@ -13250,4 +13250,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String msrDelegatesCount(int count) {
     return '$count مندوب';
   }
+
+  @override
+  String get tableViolation => 'المخالفة';
+
+  @override
+  String get tableAmount => 'المبلغ';
+
+  @override
+  String get tableRecordedBy => 'المحرر';
+
+  @override
+  String get tableTask => 'المهمة';
+
+  @override
+  String get tableApprovedBy => 'وافق عليه';
+
+  @override
+  String tableDateRange(String start, String end) {
+    return '$start ← $end';
+  }
 }

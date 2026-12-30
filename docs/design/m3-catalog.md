@@ -68,7 +68,7 @@ matches the page to these IDs, compares, and records the result.
 | C-21 | Top app bar | components/top-app-bar | official `AppBar` | `playground_test.dart` | التنقل / شريط التطبيق | Components | 2026-11-26 |
 | C-22 | Cards | components/cards | official `Card` | `playground_test.dart` | الحاويات / الكروت | Components | 2026-11-26 |
 | C-23 | Lists | components/lists | official `ListTile` | `playground_test.dart` | الحاويات / القوائم | Components | 2026-11-26 |
-| C-24 | Data table (reports only) | components/lists | official `DataTable` | `playground_test.dart` | الحاويات / جدول البيانات | Components | 2026-11-26 |
+| C-24 | Data table (reports; desktop record lists) | components/lists | official `DataTable` for reports, `widgets/desktop_table.dart` for desktop record lists with actions | `playground_test.dart`, `desktop_table_test.dart` | الحاويات / جدول البيانات | Components | 2026-12-30 |
 | C-25 | Badges | components/badges | official `Badge` | `grid_density_rtl_test.dart` | الحاويات / الشارات | Components | 2026-11-26 |
 | C-26 | Dividers | components/divider/guidelines | `tokens.dart` (`TashilDividerInset`) | `divider_test.dart` | الحاويات / الفواصل | Dividers | 2026-11-26 |
 | C-27 | Basic + full-screen dialogs | components/dialogs/guidelines | `widgets/dialogs.dart` | `dialogs_test.dart` | التنبيهات / حوار أساسي, حوار بملء الشاشة | Dialogs | 2026-11-26 |

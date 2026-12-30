@@ -111,6 +111,38 @@ void main() {
 
   tearDown(() => di.sl.reset());
 
+  // TAS-1168: the phone ratio made the quick tools as tall as the window.
+  for (final (width, perRow) in const [(390.0, 2), (700.0, 2), (1440.0, 4)]) {
+    testWidgets('branches marketing home: quick tools at $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _app(
+          BranchesMarketingHomeScreen(
+            delegate: _noName(UserRole.branchesMarketingManager),
+            firestore: FakeFirebaseFirestore(),
+            onNavigateTab: (_) {},
+          ),
+          'ar',
+        ),
+      );
+      await tester.pump();
+      final tiles = find.descendant(
+        of: find.byType(GridView),
+        matching: find.byType(InkWell),
+      );
+      expect(tiles, findsNWidgets(4));
+      final rects = [for (var i = 0; i < 4; i++) tester.getRect(tiles.at(i))];
+      expect(rects.where((r) => r.top == rects.first.top), hasLength(perRow));
+      for (final r in rects) {
+        expect(r.height, lessThan(170));
+      }
+    });
+  }
+
   for (final lang in ['en', 'ar']) {
     group('empty name, $lang', () {
       testWidgets('marketing home greets with the role name', (tester) async {

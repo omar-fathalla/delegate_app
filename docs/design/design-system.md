@@ -427,6 +427,7 @@ spacing, density) and styles/spacing.
 | Short update about something the app did, maybe with undo | `showTashilSnackBar` (official `SnackBar`, floating) | Text only, one text action; stays until closed with ×; replaces the current one; not for errors that need a decision |
 | Persistent state (offline, shift closed) | `MaterialBanner` | |
 | Reports | `DataTable` in a horizontal scroll | Not an official M3 component; reports only |
+| Many records with actions, desktop page only | `DesktopTableHeader` + `DesktopTableRow` | One record per line, its actions on the line, a tap opens the details; when `DesktopTable.fits` is false (narrow window, large text) show the cards. Never on the phone |
 | Amount / quantity entry | `NumericKeypad` | Always 7-8-9 on top, even in RTL |
 | Receipt | `ReceiptPreview` | 384 dots wide, black on white, later rasterised for the printer |
 

@@ -139,6 +139,19 @@ void main() {
     expect(find.byKey(const Key('notificationUnreadDot')), findsOneWidget);
   });
 
+  // TAS-1168: an English sender name reordered the Arabic date beside it.
+  testWidgets('sender and date are isolated from each other', (t) async {
+    await pump(t);
+    final line = t
+        .widgetList<Text>(find.byType(Text))
+        .map((w) => w.data ?? '')
+        .singleWhere((s) => s.contains(' · '));
+    expect(
+      line,
+      matches(RegExp('^\u2068[^\u2069]+\u2069 · \u2068[^\u2069]+\u2069\$')),
+    );
+  });
+
   testWidgets('delete opens the kit dialog; cancel keeps it', (t) async {
     await pump(t);
     // TAS-387: delete lives in the item's ⋮ menu (C-24), not on the card.

@@ -779,78 +779,88 @@ class _BranchesMarketingHomeScreenState
     ColorScheme colorScheme,
     bool isArabic,
   ) {
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.22,
-      children: [
-        // أداة 1: البحث والاستعلام
-        _buildToolItemCard(
-          context: context,
-          icon: Icons.person_search_rounded,
-          iconColor: colorScheme.primary,
-          title: isArabic ? 'الاستعلامات والبحث' : 'Search & Verify',
-          subtitle: isArabic
-              ? 'كود الشركة أو هاتف المندوب'
-              : 'Find company/delegate',
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => MarketingSearchScreen(
-                  organizationUID: widget.delegate.organizationUID,
+    // TAS-1166: a fixed tile height from 600dp up; the phone ratio made tiles
+    // as tall as the window on a computer.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, c) => GridView(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: c.maxWidth >= 840 && scale < 1.5 ? 4 : 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 1.22,
+          mainAxisExtent: c.maxWidth >= 600
+              ? 132 * scale.clamp(1.0, 2.0)
+              : null,
+        ),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [
+          // أداة 1: البحث والاستعلام
+          _buildToolItemCard(
+            context: context,
+            icon: Icons.person_search_rounded,
+            iconColor: colorScheme.primary,
+            title: isArabic ? 'الاستعلامات والبحث' : 'Search & Verify',
+            subtitle: isArabic
+                ? 'كود الشركة أو هاتف المندوب'
+                : 'Find company/delegate',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => MarketingSearchScreen(
+                    organizationUID: widget.delegate.organizationUID,
+                  ),
                 ),
-              ),
-            );
-          },
-        ),
+              );
+            },
+          ),
 
-        // أداة 2: لائحة المخالفات والغرامات
-        _buildToolItemCard(
-          context: context,
-          icon: Icons.gavel_rounded,
-          iconColor: colorScheme.error,
-          title: isArabic ? 'لائحة الغرامات' : 'Penalties System',
-          subtitle: isArabic ? 'رصد وتطبيق الجزاءات' : 'View & record fines',
-          onTap: () => widget.onNavigateTab(3),
-        ),
+          // أداة 2: لائحة المخالفات والغرامات
+          _buildToolItemCard(
+            context: context,
+            icon: Icons.gavel_rounded,
+            iconColor: colorScheme.error,
+            title: isArabic ? 'لائحة الغرامات' : 'Penalties System',
+            subtitle: isArabic ? 'رصد وتطبيق الجزاءات' : 'View & record fines',
+            onTap: () => widget.onNavigateTab(3),
+          ),
 
-        // أداة 3: إرسال إشعار للمناديب
-        _buildToolItemCard(
-          context: context,
-          icon: Icons.campaign_rounded,
-          iconColor: colorScheme.tertiary,
-          title: isArabic ? 'إرسال إشعار' : 'Broadcast Alert',
-          subtitle: isArabic ? 'تنبيه فوري للمناديب' : 'Push notifications',
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    SendNotificationScreen(senderDelegate: widget.delegate),
-              ),
-            );
-          },
-        ),
+          // أداة 3: إرسال إشعار للمناديب
+          _buildToolItemCard(
+            context: context,
+            icon: Icons.campaign_rounded,
+            iconColor: colorScheme.tertiary,
+            title: isArabic ? 'إرسال إشعار' : 'Broadcast Alert',
+            subtitle: isArabic ? 'تنبيه فوري للمناديب' : 'Push notifications',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      SendNotificationScreen(senderDelegate: widget.delegate),
+                ),
+              );
+            },
+          ),
 
-        // أداة 4: إدارة المهام
-        _buildToolItemCard(
-          context: context,
-          icon: Icons.task_alt_rounded,
-          iconColor: colorScheme.secondary,
-          title: isArabic ? 'إدارة المهام' : 'Tasks',
-          subtitle: isArabic ? 'متابعة وتكليف' : 'Dispatch & track',
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    AdminTasksScreen(adminDelegate: widget.delegate),
-              ),
-            );
-          },
-        ),
-      ],
+          // أداة 4: إدارة المهام
+          _buildToolItemCard(
+            context: context,
+            icon: Icons.task_alt_rounded,
+            iconColor: colorScheme.secondary,
+            title: isArabic ? 'إدارة المهام' : 'Tasks',
+            subtitle: isArabic ? 'متابعة وتكليف' : 'Dispatch & track',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      AdminTasksScreen(adminDelegate: widget.delegate),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 

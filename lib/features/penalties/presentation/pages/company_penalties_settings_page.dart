@@ -2,6 +2,7 @@ import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:collection/collection.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/desktop_table.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_branches_dialog.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -685,6 +686,7 @@ class _CompanyPenaltiesSettingsPageState
     AppLocalizations l10n, {
     required double margin,
     required int columns,
+    required bool table,
     required int count,
     required String total,
     required String deducted,
@@ -759,6 +761,7 @@ class _CompanyPenaltiesSettingsPageState
             open: (companies.length == 1) != _toggledCompanies.contains(name),
             margin: margin,
             columns: columns,
+            table: table,
             currency: currency,
           ),
         const SliverPadding(
@@ -775,6 +778,7 @@ class _CompanyPenaltiesSettingsPageState
     required bool open,
     required double margin,
     required int columns,
+    required bool table,
     required PayrollCurrency currency,
   }) {
     void toggle() => setState(
@@ -786,6 +790,10 @@ class _CompanyPenaltiesSettingsPageState
         penaltyTotalLabel(of, _currencies.of, l10n, fallback: currency);
     final deducted = penalties.where((p) => p.status == PenaltyStatus.deducted);
     final rows = penalties.slices(columns).toList();
+    final tableColumns = _penaltyColumns(
+      l10n,
+      decides: penalties.any((p) => _decisionFor(p, widget.delegate) != null),
+    );
     final material = MaterialLocalizations.of(context);
     return [
       SliverPadding(
@@ -825,7 +833,24 @@ class _CompanyPenaltiesSettingsPageState
           ),
         ),
       ),
-      if (open)
+      if (open && table)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: margin),
+          sliver: SliverList.builder(
+            itemCount: penalties.length + 1,
+            itemBuilder: (context, i) => i == 0
+                ? DesktopTableHeader(columns: tableColumns)
+                : _PenaltyCard(
+                    key: ValueKey(penalties[i - 1].penaltyId),
+                    penalty: penalties[i - 1],
+                    currentDelegate: widget.delegate,
+                    currency: _currencies.of(penalties[i - 1].companyId),
+                    tableColumns: tableColumns,
+                    lastRow: i == penalties.length,
+                  ),
+          ),
+        )
+      else if (open)
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: margin),
           sliver: SliverList.builder(
@@ -982,6 +1007,7 @@ class _CompanyPenaltiesSettingsPageState
 
     if (widget.desktop) {
       return DesktopContent(
+        maxWidth: DesktopContent.tableWidth,
         builder: (context, margin, width) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -998,6 +1024,7 @@ class _CompanyPenaltiesSettingsPageState
                 isOrgAdmin: isOrgAdmin,
                 desktopMargin: margin,
                 desktopColumns: desktopCardColumns(context, width),
+                desktopTable: DesktopTable.fits(context, width),
               ),
             ),
           ],
@@ -1088,6 +1115,7 @@ class _CompanyPenaltiesSettingsPageState
     required bool isOrgAdmin,
     double? desktopMargin,
     int desktopColumns = 1,
+    bool desktopTable = false,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -1250,6 +1278,7 @@ class _CompanyPenaltiesSettingsPageState
               l10n,
               margin: desktopMargin,
               columns: desktopColumns,
+              table: desktopTable,
               count: penalties.length,
               total: totalLabel,
               deducted: deductedLabel,
@@ -1912,6 +1941,68 @@ bool penaltyHeaderNeedsTwoLines(
       _kPenaltyHeaderMinLabelsWidth;
 }
 
+/// The columns of the desktop penalties table (TAS-1166). [decides]: the
+/// person approves or rejects some of them, so the actions need more room.
+List<DesktopTableColumn> _penaltyColumns(
+  AppLocalizations l10n, {
+  required bool decides,
+}) => [
+  DesktopTableColumn(l10n.tableViolation, flex: 5),
+  DesktopTableColumn(l10n.delegateField, flex: 3),
+  DesktopTableColumn(l10n.branchField, flex: 3),
+  DesktopTableColumn(l10n.tableAmount, width: 120),
+  DesktopTableColumn(l10n.hrTabsColStatus, flex: decides ? 5 : 4),
+  DesktopTableColumn(
+    l10n.dateField,
+    width: 104,
+    // The decision buttons need the room: names come before the date.
+    showFrom: decides ? 1160 : 960,
+  ),
+  DesktopTableColumn(
+    l10n.tableRecordedBy,
+    flex: 3,
+    showFrom: decides ? 1280 : 1080,
+  ),
+  DesktopTableColumn(
+    l10n.attachedDocuments,
+    width: 96,
+    showFrom: decides ? 1160 : 0,
+  ),
+  DesktopTableColumn(l10n.ltColActions, width: decides ? 272 : 80),
+];
+
+/// What [user] may decide on [penalty] now: the status an approval and a
+/// rejection give it, or null.
+({PenaltyStatus approve, PenaltyStatus reject})? _decisionFor(
+  PenaltyEntity penalty,
+  Delegate? user,
+) {
+  final status = penalty.status;
+  switch (user?.role) {
+    // Phase 1: branches marketing manager.
+    case UserRole.branchesMarketingManager
+        when status == PenaltyStatus.pendingBranchesMarketing:
+      return (
+        approve: penalty.fineAmount <= 1000.0
+            ? PenaltyStatus.issued
+            : PenaltyStatus.pendingGeneralManager,
+        reject: PenaltyStatus.rejectedByBranchesMarketing,
+      );
+    // Phase 2: general manager / super admin.
+    case UserRole.organizationAdmin ||
+            UserRole.superAdmin ||
+            UserRole.technicalSupport
+        when status == PenaltyStatus.pendingGeneralManager ||
+            status == PenaltyStatus.pendingBranchesMarketing:
+      return (
+        approve: PenaltyStatus.issued,
+        reject: PenaltyStatus.rejectedByGeneralManager,
+      );
+    default:
+      return null;
+  }
+}
+
 class _PenaltyCard extends StatefulWidget {
   final PenaltyEntity penalty;
   final Delegate? currentDelegate;
@@ -1922,9 +2013,21 @@ class _PenaltyCard extends StatefulWidget {
   /// Off on a desktop page: the filled card alone, one card style per page.
   final bool outlined;
 
+  /// Set on a wide desktop page: the penalty is one line of a table and a tap
+  /// opens the card with every detail (TAS-1166).
+  final List<DesktopTableColumn>? tableColumns;
+  final bool lastRow;
+
+  /// The card inside the details dialog: always open. Decisions stay on the
+  /// table line.
+  final bool inDialog;
+
   const _PenaltyCard({
     super.key,
     this.outlined = true,
+    this.tableColumns,
+    this.lastRow = false,
+    this.inDialog = false,
     required this.penalty,
     this.currentDelegate,
     this.currency = PayrollCurrency.egp,
@@ -1952,7 +2055,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
             widget.penalty.status == PenaltyStatus.issued) ||
         (PenaltyResponsePanel.isDecider(widget.currentDelegate) &&
             widget.penalty.status == PenaltyStatus.disputed);
-    _isExpanded = requiresAction;
+    _isExpanded = requiresAction || widget.inDialog;
   }
 
   /// TAS-357: status colours from the scheme / TashilSemanticColors.
@@ -2029,12 +2132,194 @@ class _PenaltyCardState extends State<_PenaltyCard> {
     );
   }
 
+  void _approve() {
+    final decision = _decisionFor(widget.penalty, widget.currentDelegate);
+    if (decision == null) return;
+    context.read<PenaltyBloc>().add(
+      UpdatePenaltyStatusEvent(
+        penaltyId: widget.penalty.penaltyId,
+        status: decision.approve,
+        reviewerName: widget.currentDelegate!.fullName,
+      ),
+    );
+  }
+
+  /// Every detail of the penalty (description, approvals, evidence).
+  void _openDetails() {
+    final l10n = AppLocalizations.of(context)!;
+    showTashilDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        key: const Key('penalty_details_dialog'),
+        title: Text(l10n.tableViolation),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: _PenaltyCard(
+              penalty: widget.penalty,
+              currentDelegate: widget.currentDelegate,
+              currency: widget.currency,
+              outlined: false,
+              inDialog: true,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(l10n.closeAction),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tableRow(List<DesktopTableColumn> columns) {
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final sem = TashilSemanticColors.of(context);
+    final p = widget.penalty;
+    final decision = _decisionFor(p, widget.currentDelegate);
+    final (container, onContainer) = switch (p.status) {
+      PenaltyStatus.pendingBranchesMarketing ||
+      PenaltyStatus.pendingGeneralManager => (
+        sem.warningContainer,
+        sem.onWarningContainer,
+      ),
+      PenaltyStatus.rejectedByBranchesMarketing ||
+      PenaltyStatus.rejectedByGeneralManager => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+      ),
+      PenaltyStatus.issued ||
+      PenaltyStatus.deducted => (sem.successContainer, sem.onSuccessContainer),
+      PenaltyStatus.acknowledged => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+      ),
+      PenaltyStatus.disputed => (
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      PenaltyStatus.cancelled => (
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+      ),
+    };
+    Widget value(String? text) => (text ?? '').trim().isEmpty
+        ? DesktopTableText('—', color: scheme.onSurfaceVariant)
+        : DesktopTableText(text!.trim());
+    return DesktopTableRow(
+      key: ValueKey('penalty_row_${p.penaltyId}'),
+      columns: columns,
+      last: widget.lastRow,
+      onTap: _openDetails,
+      cells: [
+        DesktopTableText(
+          p.title,
+          detail: p.category.localizedName(l10n),
+          strong: true,
+        ),
+        value(p.targetDelegateName),
+        value(p.branchName),
+        // An amount is never cut: scaled down whole.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            Money.formatEgp(
+              p.fineAmount,
+              currency: widget.currency.label(l10n),
+            ),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        Wrap(
+          spacing: TashilSpacing.xs,
+          runSpacing: TashilSpacing.xs,
+          children: [
+            DesktopTableLabel(
+              p.status.localizedName(l10n),
+              container: container,
+              onContainer: onContainer,
+            ),
+            if (p.isRepeated)
+              DesktopTableLabel(
+                l10n.repeatedViolation,
+                container: scheme.errorContainer,
+                onContainer: scheme.onErrorContainer,
+              ),
+            if (p.isConfidential)
+              DesktopTableLabel(
+                l10n.confidential,
+                container: scheme.tertiaryContainer,
+                onContainer: scheme.onTertiaryContainer,
+              ),
+          ],
+        ),
+        DesktopTableText(
+          Bidi.ltr(DateFormat('yyyy/MM/dd').format(p.createdAt)),
+          detail: Bidi.ltr(DateFormat('HH:mm').format(p.createdAt)),
+        ),
+        value(p.createdByName),
+        if (p.evidenceFiles.isEmpty)
+          value(null)
+        else
+          Tooltip(
+            message: l10n.attachmentsCount(p.evidenceFiles.length),
+            child: TextButton.icon(
+              key: ValueKey('penalty_docs_${p.penaltyId}'),
+              onPressed: () => _showEvidenceSheet(context, p),
+              icon: const Icon(Icons.attach_file_rounded),
+              label: Text(Bidi.ltr('${p.evidenceFiles.length}')),
+            ),
+          ),
+        Row(
+          spacing: TashilSpacing.sm,
+          children: [
+            if (p.createdByName.isNotEmpty) _callButton(),
+            if (decision != null) ...[
+              FilledButton(
+                key: ValueKey('penalty_approve_${p.penaltyId}'),
+                onPressed: _approve,
+                child: Text(l10n.approveAction),
+              ),
+              TextButton(
+                key: ValueKey('penalty_reject_${p.penaltyId}'),
+                style: TextButton.styleFrom(foregroundColor: scheme.error),
+                onPressed: () => _showRejectionDialog(context, decision.reject),
+                child: Text(l10n.rejectAction),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// TAS-622 / TAS-384: icon button on a card is IconButton.filled
+  /// (primary + onPrimary), 48dp target.
+  Widget _callButton() {
+    final label = AppLocalizations.of(context)!.callAction;
+    return tashilMaestroDevSemantics(
+      identifier: 'penalty_call_${widget.penalty.penaltyId}',
+      label: label,
+      button: true,
+      child: IconButton.filled(
+        key: ValueKey('penalty_call_${widget.penalty.penaltyId}'),
+        onPressed: () => _callCreator(context, widget.penalty),
+        icon: const Icon(Symbols.phone_rounded),
+        tooltip: label,
+      ),
+    );
+  }
+
   Future<void> _callCreator(BuildContext context, PenaltyEntity penalty) async {
     await PenaltyCreatorHelper.callCreator(context, penalty);
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.tableColumns case final columns?) return _tableRow(columns);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final statusColor = _getStatusColor(widget.penalty.status);
@@ -2045,10 +2330,13 @@ class _PenaltyCardState extends State<_PenaltyCard> {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
-      color: colorScheme.surfaceContainerHighest,
+      // In the dialog the dialog itself is the surface.
+      color: widget.inDialog
+          ? Colors.transparent
+          : colorScheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TashilRadius.large),
-        side: _isExpanded || widget.outlined
+        side: !widget.inDialog && (_isExpanded || widget.outlined)
             ? BorderSide(
                 color: _isExpanded
                     ? colorScheme.primary
@@ -2057,7 +2345,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
             : BorderSide.none,
       ),
       child: InkWell(
-        onTap: () => setState(() => _isExpanded = !_isExpanded),
+        onTap: widget.inDialog
+            ? null
+            : () => setState(() => _isExpanded = !_isExpanded),
         borderRadius: BorderRadius.circular(TashilRadius.large),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -2180,15 +2470,17 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                     color: colorScheme.onSurface,
                   );
                   final amount = Text(amountText, style: amountStyle);
-                  final arrow = AnimatedRotation(
-                    turns: _isExpanded ? 0.5 : 0.0,
-                    duration: AppMotionDurations.short4,
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: colorScheme.onSurfaceVariant,
-                      size: 22,
-                    ),
-                  );
+                  final arrow = widget.inDialog
+                      ? const SizedBox.shrink()
+                      : AnimatedRotation(
+                          turns: _isExpanded ? 0.5 : 0.0,
+                          duration: AppMotionDurations.short4,
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: colorScheme.onSurfaceVariant,
+                            size: 22,
+                          ),
+                        );
                   if (!penaltyHeaderNeedsTwoLines(
                     context,
                     maxWidth: constraints.maxWidth,
@@ -2637,22 +2929,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         ),
                       ),
                       const SizedBox(width: TashilSpacing.xs),
-                      // TAS-622 / TAS-384: icon button on a card is
-                      // IconButton.filled (primary + onPrimary), 48dp target.
-                      tashilMaestroDevSemantics(
-                        identifier: 'penalty_call_${widget.penalty.penaltyId}',
-                        label: AppLocalizations.of(context)!.callAction,
-                        button: true,
-                        child: IconButton.filled(
-                          key: ValueKey(
-                            'penalty_call_${widget.penalty.penaltyId}',
-                          ),
-                          onPressed: () =>
-                              _callCreator(context, widget.penalty),
-                          icon: const Icon(Symbols.phone_rounded),
-                          tooltip: AppLocalizations.of(context)!.callAction,
-                        ),
-                      ),
+                      _callButton(),
                       const SizedBox(width: TashilSpacing.sm),
                     ],
                     Icon(
@@ -2682,7 +2959,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 ),
 
                 // Approval Action Buttons per Role
-                if (widget.currentDelegate != null) ...[
+                if (widget.currentDelegate != null && !widget.inDialog) ...[
                   // Phase 1: Branch Marketing Manager Approval
                   if (widget.currentDelegate!.role ==
                           UserRole.branchesMarketingManager &&
@@ -2715,21 +2992,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                 ),
                                 elevation: 0,
                               ),
-                              onPressed: () {
-                                final isDirectApproval =
-                                    widget.penalty.fineAmount <= 1000.0;
-                                final nextStatus = isDirectApproval
-                                    ? PenaltyStatus.issued
-                                    : PenaltyStatus.pendingGeneralManager;
-                                context.read<PenaltyBloc>().add(
-                                  UpdatePenaltyStatusEvent(
-                                    penaltyId: widget.penalty.penaltyId,
-                                    status: nextStatus,
-                                    reviewerName:
-                                        widget.currentDelegate!.fullName,
-                                  ),
-                                );
-                              },
+                              onPressed: _approve,
                               icon: Icon(
                                 widget.penalty.fineAmount <= 1000.0
                                     ? Icons.verified_rounded
@@ -2813,16 +3076,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                 ),
                                 elevation: 0,
                               ),
-                              onPressed: () {
-                                context.read<PenaltyBloc>().add(
-                                  UpdatePenaltyStatusEvent(
-                                    penaltyId: widget.penalty.penaltyId,
-                                    status: PenaltyStatus.issued,
-                                    reviewerName:
-                                        widget.currentDelegate!.fullName,
-                                  ),
-                                );
-                              },
+                              onPressed: _approve,
                               icon: const Icon(
                                 Icons.verified_rounded,
                                 size: 18,

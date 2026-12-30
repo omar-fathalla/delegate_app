@@ -376,9 +376,34 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(BottomSheet), findsNothing);
+    // TAS-1168: the open dialog follows the window down to a phone width; an
+    // overflow in its header fails the test by itself.
+    tester.view.physicalSize = const Size(360, 800);
+    await settle(tester);
+    expect(find.byType(CloseButton).hitTestable(), findsOneWidget);
     await tester.tap(find.byType(CloseButton));
     await settle(tester);
     expect(find.byType(BranchPickerBottomSheet), findsNothing);
+  });
+
+  // TAS-1168: beside an open side menu the two columns were about 280dp each.
+  testWidgets('home at 840: one column once the menu is open', (tester) async {
+    await pump(tester, const Size(840, 1400));
+    Rect card(String key) => tester.getRect(find.byKey(Key(key)));
+    expect(
+      card('marketing_home_branches').top,
+      lessThan(card('marketing_home_floor_card').bottom),
+    );
+    await tester.tap(find.byTooltip('فتح قائمة التنقل'));
+    await settle(tester);
+    expect(
+      card('marketing_home_branches').top,
+      greaterThan(card('marketing_home_floor_card').bottom),
+    );
+    expect(
+      card('marketing_home_branches').width,
+      card('marketing_home_floor_card').width,
+    );
   });
 
   testWidgets('no branches yet: one card and «إضافة فرع»', (tester) async {

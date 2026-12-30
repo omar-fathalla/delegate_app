@@ -22,10 +22,15 @@ class NotificationsPage extends StatelessWidget {
   /// the shell's and the actions are on a toolbar over the list.
   final bool desktop;
 
+  /// Desktop only: the unread count of this list whenever it changes, for the
+  /// bell that stays on screen beside the page (TAS-1166).
+  final ValueChanged<int>? onUnreadCount;
+
   const NotificationsPage({
     super.key,
     required this.delegate,
     this.desktop = false,
+    this.onUnreadCount,
   });
 
   void _load(BuildContext context) => context.read<NotificationBloc>().add(
@@ -220,7 +225,16 @@ class NotificationsPage extends StatelessWidget {
       // TAS-661: one place shows the delete result (swipe, ⋮ and «حذف الكل»).
       child: NotificationDeleteResultListener(
         child: desktop
-            ? Builder(builder: _buildDesktop)
+            ? BlocListener<NotificationBloc, NotificationState>(
+                listenWhen: (before, now) =>
+                    now is NotificationLoaded &&
+                    (before is! NotificationLoaded ||
+                        before.unreadCount != now.unreadCount),
+                listener: (_, state) => onUnreadCount?.call(
+                  (state as NotificationLoaded).unreadCount,
+                ),
+                child: Builder(builder: _buildDesktop),
+              )
             : Scaffold(
                 backgroundColor: colorScheme.surfaceContainerLowest,
                 floatingActionButton: canSendNotification

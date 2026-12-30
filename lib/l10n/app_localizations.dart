@@ -22330,6 +22330,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
   String msrDelegatesCount(int count);
+
+  /// No description provided for @tableViolation.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation'**
+  String get tableViolation;
+
+  /// No description provided for @tableAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get tableAmount;
+
+  /// No description provided for @tableRecordedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by'**
+  String get tableRecordedBy;
+
+  /// No description provided for @tableTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get tableTask;
+
+  /// No description provided for @tableApprovedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by'**
+  String get tableApprovedBy;
+
+  /// No description provided for @tableDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} → {end}'**
+  String tableDateRange(String start, String end);
 }
 
 class _AppLocalizationsDelegate

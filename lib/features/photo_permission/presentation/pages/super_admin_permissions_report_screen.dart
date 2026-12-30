@@ -1,14 +1,12 @@
-import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/utils/file_download_helper.dart';
 
 bool _isGlobalReportViewer(Delegate d) =>
     d.role == UserRole.superAdmin || d.role == UserRole.technicalSupport;
@@ -119,16 +117,13 @@ class _SuperAdminPermissionsReportScreenState
 
       final csvContent = '$csvHeader$csvRows';
 
-      final directory = await getTemporaryDirectory();
-      final file = File('${directory.path}/photo_permissions_billing.csv');
-      await file.writeAsString(csvContent);
-
-      if (mounted) {
-        // ignore: deprecated_member_use
-        await Share.shareXFiles([
-          XFile(file.path),
-        ], text: 'تقرير فواتير أذونات التصوير للشركات');
-      }
+      // TAS-1166: a browser has no temporary folder, so the file goes through
+      // the shared helper (download on web, share sheet on the phone).
+      await FileDownloadHelper.downloadString(
+        content: csvContent,
+        fileName: 'photo_permissions_billing.csv',
+        shareText: 'تقرير فواتير أذونات التصوير للشركات',
+      );
     } catch (e) {
       if (mounted) {
         showTashilSnackBar(

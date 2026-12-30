@@ -96,9 +96,12 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
                     ),
                   )
                 : AppBar(
-                    title: const SizedBox.shrink(),
+                    // The shell that hosts it as a tab shows its own title.
+                    title: shellHosted
+                        ? const SizedBox.shrink()
+                        : Text(l10n.adminMenuTasksManagement),
                     bottom: PreferredSize(
-                      preferredSize: const Size.fromHeight(110),
+                      preferredSize: const Size.fromHeight(64),
                       child: _FilterBar(adminDelegate: widget.adminDelegate),
                     ),
                   ),
@@ -317,60 +320,27 @@ class _FilterBar extends StatelessWidget {
       builder: (context, state) {
         final currentFilter = state.statusFilter;
 
-        return Container(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+        // TAS-1166: every status in one row, in the order of the work.
+        return SingleChildScrollView(
+          key: const ValueKey('admin_tasks_filters'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
+          child: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      label: Text(l10n.all),
-                      selected: currentFilter == null,
-                      onSelected: (_) => _updateFilter(context, null),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: Text(l10n.taskCancelled),
-                      selected: currentFilter == TaskStatus.cancelled,
-                      onSelected: (_) =>
-                          _updateFilter(context, TaskStatus.cancelled),
-                    ),
-                  ],
+              for (final (label, status) in <(String, TaskStatus?)>[
+                (l10n.all, null),
+                (l10n.taskPending, TaskStatus.pending),
+                (l10n.taskInProgress, TaskStatus.inProgress),
+                (l10n.taskCompleted, TaskStatus.completed),
+                (l10n.taskCancelled, TaskStatus.cancelled),
+              ]) ...[
+                FilterChip(
+                  label: Text(label),
+                  selected: currentFilter == status,
+                  onSelected: (_) => _updateFilter(context, status),
                 ),
-              ),
-              const SizedBox(height: 4),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      label: Text(l10n.taskPending),
-                      selected: currentFilter == TaskStatus.pending,
-                      onSelected: (_) =>
-                          _updateFilter(context, TaskStatus.pending),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: Text(l10n.taskInProgress),
-                      selected: currentFilter == TaskStatus.inProgress,
-                      onSelected: (_) =>
-                          _updateFilter(context, TaskStatus.inProgress),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: Text(l10n.taskCompleted),
-                      selected: currentFilter == TaskStatus.completed,
-                      onSelected: (_) =>
-                          _updateFilter(context, TaskStatus.completed),
-                    ),
-                  ],
-                ),
-              ),
+                const SizedBox(width: 8),
+              ],
             ],
           ),
         );

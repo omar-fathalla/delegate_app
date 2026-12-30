@@ -36,6 +36,8 @@ void main() {
 
     expect(find.text('لم يتم البحث بعد'), findsOneWidget);
     expect(find.text('استخدم حقول البحث أعلاه'), findsOneWidget);
+    // TAS-1168: in the middle of the page, not at its start edge.
+    expect(tester.getCenter(find.text('لم يتم البحث بعد')).dx, 540);
   });
 
   testWidgets('renders loading state correctly', (tester) async {

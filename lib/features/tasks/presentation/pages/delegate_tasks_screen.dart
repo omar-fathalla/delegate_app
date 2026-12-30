@@ -3,6 +3,7 @@ import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/desktop_table.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
@@ -164,6 +165,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
 
     if (widget.desktop) {
       return DesktopContent(
+        maxWidth: DesktopContent.tableWidth,
         builder: (context, margin, width) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -186,6 +188,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
                 l10n,
                 margin: margin,
                 columns: desktopCardColumns(context, width),
+                table: DesktopTable.fits(context, width),
               ),
             ),
           ],
@@ -220,6 +223,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
     AppLocalizations l10n, {
     double margin = TashilSpacing.page,
     int columns = 1,
+    bool table = false,
   }) {
     return BlocConsumer<DelegateTasksBloc, DelegateTasksState>(
       // TAS-467 review: a failed save shows its dialog (listener) and
@@ -289,6 +293,23 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         var index = 0;
         for (final (title, tasks) in groups) {
           items.add(_GroupHeader(title: title, count: tasks.length));
+          if (table) {
+            final tableColumns = _taskColumns(l10n);
+            items.add(DesktopTableHeader(columns: tableColumns));
+            for (final t in tasks) {
+              items.add(
+                _TaskCard(
+                  key: ValueKey('task_row_${t.uid}'),
+                  task: t,
+                  delegate: widget.delegate,
+                  organizationId: widget.delegate.organizationUID,
+                  tableColumns: tableColumns,
+                  lastRow: t == tasks.last,
+                ),
+              );
+            }
+            continue;
+          }
           for (final row in tasks.slices(columns)) {
             items.add(
               M3StaggeredItem(
@@ -419,6 +440,17 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
+/// The columns of the desktop tasks table (TAS-1166).
+List<DesktopTableColumn> _taskColumns(AppLocalizations l10n) => [
+  DesktopTableColumn(l10n.tableTask, flex: 6),
+  DesktopTableColumn(l10n.hrTabsColStatus, flex: 3),
+  DesktopTableColumn(l10n.taskPriority, flex: 2, showFrom: 960),
+  DesktopTableColumn(l10n.taskDueDate, flex: 3),
+  DesktopTableColumn(l10n.helpVideosSteps, flex: 2, showFrom: 1000),
+  DesktopTableColumn(l10n.taskFrom, flex: 3),
+  DesktopTableColumn(l10n.ltColActions, width: 176),
+];
+
 /// TAS-387: one task as a SummaryCard (P-07). The due date is the value on
 /// the end side; status, high priority and «متأخرة» are labels; the photo
 /// is a small thumbnail; the next step is in the ⋮ menu (C-24).
@@ -427,7 +459,14 @@ class _TaskCard extends StatelessWidget {
   final Delegate delegate;
   final String organizationId;
 
+  /// Set on a wide desktop page: the task is one line of a table (TAS-1166).
+  final List<DesktopTableColumn>? tableColumns;
+  final bool lastRow;
+
   const _TaskCard({
+    super.key,
+    this.tableColumns,
+    this.lastRow = false,
     required this.task,
     required this.delegate,
     required this.organizationId,
@@ -467,41 +506,125 @@ class _TaskCard extends StatelessWidget {
       _ => null,
     };
 
+    final thumbnail = task.hasImage
+        ? IgnorePointer(
+            child: SizedBox.square(
+              dimension: 44,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: cs.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Symbols.assignment_rounded,
+                      size: 20,
+                      color: cs.onPrimary,
+                    ),
+                  ),
+                  TaskImageThumbnail(
+                    key: ValueKey('task_thumb_${task.uid}'),
+                    imagePath: task.resolvedImagePaths.first,
+                    taskId: task.uid,
+                    organizationId: organizationId,
+                    height: 44,
+                  ),
+                ],
+              ),
+            ),
+          )
+        : null;
+
+    if (tableColumns case final columns?) {
+      return DesktopTableRow(
+        columns: columns,
+        last: lastRow,
+        onTap: () => _open(context),
+        cells: [
+          Row(
+            children: [
+              if (thumbnail != null) ...[
+                thumbnail,
+                const SizedBox(width: TashilSpacing.sm),
+              ],
+              Expanded(
+                child: DesktopTableText(
+                  task.title,
+                  detail: task.description,
+                  strong: true,
+                ),
+              ),
+            ],
+          ),
+          _StatusSmallChip(status: task.status),
+          if (task.priority == TaskPriority.high && open)
+            SummaryLabel(
+              l10n.high,
+              container: cs.tertiaryContainer,
+              onContainer: cs.onTertiaryContainer,
+            )
+          else
+            DesktopTableText(switch (task.priority) {
+              TaskPriority.high => l10n.high,
+              TaskPriority.medium => l10n.medium,
+              TaskPriority.low => l10n.low,
+            }, color: cs.onSurfaceVariant),
+          if (overdue > 0)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DesktopTableText(dueValue),
+                SummaryLabel(
+                  key: ValueKey('task_overdue_${task.uid}'),
+                  dueCaption,
+                  container: cs.errorContainer,
+                  onContainer: cs.onErrorContainer,
+                ),
+              ],
+            )
+          else if (open)
+            DesktopTableText(dueValue, detail: dueCaption)
+          else if (doneAt != null)
+            DesktopTableText(day.format(doneAt), detail: l10n.taskDoneAt)
+          else
+            DesktopTableText('—', color: cs.onSurfaceVariant),
+          if (task.hasChecklist)
+            TaskChecklistProgressLabel(items: task.checklist)
+          else
+            DesktopTableText('—', color: cs.onSurfaceVariant),
+          DesktopTableText(
+            task.createdByName.trim().isEmpty ? '—' : task.createdByName.trim(),
+          ),
+          if (next == null)
+            const SizedBox.shrink()
+          else
+            FilledButton.tonalIcon(
+              key: ValueKey('task_quick_${next.name}_${task.uid}'),
+              onPressed: () => _updateStatus(context, next),
+              icon: Icon(
+                next == TaskStatus.completed
+                    ? Symbols.task_alt_rounded
+                    : Symbols.play_arrow_rounded,
+              ),
+              label: Text(
+                next == TaskStatus.completed ? l10n.taskFinish : l10n.taskStart,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      );
+    }
+
     return SummaryCard(
       key: ValueKey('task_card_${task.uid}'),
       icon: Symbols.assignment_rounded,
       // The photo as a small thumbnail over the task icon, so the icon
       // still shows when the viewer may not read the photo.
-      leading: task.hasImage
-          ? IgnorePointer(
-              child: SizedBox.square(
-                dimension: 44,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: cs.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Symbols.assignment_rounded,
-                        size: 20,
-                        color: cs.onPrimary,
-                      ),
-                    ),
-                    TaskImageThumbnail(
-                      key: ValueKey('task_thumb_${task.uid}'),
-                      imagePath: task.resolvedImagePaths.first,
-                      taskId: task.uid,
-                      organizationId: organizationId,
-                      height: 44,
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : null,
+      leading: thumbnail,
       title: task.title,
       subtitle: task.description,
       labels: [
@@ -574,31 +697,33 @@ class _TaskCard extends StatelessWidget {
                 ),
               ],
             ),
-      onTap: () async {
-        await context.push(
-          '/task-details',
-          extra: {
-            'task': task,
-            'isAdmin': false,
-            'organizationId': organizationId,
-            'currentUserId': delegate.uid,
-            'currentUserRole': delegate.role.name,
-            'currentUserCompanyId': delegate.companyUID,
-            'currentUserName': delegate.fullName,
-          },
-        );
-        if (context.mounted) {
-          context.read<DelegateTasksBloc>().add(
-            LoadDelegateTasksRequested(
-              organizationId: organizationId,
-              delegateId: delegate.uid,
-              companyId: delegate.companyUID,
-              delegateRoleName: delegate.role.name,
-            ),
-          );
-        }
+      onTap: () => _open(context),
+    );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    await context.push(
+      '/task-details',
+      extra: {
+        'task': task,
+        'isAdmin': false,
+        'organizationId': organizationId,
+        'currentUserId': delegate.uid,
+        'currentUserRole': delegate.role.name,
+        'currentUserCompanyId': delegate.companyUID,
+        'currentUserName': delegate.fullName,
       },
     );
+    if (context.mounted) {
+      context.read<DelegateTasksBloc>().add(
+        LoadDelegateTasksRequested(
+          organizationId: organizationId,
+          delegateId: delegate.uid,
+          companyId: delegate.companyUID,
+          delegateRoleName: delegate.role.name,
+        ),
+      );
+    }
   }
 
   void _updateStatus(BuildContext context, TaskStatus newStatus) {

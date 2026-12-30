@@ -345,6 +345,31 @@ void main() {
       action: find.byKey(const Key('create_task_submit')),
       basePadding: 16,
     );
+
+    // TAS-1168 / TAS-1169: one readable column on a computer, and the field
+    // names who gets the task when nobody was chosen.
+    testWidgets('desktop: narrow column, «all delegates» by default', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          home: CreateTaskScreen(adminDelegate: _person()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('جميع المناديب'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('create_task_submit'))).width,
+        720,
+      );
+    });
   });
 
   group('create admin', () {

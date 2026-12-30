@@ -158,4 +158,25 @@ void main() {
     );
     expect(find.byTooltip('إنشاء مهمة'), findsOneWidget);
   });
+
+  // TAS-1168: the page opened from the manager's menu had no title and split
+  // its filters over two lines.
+  testWidgets('outside the shell: a title and the filters on one line', (
+    tester,
+  ) async {
+    await pump(tester, inShell: false);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('إدارة المهام'),
+      ),
+      findsOneWidget,
+    );
+    final chips = find.byType(FilterChip);
+    expect(chips, findsNWidgets(5));
+    final tops = {
+      for (var i = 0; i < 5; i++) tester.getCenter(chips.at(i)).dy.round(),
+    };
+    expect(tops, hasLength(1));
+  });
 }

@@ -119,10 +119,12 @@ class SearchResultsSection extends StatelessWidget {
 
   /// حالة البداية - لم يتم البحث بعد (TAS-392: kit EmptyState).
   Widget _buildInitialState(BuildContext context) {
-    return EmptyState(
-      icon: Icons.search_rounded,
-      title: searchL10n(context).msrNotSearched,
-      message: searchL10n(context).msrUseFields,
+    return Center(
+      child: EmptyState(
+        icon: Icons.search_rounded,
+        title: searchL10n(context).msrNotSearched,
+        message: searchL10n(context).msrUseFields,
+      ),
     );
   }
 
