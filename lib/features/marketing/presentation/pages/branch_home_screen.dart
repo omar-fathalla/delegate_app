@@ -51,7 +51,7 @@ class BranchHomeScreen extends StatelessWidget {
   /// Set by the marketing shell on a desktop browser only (TAS-1161): the
   /// branches and the open branch side by side, and which one is open.
   /// Null (the app, narrow windows, other shells) keeps the phone layout.
-  final ValueNotifier<String?>? desktopBranch;
+  final DesktopBranchSelection? desktopBranch;
 
   const BranchHomeScreen({
     super.key,
@@ -85,7 +85,7 @@ class _BranchHomeView extends StatefulWidget {
   final Delegate marketingUser;
   final bool showAppBar;
   final bool isActive;
-  final ValueNotifier<String?>? desktopBranch;
+  final DesktopBranchSelection? desktopBranch;
 
   const _BranchHomeView({
     required this.marketingUser,
@@ -157,6 +157,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _listenToDesktopBranch(null);
     try {
       _floorService = di.sl<FloorVerificationService>();
       final prefService = di.sl<BranchPreferenceService>();
@@ -194,6 +195,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   @override
   void didUpdateWidget(covariant _BranchHomeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _listenToDesktopBranch(oldWidget.desktopBranch);
     if (oldWidget.isActive == widget.isActive) return;
     if (!widget.isActive) {
       _stopLive();
@@ -213,10 +215,36 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.desktopBranch?.removeListener(_onDesktopBranch);
     _stopLive();
     _lifecycleListener?.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  int _todayRequests = 0;
+
+  void _listenToDesktopBranch(DesktopBranchSelection? old) {
+    final now = widget.desktopBranch;
+    if (old == now) return;
+    old?.removeListener(_onDesktopBranch);
+    now?.addListener(_onDesktopBranch);
+    _todayRequests = now?.todayRequests ?? 0;
+  }
+
+  /// Opened from the desktop home: show today, with no search or filter.
+  void _onDesktopBranch() {
+    final requests = widget.desktopBranch!.todayRequests;
+    if (requests == _todayRequests) return;
+    _todayRequests = requests;
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _branchFilter.clear();
+    });
+    if (!DateUtils.isSameDay(_selectedDate, DateTime.now())) {
+      _changeDate(DateTime.now());
+    }
   }
 
   void _stopLive() {
@@ -1065,7 +1093,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   // ─── Desktop browser: branches beside the open branch (TAS-1161) ─────────
   Widget _buildDesktopBranches(
     AllBranchesAttendanceLoaded state,
-    ValueNotifier<String?> selection,
+    DesktopBranchSelection selection,
   ) {
     return ValueListenableBuilder<String?>(
       valueListenable: selection,
@@ -1165,8 +1193,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         final scale = MediaQuery.textScalerOf(context).scale(1);
         // One line per delegate when the columns fit, else the phone row.
         final wide = constraints.maxWidth >= 640 * scale;
-        final date = Row(
-          mainAxisSize: MainAxisSize.min,
+        // An open rail in a small window leaves about 240dp for this pane.
+        final stacked = constraints.maxWidth < 320 * scale;
+        final date = Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _dateButton(),
             if (!DateUtils.isSameDay(_selectedDate, DateTime.now()))
@@ -1245,6 +1275,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       colorScheme,
                       branchName,
                       wide,
+                      stacked,
                     ),
                     if (!isLast)
                       const Divider(
@@ -2088,6 +2119,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     ColorScheme colorScheme, [
     String? branchName,
     bool wide = false,
+    bool stacked = false,
   ]) {
     final theme = Theme.of(context);
     final semantic = TashilSemanticColors.of(context);
@@ -2272,11 +2304,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       ),
                     ],
                   ),
+                  if (stacked) checkButton,
                 ],
               ),
             ),
-            const SizedBox(width: TashilSpacing.sm),
-            checkButton,
+            if (!stacked) ...[
+              const SizedBox(width: TashilSpacing.sm),
+              checkButton,
+            ],
           ],
         ),
       ),

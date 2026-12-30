@@ -2,6 +2,27 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Which branch is open on a desktop browser (null = the first one).
+class DesktopBranchSelection extends ValueNotifier<String?> {
+  DesktopBranchSelection() : super(null);
+
+  int _todayRequests = 0;
+
+  /// Grows with each [openToday], also when the branch does not change.
+  int get todayRequests => _todayRequests;
+
+  /// Opened from the home, whose numbers are today's: the branches tab goes
+  /// back to today and drops its search and filters.
+  void openToday(String? branch) {
+    _todayRequests++;
+    if (branch != null && branch != value) {
+      value = branch;
+    } else {
+      notifyListeners();
+    }
+  }
+}
+
 /// One followed branch in [BranchDesktopList].
 class BranchDesktopItem {
   const BranchDesktopItem({

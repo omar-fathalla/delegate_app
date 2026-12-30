@@ -233,14 +233,27 @@ class MarketingHomeDesktop extends StatelessWidget {
                 : (isArabic
                       ? '${branches.length} فروع مفضلة'
                       : '${branches.length} favourite branches'),
-            trailing: Text(
-              Bidi.ltr('${(percent * 100).toInt()}%'),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: complete
-                    ? semantic.success
-                    : tone(verified, scheme.primary),
-              ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // No pull to refresh with a mouse.
+                IconButton(
+                  key: const Key('marketing_home_refresh'),
+                  tooltip: AppLocalizations.of(context)!.mktRefresh,
+                  onPressed: loading ? null : onRetry,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                const SizedBox(width: TashilSpacing.sm),
+                Text(
+                  Bidi.ltr('${(percent * 100).toInt()}%'),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: complete
+                        ? semantic.success
+                        : tone(verified, scheme.primary),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: TashilSpacing.lg),

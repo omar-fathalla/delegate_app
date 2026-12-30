@@ -124,6 +124,7 @@ FloorVerificationItem _check(String id, String branch, String status) =>
 void main() {
   late _MarketingBloc bloc;
   late _Prefs prefs;
+  late _DataSource ds;
   final shot = GlobalKey();
   final shots = Platform.environment['SHOTS'];
 
@@ -184,7 +185,7 @@ void main() {
     prefs = _Prefs();
     when(() => prefs.getFavoriteBranches(any())).thenReturn(const [_a, _b]);
     when(() => prefs.getActiveBranch(any())).thenReturn(null);
-    final ds = _DataSource();
+    ds = _DataSource();
     when(
       () => ds.watchTodayAttendanceChanges(
         branchNames: any(named: 'branchNames'),
@@ -476,6 +477,110 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('refresh on the home reads the attendance again', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    clearInteractions(ds);
+    await tester.tap(find.byKey(const Key('marketing_home_refresh')));
+    await settle(tester);
+    verify(
+      () => ds.getTodayAttendanceForBranches(
+        branchNames: any(named: 'branchNames'),
+        organizationId: any(named: 'organizationId'),
+        date: any(named: 'date'),
+        onFirstPaint: any(named: 'onFirstPaint'),
+      ),
+    ).called(1);
+  });
+
+  for (final scale in const [1.0, 1.4]) {
+    testWidgets('840 x$scale: open rail reaches the other pages, and a past '
+        'day fits', (tester) async {
+      await pump(tester, const Size(840, 900), textScale: scale);
+      expect(rail('المهام'), findsNothing);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(TashilNavigationRail),
+              matching: find.byType(IconButton),
+            )
+            .first,
+      );
+      await settle(tester);
+      expect(rail('المهام'), findsOneWidget);
+      expect(rail('المخالفات والغرامات'), findsOneWidget);
+      await capture(tester, 'open-rail-home-$scale');
+
+      await tester.tap(rail('الفروع'));
+      await settle(tester);
+      expect(find.byKey(const Key('branch_desktop_add')), findsOneWidget);
+      await capture(tester, 'open-rail-branches-$scale');
+
+      // Rail closed again, two panes, yesterday picked.
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(TashilNavigationRail),
+              matching: find.byType(IconButton),
+            )
+            .first,
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('branch_home_date')));
+      await settle(tester);
+      final now = DateTime.now();
+      final other = now.day > 1 ? now.day - 1 : now.day + 1;
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(DatePickerDialog),
+              matching: find.text('$other'),
+            )
+            .first,
+      );
+      await tester.pump();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(DatePickerDialog),
+              matching: find.byType(TextButton),
+            )
+            .last,
+      );
+      await settle(tester);
+      expect(find.text('اليوم'), findsOneWidget);
+      await capture(tester, 'past-day-$scale');
+    });
+  }
+
+  testWidgets('opening a branch from the home goes back to today, with no '
+      'search or filter', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await tester.tap(rail('الفروع'));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('floor_filter_${_a}_verified')));
+    await tester.enterText(find.byKey(const Key('branch_home_search')), 'كريم');
+    await settle(tester);
+    expect(find.byKey(const Key('floor_check_a1')), findsNothing);
+    await tester.tap(find.byKey(const Key('branch_home_date')));
+    await settle(tester);
+    final now = DateTime.now();
+    final other = now.day > 1 ? now.day - 1 : now.day + 1;
+    Finder inPicker(Finder f) =>
+        find.descendant(of: find.byType(DatePickerDialog), matching: f);
+    await tester.tap(inPicker(find.text('$other')).first);
+    await tester.pump();
+    await tester.tap(inPicker(find.byType(TextButton)).last);
+    await settle(tester);
+    expect(find.text('اليوم'), findsOneWidget);
+
+    await tester.tap(rail('الرئيسية'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('marketing_home_remaining_a1')));
+    await settle(tester);
+    expect(find.byKey(const Key('floor_check_a1')), findsOneWidget);
+    expect(find.text('اليوم'), findsNothing);
+  });
 
   testWidgets('dark theme', (tester) async {
     await pump(tester, const Size(1440, 900), dark: true);

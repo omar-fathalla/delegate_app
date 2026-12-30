@@ -10,6 +10,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/branch_home_screen.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/branch_desktop_list.dart';
 import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
@@ -58,7 +59,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
   final _tabsKey = GlobalKey();
 
   /// The branch open beside the list on a desktop browser (TAS-1161).
-  final _desktopBranch = ValueNotifier<String?>(null);
+  final _desktopBranch = DesktopBranchSelection();
 
   @override
   void dispose() {
@@ -362,7 +363,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
               },
               onOpenBranchDesktop: desktop
                   ? (branch) {
-                      if (branch != null) _desktopBranch.value = branch;
+                      _desktopBranch.openToday(branch);
                       setState(() => _currentIndex = 1);
                     }
                   : null,
