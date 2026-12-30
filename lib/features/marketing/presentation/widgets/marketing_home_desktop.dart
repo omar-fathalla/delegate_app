@@ -411,7 +411,7 @@ class MarketingHomeDesktop extends StatelessWidget {
       ),
       title: Text(
         name,
-        maxLines: 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.w700,

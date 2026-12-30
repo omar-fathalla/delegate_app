@@ -1952,13 +1952,22 @@ List<DesktopTableColumn> _penaltyColumns(
   DesktopTableColumn(l10n.branchField, flex: 3),
   DesktopTableColumn(l10n.tableAmount, width: 120),
   DesktopTableColumn(l10n.hrTabsColStatus, flex: decides ? 5 : 4),
-  DesktopTableColumn(l10n.dateField, width: 104, showFrom: 960),
+  DesktopTableColumn(
+    l10n.dateField,
+    width: 104,
+    // The decision buttons need the room: names come before the date.
+    showFrom: decides ? 1160 : 960,
+  ),
   DesktopTableColumn(
     l10n.tableRecordedBy,
     flex: 3,
     showFrom: decides ? 1280 : 1080,
   ),
-  DesktopTableColumn(l10n.attachedDocuments, width: 96),
+  DesktopTableColumn(
+    l10n.attachedDocuments,
+    width: 96,
+    showFrom: decides ? 1160 : 0,
+  ),
   DesktopTableColumn(l10n.ltColActions, width: decides ? 272 : 80),
 ];
 

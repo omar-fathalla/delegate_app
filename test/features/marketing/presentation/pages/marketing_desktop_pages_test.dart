@@ -648,6 +648,23 @@ void main() {
       });
     }
 
+    // TAS-1168: at 1024 the names were cut for the date and attachments.
+    testWidgets('at 1024 the date and attachments make room', (tester) async {
+      pending([
+        _penalty(
+          1,
+          'شركة ألفا',
+          status: PenaltyStatus.pendingBranchesMarketing,
+        ),
+      ]);
+      await pump(tester, const Size(1024, 900), home: managerTab());
+      expect(find.byKey(const ValueKey('penalty_approve_p1')), findsOneWidget);
+      expect(find.text('المندوب'), findsOneWidget);
+      expect(find.text('التاريخ'), findsNothing);
+      await pump(tester, const Size(1440, 900), home: managerTab());
+      expect(find.text('التاريخ'), findsOneWidget);
+    });
+
     testWidgets('reject asks for the reason first', (tester) async {
       pending([
         _penalty(

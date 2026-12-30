@@ -511,8 +511,9 @@ class _CapturedPhotosViewContentState
                           controller: _scrollController,
                           padding: const EdgeInsets.all(16),
                           gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
+                              // TAS-1166: two on a phone, more on a computer.
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 260,
                                 crossAxisSpacing: 12,
                                 mainAxisSpacing: 12,
                                 childAspectRatio: 0.75,

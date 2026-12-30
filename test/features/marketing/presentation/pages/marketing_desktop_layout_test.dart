@@ -376,6 +376,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(BottomSheet), findsNothing);
+    // TAS-1168: the open dialog follows the window down to a phone width; an
+    // overflow in its header fails the test by itself.
+    tester.view.physicalSize = const Size(360, 800);
+    await settle(tester);
+    expect(find.byType(CloseButton).hitTestable(), findsOneWidget);
     await tester.tap(find.byType(CloseButton));
     await settle(tester);
     expect(find.byType(BranchPickerBottomSheet), findsNothing);
