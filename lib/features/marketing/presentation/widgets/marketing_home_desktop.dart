@@ -24,8 +24,6 @@ class MarketingHomeDesktop extends StatelessWidget {
     required this.verifications,
     required this.loading,
     required this.failed,
-    required this.duties,
-    required this.guidance,
     required this.onOpenBranch,
     required this.onRetry,
   });
@@ -37,8 +35,6 @@ class MarketingHomeDesktop extends StatelessWidget {
   final Map<String, FloorVerificationItem> verifications;
   final bool loading;
   final bool failed;
-  final List<(IconData, String, String)> duties;
-  final String guidance;
 
   /// Opens the branches tab, on [branch] when it is given.
   final ValueChanged<String?> onOpenBranch;
@@ -532,38 +528,20 @@ class MarketingHomeDesktop extends StatelessWidget {
     );
   }
 
+  /// The three duties by name only; the phone card keeps the details.
   Widget _dutiesCard(BuildContext context, bool isArabic) {
     final theme = Theme.of(context);
-    Widget line(IconData icon, String? title, String text) => Padding(
-      padding: const EdgeInsetsDirectional.only(top: TashilSpacing.lg),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: theme.colorScheme.primary),
-          const SizedBox(width: TashilSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (title != null)
-                  Text(
-                    title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                Text(
-                  text,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    final duties = [
+      (
+        Icons.directions_walk_rounded,
+        isArabic ? 'المرور ومتابعة الحضور' : 'Floor check and attendance',
       ),
-    );
+      (
+        Icons.camera_enhance_rounded,
+        isArabic ? 'مراجعة أذونات التصوير' : 'Photo permission review',
+      ),
+      (Icons.gavel_rounded, isArabic ? 'تسجيل المخالفات' : 'Violation reports'),
+    ];
 
     return _card(
       key: const Key('marketing_home_duties'),
@@ -577,10 +555,19 @@ class MarketingHomeDesktop extends StatelessWidget {
                 ? '3 مهام لفرعك كل يوم'
                 : '3 duties for your branch',
           ),
-          for (final (icon, title, text) in duties) line(icon, title, text),
-          const SizedBox(height: TashilSpacing.lg),
-          const Divider(height: 1),
-          line(Icons.lightbulb_outline_rounded, null, guidance),
+          for (final (icon, title) in duties)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: TashilSpacing.lg),
+              child: Row(
+                children: [
+                  Icon(icon, color: theme.colorScheme.primary),
+                  const SizedBox(width: TashilSpacing.md),
+                  Expanded(
+                    child: Text(title, style: theme.textTheme.bodyMedium),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

@@ -315,7 +315,14 @@ void main() {
     );
     expect(find.text('1 من 3'), findsOneWidget);
     expect(find.text('1 من 2'), findsOneWidget);
-    expect(find.byKey(const Key('marketing_home_duties')), findsOneWidget);
+    // The duties card is names only: header (2 texts) + 3 duties.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('marketing_home_duties')),
+        matching: find.byType(Text),
+      ),
+      findsNWidgets(5),
+    );
     await capture(tester, '1-home-1440');
   });
 

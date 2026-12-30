@@ -240,8 +240,6 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
         verifications: _floorVerifications,
         loading: _isLoadingAttendance,
         failed: _loadFailed,
-        duties: _duties(isArabic),
-        guidance: _guidance(isArabic),
         onOpenBranch: openBranch,
         onRetry: () {
           setState(() => _isLoadingAttendance = true);
