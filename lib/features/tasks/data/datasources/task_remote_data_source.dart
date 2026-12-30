@@ -88,6 +88,17 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       .doc(organizationId)
       .collection('tasks');
 
+  /// The page after [last]: the last document, or the `createdAt` the lists
+  /// are ordered by (what the blocs keep). Anything else would read the first
+  /// page again (TAS-1167).
+  Query _after(Query query, dynamic last) => switch (last) {
+    final DocumentSnapshot doc => query.startAfterDocument(doc),
+    final DateTime createdAt => query.startAfter([
+      Timestamp.fromDate(createdAt),
+    ]),
+    _ => query,
+  };
+
   @override
   Future<TaskModel> createTask(String organizationId, TaskModel task) async {
     final docRef = _taskCollection(organizationId).doc();
@@ -149,9 +160,7 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       query = query.where('status', isEqualTo: status.name);
     }
 
-    if (lastDoc != null && lastDoc is DocumentSnapshot) {
-      query = query.startAfterDocument(lastDoc);
-    }
+    query = _after(query, lastDoc);
 
     if (limit != null) {
       query = query.limit(limit);
@@ -268,8 +277,13 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       query = query.where('status', isEqualTo: status.name);
     }
 
-    if (lastDoc != null && lastDoc is DocumentSnapshot) {
-      query = query.startAfterDocument(lastDoc);
+    // The delegate list keeps the id of its last task.
+    if (lastDoc is String) {
+      final last = await _taskCollection(organizationId).doc(lastDoc).get();
+      if (!last.exists) return const [];
+      query = query.startAfterDocument(last);
+    } else {
+      query = _after(query, lastDoc);
     }
 
     if (limit != null) {

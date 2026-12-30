@@ -13270,4 +13270,61 @@ class AppLocalizationsAr extends AppLocalizations {
   String tableDateRange(String start, String end) {
     return '$start ← $end';
   }
+
+  @override
+  String get bmmPendingPhotos => 'طلبات تصوير معلقة';
+
+  @override
+  String get bmmPendingPenalties => 'غرامات مستنية اعتمادك';
+
+  @override
+  String get bmmOpenTasks => 'المهام المفتوحة';
+
+  @override
+  String get bmmNoPendingPenalties => 'مفيش غرامات مستنية اعتمادك';
+
+  @override
+  String get bmmNoOpenTasks => 'مفيش مهام مفتوحة';
+
+  @override
+  String get taskCreatedColumn => 'تاريخ الإنشاء';
+
+  @override
+  String bmmRequestsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طلب',
+      few: '$count طلبات',
+      two: 'طلبين',
+      one: 'طلب واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bmmPenaltiesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count غرامة',
+      few: '$count غرامات',
+      two: 'غرامتين',
+      one: 'غرامة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bmmTasksCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة',
+      few: '$count مهام',
+      two: 'مهمتين',
+      one: 'مهمة واحدة',
+    );
+    return '$_temp0';
+  }
 }

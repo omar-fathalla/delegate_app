@@ -14,9 +14,18 @@ import 'package:material_ui/material_ui.dart';
 /// corner. TAS-410: a fixed id for Maestro; with unread items the button's
 /// text is the badge count, not «الإشعارات».
 class HeaderNotificationsButton extends StatelessWidget {
-  const HeaderNotificationsButton({super.key, required this.delegate});
+  const HeaderNotificationsButton({
+    super.key,
+    required this.delegate,
+    this.onOpen,
+  });
 
   final Delegate delegate;
+
+  /// Opens the page inside a desktop shell instead of pushing the route
+  /// (TAS-1167); completes when it closes. The bell stays beside the open
+  /// page, so it gets the bloc to pass a new count to.
+  final Future<void> Function(NotificationBloc bloc)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +60,11 @@ class HeaderNotificationsButton extends StatelessWidget {
               // notifications page closes («تعليم الكل», a read, a delete).
               onPressed: () async {
                 final bloc = context.read<NotificationBloc>();
-                await context.push('/notifications', extra: delegate);
+                if (onOpen case final open?) {
+                  await open(bloc);
+                } else {
+                  await context.push('/notifications', extra: delegate);
+                }
                 if (bloc.isClosed) return;
                 bloc.add(
                   SubscribeToUnreadCount(

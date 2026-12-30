@@ -22366,6 +22366,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{start} → {end}'**
   String tableDateRange(String start, String end);
+
+  /// No description provided for @bmmPendingPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending photo requests'**
+  String get bmmPendingPhotos;
+
+  /// No description provided for @bmmPendingPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties waiting for your approval'**
+  String get bmmPendingPenalties;
+
+  /// No description provided for @bmmOpenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Open tasks'**
+  String get bmmOpenTasks;
+
+  /// No description provided for @bmmNoPendingPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'No penalties waiting for you'**
+  String get bmmNoPendingPenalties;
+
+  /// No description provided for @bmmNoOpenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'No open tasks'**
+  String get bmmNoOpenTasks;
+
+  /// No description provided for @taskCreatedColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get taskCreatedColumn;
+
+  /// No description provided for @bmmRequestsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 request} other{{count} requests}}'**
+  String bmmRequestsCount(int count);
+
+  /// No description provided for @bmmPenaltiesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 penalty} other{{count} penalties}}'**
+  String bmmPenaltiesCount(int count);
+
+  /// No description provided for @bmmTasksCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
+  String bmmTasksCount(int count);
 }
 
 class _AppLocalizationsDelegate

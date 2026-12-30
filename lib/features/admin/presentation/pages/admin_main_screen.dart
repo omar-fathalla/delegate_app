@@ -4,9 +4,13 @@ import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
-import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
-import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/branch_desktop_list.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/branches_marketing_home_desktop.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/desktop_account_menu.dart';
+import 'package:delegate_app/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/company_supervisor_navigation.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:delegate_app/core/widgets/header_notifications_button.dart';
@@ -79,6 +83,19 @@ import 'package:delegate_app/features/admin/presentation/pages/supervisor_photos
 import 'package:delegate_app/features/admin/presentation/pages/supervisor_requests_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 
+/// Pages that open inside the branches marketing manager's desktop shell,
+/// beside the four tabs (TAS-1167). The first four are the rail's secondary
+/// destinations, in order; the others open from the app bar.
+enum _ManagerPage {
+  tasks,
+  search,
+  sendNotification,
+  report,
+  notifications,
+  profile,
+  settings,
+}
+
 class AdminMainScreen extends StatefulWidget {
   final Delegate delegate;
 
@@ -131,6 +148,42 @@ class _AdminMainScreenState extends State<AdminMainScreen>
   /// FAB is drawn on this shell's Scaffold, so a snackbar that stays until
   /// closed (TAS-593) floats above it instead of covering it.
   late final List<ShellFabSlot> _fabSlots;
+
+  /// The manager's desktop shell (TAS-1167), the same as branch marketing's
+  /// (`marketing_main_screen.dart`). The key keeps the tabs mounted when a
+  /// browser window crosses the desktop width.
+  final _managerTabsKey = GlobalKey();
+  final _desktopBranch = DesktopBranchSelection();
+
+  /// The page open instead of a tab; it starts fresh every time it opens.
+  _ManagerPage? _managerPage;
+
+  /// Completes when [_managerPage] closes, as a pushed route's future does.
+  Completer<void>? _managerPageClosed;
+
+  /// The bell, while it is beside the open notifications page.
+  NotificationBloc? _badgeBloc;
+
+  /// Changes when a penalty is decided on the home page, so an open
+  /// penalties tab starts again with the new list.
+  int _penaltiesVersion = 0;
+
+  Future<void> _openManagerPage(_ManagerPage page) {
+    if (page == _managerPage) return _managerPageClosed!.future;
+    _managerPageClosed?.complete();
+    final closed = _managerPageClosed = Completer<void>();
+    setState(() => _managerPage = page);
+    return closed.future;
+  }
+
+  void _selectManagerTab(int index) {
+    _managerPageClosed?.complete();
+    _managerPageClosed = null;
+    setState(() {
+      _managerPage = null;
+      _currentIndex = index;
+    });
+  }
 
   @override
   void initState() {
@@ -211,22 +264,8 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         ),
       ];
     } else if (isBranchesMarketingManager) {
-      _screens = [
-        BranchesMarketingHomeScreen(
-          delegate: delegate,
-          onNavigateTab: (tabIndex) => setState(() => _currentIndex = tabIndex),
-        ),
-        BlocProvider(
-          create: (_) => di.sl<PhotoPermissionBloc>(),
-          child: MarketingPermissionsScreen(marketingDelegate: delegate),
-        ),
-        // Placeholder; real BranchHome is injected in build via _branchHomeSlot
-        const SizedBox.shrink(key: ValueKey('branch_home_slot')),
-        BlocProvider(
-          create: (_) => di.sl<PenaltyBloc>(),
-          child: ManagerPenaltiesTab(delegate: delegate),
-        ),
-      ];
+      // Built in [_managerTabs]: they depend on the window and on the tab.
+      _screens = List.filled(4, const SizedBox.shrink());
     } else if (isOrganizationAdmin) {
       _screens = [
         AdminHomeScreen(adminDelegate: delegate),
@@ -285,6 +324,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
 
   @override
   void dispose() {
+    _desktopBranch.dispose();
     stopHelpVideos();
     for (final sub in _badgeSubs) {
       sub.cancel();
@@ -419,25 +459,211 @@ class _AdminMainScreenState extends State<AdminMainScreen>
   }
 
   List<Widget> get _indexedScreens {
-    // The lazy stack mounts BranchHomeScreen the first time tab index 2 is
-    // selected (or when REAL_TEST starts on that tab). Its live listener only
-    // runs while the tab is selected (TAS-231).
     // TAS-627: every tab gets its index's FAB slot on the shell.
     return [
       for (var i = 0; i < _screens.length; i++)
-        ShellFabHost(
-          slot: _fabSlots[i],
-          child:
-              isBranchesMarketingManager &&
-                  i == 2 &&
-                  AdminMainScreen.debugScreens == null
-              ? BranchHomeScreen(
-                  marketingUser: widget.delegate,
-                  isActive: _currentIndex == 2,
-                )
-              : _screens[i],
-        ),
+        ShellFabHost(slot: _fabSlots[i], child: _screens[i]),
     ];
+  }
+
+  /// The manager's four tabs, phone or [desktop].
+  List<Widget> _managerTabs({required bool desktop}) {
+    if (AdminMainScreen.debugScreens != null) return _screens;
+    final delegate = widget.delegate;
+    final page = desktop ? _managerPage : null;
+    return [
+      if (desktop)
+        BranchesMarketingHomeDesktop(
+          delegate: delegate,
+          isActive: _currentIndex == 0 && page == null,
+          onOpenPhotos: () => _selectManagerTab(1),
+          onOpenPenalties: () => _selectManagerTab(3),
+          onOpenTasks: () => _openManagerPage(_ManagerPage.tasks),
+          onPenaltyDecided: () => setState(() => _penaltiesVersion++),
+        )
+      else
+        BranchesMarketingHomeScreen(
+          delegate: delegate,
+          onNavigateTab: (tabIndex) => setState(() => _currentIndex = tabIndex),
+        ),
+      BlocProvider(
+        create: (_) => di.sl<PhotoPermissionBloc>(),
+        child: MarketingPermissionsScreen(
+          marketingDelegate: delegate,
+          desktop: desktop,
+        ),
+      ),
+      // The lazy stack mounts it the first time its tab is selected (or when
+      // REAL_TEST starts on it). Its live listener only runs while the tab is
+      // selected (TAS-231).
+      BranchHomeScreen(
+        marketingUser: delegate,
+        isActive: _currentIndex == 2 && page == null,
+        desktopBranch: desktop ? _desktopBranch : null,
+      ),
+      BlocProvider(
+        key: ValueKey(_penaltiesVersion),
+        create: (_) => di.sl<PenaltyBloc>(),
+        child: ManagerPenaltiesTab(delegate: delegate),
+      ),
+    ];
+  }
+
+  Widget _managerStack({required bool desktop}) {
+    final tabs = _managerTabs(desktop: desktop);
+    // A narrow window shows the tab under the page; widening brings it back.
+    final page = desktop ? _managerPage : null;
+    return M3FadeThroughIndexedStack(
+      key: _managerTabsKey,
+      index: page == null ? _currentIndex : tabs.length,
+      lazy: true,
+      children: [
+        for (final (i, tab) in tabs.indexed)
+          ShellFabHost(slot: _fabSlots[i], child: tab),
+        if (page == null)
+          const SizedBox.shrink()
+        else
+          KeyedSubtree(key: ValueKey(page), child: _buildManagerPage(page)),
+      ],
+    );
+  }
+
+  Widget _buildManagerPage(_ManagerPage page) {
+    final delegate = widget.delegate;
+    return switch (page) {
+      _ManagerPage.tasks => AdminTasksScreen(
+        adminDelegate: delegate,
+        desktop: true,
+      ),
+      _ManagerPage.search => MarketingSearchScreen(
+        organizationUID: delegate.organizationUID,
+        desktop: true,
+      ),
+      _ManagerPage.sendNotification => SendNotificationScreen(
+        senderDelegate: delegate,
+        showAppBar: false,
+      ),
+      _ManagerPage.report => BlocProvider(
+        create: (_) => di.sl<PhotoPermissionBloc>(),
+        child: SuperAdminPermissionsReportScreen(
+          delegate: delegate,
+          desktop: true,
+        ),
+      ),
+      _ManagerPage.notifications => NotificationsPage(
+        delegate: delegate,
+        desktop: true,
+        onUnreadCount: (count) {
+          final bloc = _badgeBloc;
+          if (bloc != null && !bloc.isClosed) {
+            bloc.add(UnreadCountUpdated(count));
+          }
+        },
+      ),
+      _ManagerPage.profile => UserProfileScreen(
+        delegate: delegate,
+        showAppBar: false,
+        maxContentWidth: DesktopContent.readingWidth,
+      ),
+      _ManagerPage.settings => SettingsScreen(
+        delegate: delegate,
+        showAppBar: false,
+        maxContentWidth: DesktopContent.readingWidth,
+      ),
+    };
+  }
+
+  /// TAS-1167: the manager on a desktop browser: the kit's rail with the tabs
+  /// and the entries of the phone menu; every page opens beside it.
+  Widget _buildManagerDesktop(BuildContext context, AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    final page = _managerPage;
+    final primary = [
+      TashilDestination(
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home_rounded,
+        label: l10n.home,
+      ),
+      TashilDestination(
+        icon: Icons.photo_library_outlined,
+        selectedIcon: Icons.photo_library_rounded,
+        label: l10n.photoPermissions2,
+      ),
+      TashilDestination(
+        icon: Icons.store_outlined,
+        selectedIcon: Icons.store_rounded,
+        label: l10n.branches,
+      ),
+      TashilDestination(
+        icon: Icons.gavel_outlined,
+        selectedIcon: Icons.gavel_rounded,
+        label: l10n.adminPenaltiesTab,
+      ),
+    ];
+    final secondary = [
+      TashilDestination(
+        icon: Icons.task_alt_outlined,
+        selectedIcon: Icons.task_alt_rounded,
+        label: l10n.tasks,
+      ),
+      TashilDestination(
+        icon: Icons.person_search_outlined,
+        selectedIcon: Icons.person_search_rounded,
+        label: l10n.adminMenuSearch,
+      ),
+      TashilDestination(
+        icon: Icons.campaign_outlined,
+        selectedIcon: Icons.campaign_rounded,
+        label: l10n.sendNewNotification,
+      ),
+      TashilDestination(
+        icon: Icons.assessment_outlined,
+        selectedIcon: Icons.assessment_rounded,
+        label: l10n.adminMenuPermissionsReport,
+      ),
+    ];
+    return Theme(
+      data: theme.copyWith(
+        navigationRailTheme: theme.navigationRailTheme.copyWith(
+          backgroundColor: theme.colorScheme.surfaceContainer,
+        ),
+      ),
+      child: AdaptiveNavigationScaffold(
+        title: switch (page) {
+          null => primary[_currentIndex].label,
+          _ManagerPage.notifications => l10n.notifications,
+          _ManagerPage.profile => l10n.profile,
+          _ManagerPage.settings => l10n.settings,
+          _ => secondary[page.index].label,
+        },
+        primary: primary,
+        secondary: secondary,
+        // A page that is not in the rail selects nothing there.
+        selectedIndex: page == null
+            ? _currentIndex
+            : primary.length + page.index,
+        onDestinationSelected: (index) => index < primary.length
+            ? _selectManagerTab(index)
+            : _openManagerPage(_ManagerPage.values[index - primary.length]),
+        actions: [
+          HeaderNotificationsButton(
+            delegate: widget.delegate,
+            onOpen: (bloc) {
+              _badgeBloc = bloc;
+              return _openManagerPage(_ManagerPage.notifications);
+            },
+          ),
+          DesktopAccountMenu(
+            delegate: widget.delegate,
+            fallbackName: l10n.roleBranchesMarketingManager,
+            onProfile: () => _openManagerPage(_ManagerPage.profile),
+            onLogout: () => _showLogoutDialog(context),
+            onSettings: () => _openManagerPage(_ManagerPage.settings),
+          ),
+        ],
+        body: _managerStack(desktop: true),
+      ),
+    );
   }
 
   /// TAS-1129: «الطلبات» on its «اشتراكات المناديب» tab.
@@ -908,6 +1134,9 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     final l10n = AppLocalizations.of(context)!;
     if (usesSupervisorDrawer(widget.delegate)) {
       return _buildCompanySupervisorShell(context, l10n);
+    }
+    if (isBranchesMarketingManager && useDesktopShell(context)) {
+      return _buildManagerDesktop(context, l10n);
     }
     final delegate = widget.delegate;
 
@@ -1415,11 +1644,13 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         ],
         onMenuSelected: _onMenuSelected,
       ),
-      body: M3FadeThroughIndexedStack(
-        index: _currentIndex,
-        lazy: true,
-        children: _indexedScreens,
-      ),
+      body: isBranchesMarketingManager
+          ? _managerStack(desktop: false)
+          : M3FadeThroughIndexedStack(
+              index: _currentIndex,
+              lazy: true,
+              children: _indexedScreens,
+            ),
       floatingActionButton: _shellFab(),
       // TAS-600: the official NavigationBar (C-17) on its own
       // surfaceContainer from the theme, no extra frame or alpha border, for
@@ -1594,8 +1825,6 @@ class ManagerPenaltiesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CompanyPenaltiesSettingsPage(
     delegate: delegate,
-    desktop:
-        WebRuntimePolicy.isWeb &&
-        TashilBreakpoint.of(context) >= TashilBreakpoint.expanded,
+    desktop: useDesktopShell(context),
   );
 }

@@ -7,6 +7,7 @@ import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/l10n/short_time.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/marketing/data/models/floor_verification_model.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/desktop_home_parts.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -116,10 +117,10 @@ class MarketingHomeDesktop extends StatelessWidget {
               spacing: TashilSpacing.lg,
               runSpacing: TashilSpacing.xs,
               children: [
-                _IconText(Icons.storefront_rounded, l10n.roleBranchMarketing),
+                DesktopFact(Icons.storefront_rounded, l10n.roleBranchMarketing),
                 if (organizationName.isNotEmpty)
-                  _IconText(Icons.corporate_fare_rounded, organizationName),
-                _IconText(
+                  DesktopFact(Icons.corporate_fare_rounded, organizationName),
+                DesktopFact(
                   Icons.calendar_today_rounded,
                   fullDayDate(
                     DateTime.now(),
@@ -238,7 +239,7 @@ class MarketingHomeDesktop extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CardHeader(
+          DesktopCardHeader(
             icon: complete ? Icons.verified_rounded : Icons.fact_check_rounded,
             title: isArabic
                 ? 'المرور اليومي على المناديب'
@@ -347,7 +348,7 @@ class MarketingHomeDesktop extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(TashilSpacing.lg),
-            child: _CardHeader(
+            child: DesktopCardHeader(
               icon: Icons.pending_actions_rounded,
               title: isArabic ? 'متبقي في المرور' : 'Left to check',
               subtitle: isArabic
@@ -438,12 +439,12 @@ class MarketingHomeDesktop extends StatelessWidget {
           if (wide) ...[
             SizedBox(
               width: 140 * scale,
-              child: _IconText(Icons.store_rounded, branch),
+              child: DesktopFact(Icons.store_rounded, branch),
             ),
             SizedBox(
               width: 96 * scale,
               child: checkIn is Timestamp
-                  ? _IconText(
+                  ? DesktopFact(
                       Icons.login_rounded,
                       shortTime(context, checkIn.toDate()),
                     )
@@ -467,7 +468,7 @@ class MarketingHomeDesktop extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(TashilSpacing.lg),
-            child: _CardHeader(
+            child: DesktopCardHeader(
               icon: Icons.store_rounded,
               title: isArabic ? 'فروعي' : 'My branches',
               subtitle: isArabic
@@ -553,7 +554,7 @@ class MarketingHomeDesktop extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CardHeader(
+          DesktopCardHeader(
             icon: Icons.checklist_rounded,
             title: isArabic ? 'دليل المهام اليومية' : 'Daily duties',
             subtitle: isArabic
@@ -588,90 +589,4 @@ class MarketingHomeDesktop extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Padding(padding: padding, child: child),
   );
-}
-
-/// Icon in a filled square, title and one line under it (TAS-384).
-class _CardHeader extends StatelessWidget {
-  const _CardHeader({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(TashilRadius.medium),
-          ),
-          child: Icon(icon, size: 22, color: scheme.onPrimary),
-        ),
-        const SizedBox(width: TashilSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        ?trailing,
-      ],
-    );
-  }
-}
-
-/// A read-only value: icon and text, not a chip (TAS-384).
-class _IconText extends StatelessWidget {
-  const _IconText(this.icon, this.text);
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: TashilSpacing.xs),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(color: color),
-          ),
-        ),
-      ],
-    );
-  }
 }

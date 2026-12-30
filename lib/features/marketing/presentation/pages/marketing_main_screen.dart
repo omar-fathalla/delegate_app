@@ -3,17 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
-import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
-import 'package:delegate_app/core/platform/web_runtime_policy.dart';
-import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/branch_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/widgets/branch_desktop_list.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/desktop_account_menu.dart';
 import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
@@ -247,30 +245,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final delegate = widget.delegate;
-    final name = delegate.fullName.trim().isEmpty
-        ? l10n.roleMarketing
-        : delegate.fullName.trim();
     final page = _desktopPage;
-
-    MenuItemButton item(
-      String value,
-      IconData icon,
-      String title, {
-      Color? color,
-    }) => MenuItemButton(
-      key: ValueKey('marketing_account_$value'),
-      leadingIcon: Icon(icon, color: color),
-      style: color == null
-          ? null
-          : MenuItemButton.styleFrom(foregroundColor: color),
-      onPressed: () => switch (value) {
-        'profile' => _openDesktopPage(_DesktopPage.profile),
-        'settings' => _openDesktopPage(_DesktopPage.settings),
-        _ => _onMenuSelected(value),
-      },
-      child: Text(title),
-    );
 
     return Theme(
       data: theme.copyWith(
@@ -333,37 +308,12 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             : _openDesktopPage(_DesktopPage.values[index - _tabCount]),
         actions: [
           _notificationsButton(l10n, desktop: true),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: TashilSpacing.sm,
-              end: TashilSpacing.lg,
-            ),
-            child: MenuAnchor(
-              menuChildren: [
-                item('profile', Icons.person_rounded, l10n.profile),
-                item(
-                  'logout',
-                  Icons.logout_rounded,
-                  l10n.logout,
-                  color: colorScheme.error,
-                ),
-                const Divider(height: 1),
-                item('settings', Icons.settings_rounded, l10n.settings),
-              ],
-              builder: (context, controller, _) => IconButton(
-                key: const Key('marketing_account_menu'),
-                tooltip: name,
-                onPressed: () =>
-                    controller.isOpen ? controller.close() : controller.open(),
-                icon: AppAvatar(
-                  imageUrl: delegate.personalPhotoUrl,
-                  fallbackText: name,
-                  radius: 18,
-                  backgroundColor: colorScheme.primaryContainer,
-                  foregroundColor: colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
+          DesktopAccountMenu(
+            delegate: widget.delegate,
+            fallbackName: l10n.roleMarketing,
+            onProfile: () => _openDesktopPage(_DesktopPage.profile),
+            onLogout: () => _showLogoutDialog(context),
+            onSettings: () => _openDesktopPage(_DesktopPage.settings),
           ),
         ],
         body: tabs,
@@ -419,12 +369,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     // TAS-1161: branch marketing gets the desktop layout in a browser from
     // 840dp. The app and narrow browser windows keep the phone layout, and so
     // does large text in a window where two panes would be too tight for it.
-    final desktop =
-        !isPromotionOnly &&
-        WebRuntimePolicy.isWeb &&
-        TashilBreakpoint.of(context) >= TashilBreakpoint.expanded &&
-        MediaQuery.sizeOf(context).width >=
-            MediaQuery.textScalerOf(context).scale(600);
+    final desktop = !isPromotionOnly && useDesktopShell(context);
     // A narrow window shows the tab under the page; widening brings it back.
     final page = desktop ? _desktopPage : null;
 

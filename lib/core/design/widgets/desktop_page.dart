@@ -1,8 +1,19 @@
 import 'dart:math' as math;
 
+import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Whether a role with a desktop layout shows it here: a browser from 840dp
+/// (TAS-1161). The app and narrow browser windows keep the phone layout, and
+/// so does large text in a window where two panes would be too tight for it.
+bool useDesktopShell(BuildContext context) =>
+    WebRuntimePolicy.isWeb &&
+    TashilBreakpoint.of(context) >= TashilBreakpoint.expanded &&
+    MediaQuery.sizeOf(context).width >=
+        MediaQuery.textScalerOf(context).scale(600);
 
 /// Content of a page inside the desktop shell (TAS-1162): the page scrolls
 /// over the whole width and its content stays centred, never wider than
@@ -65,7 +76,9 @@ class DesktopToolbar extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
+          alignment: leading.isEmpty
+              ? WrapAlignment.end
+              : WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: TashilSpacing.lg,
           runSpacing: TashilSpacing.sm,

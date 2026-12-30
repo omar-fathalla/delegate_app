@@ -136,6 +136,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                       ),
                     )
                   : AppBar(
+                      leading: desktopDialogClose(context),
                       backgroundColor: theme.colorScheme.surfaceContainer,
                       elevation: 0,
                       scrolledUnderElevation: 2.0,

@@ -31,6 +31,61 @@ void main() {
     createdAt: DateTime(2023, 1, 1),
   );
 
+  // TAS-1167: the blocs pass the last task's createdAt or id. Both used to be
+  // ignored, so «load more» read the first page again, forever.
+  group('the next page', () {
+    setUp(() async {
+      for (var i = 0; i < 5; i++) {
+        await fakeFirestore
+            .doc('organizations/org123/tasks/t$i')
+            .set(
+              TaskModel.fromEntity(
+                tTaskModel.copyWith(createdAt: DateTime(2026, 1, 10 - i)),
+              ).toFirestore(),
+            );
+      }
+    });
+
+    // The fake's startAfter ignores a descending order and returns nothing, so
+    // this only proves that the first page does not come back.
+    test('of the staff list is not the first page again', () async {
+      final first = await dataSource.getAdminTasks(
+        'org123',
+        'company123',
+        limit: 2,
+      );
+      final next = await dataSource.getAdminTasks(
+        'org123',
+        'company123',
+        limit: 2,
+        lastDoc: first.last.createdAt,
+      );
+      expect(first.map((t) => t.uid), ['t0', 't1']);
+      expect(
+        next.map((t) => t.uid),
+        isNot(anyOf(contains('t0'), contains('t1'))),
+      );
+    });
+
+    test('of the delegate list starts after the last task', () async {
+      Future<List<String>> page(Object? last) async => [
+        for (final t in await dataSource.getDelegateTasks(
+          'org123',
+          'delegate123',
+          'company123',
+          'delegate',
+          limit: 2,
+          lastDoc: last,
+        ))
+          t.uid,
+      ];
+      expect(await page(null), ['t0', 't1']);
+      expect(await page('t1'), ['t2', 't3']);
+      // The last task was deleted meanwhile: stop, do not start over.
+      expect(await page('gone'), isEmpty);
+    });
+  });
+
   group('createTask', () {
     test(
       'should add task to firestore and return model with generated ID',

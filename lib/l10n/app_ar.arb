@@ -6375,5 +6375,14 @@
   "tableTask": "المهمة",
   "tableApprovedBy": "وافق عليه",
   "tableDateRange": "{start} ← {end}",
-  "@tableDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
+  "@tableDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "bmmPendingPhotos": "طلبات تصوير معلقة",
+  "bmmPendingPenalties": "غرامات مستنية اعتمادك",
+  "bmmOpenTasks": "المهام المفتوحة",
+  "bmmNoPendingPenalties": "مفيش غرامات مستنية اعتمادك",
+  "bmmNoOpenTasks": "مفيش مهام مفتوحة",
+  "taskCreatedColumn": "تاريخ الإنشاء",
+  "bmmRequestsCount": "{count, plural, =1{طلب واحد} =2{طلبين} few{{count} طلبات} other{{count} طلب}}",
+  "bmmPenaltiesCount": "{count, plural, =1{غرامة واحدة} =2{غرامتين} few{{count} غرامات} other{{count} غرامة}}",
+  "bmmTasksCount": "{count, plural, =1{مهمة واحدة} =2{مهمتين} few{{count} مهام} other{{count} مهمة}}"
 }

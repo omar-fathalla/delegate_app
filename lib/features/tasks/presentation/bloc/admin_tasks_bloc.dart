@@ -29,10 +29,15 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
 
   static const int _pageSize = 20;
 
+  /// Only the newest load is shown: an answer for the previous filter, or a
+  /// next page of it, must not replace the new list.
+  int _load = 0;
+
   Future<void> _onLoadTasks(
     LoadAdminTasksRequested event,
     Emitter<AdminTasksState> emit,
   ) async {
+    final load = ++_load;
     emit(AdminTasksLoading(statusFilter: event.status));
     final result = await getAdminTasks(
       event.organizationId,
@@ -42,6 +47,7 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
       adminId: event.adminId,
       adminRoleName: event.adminRoleName,
     );
+    if (load != _load) return;
     result.fold(
       (failure) => emit(
         AdminTasksError(message: failure.message, statusFilter: event.status),
@@ -68,6 +74,7 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
       return;
     }
 
+    final load = _load;
     emit(currentState.copyWith(isLoadingMore: true));
 
     final result = await getAdminTasks(
@@ -79,6 +86,7 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
       adminId: event.adminId,
       adminRoleName: event.adminRoleName,
     );
+    if (load != _load) return;
 
     result.fold(
       (failure) => emit(

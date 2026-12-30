@@ -8,13 +8,16 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dartz/dartz.dart' show Left, Right;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
+import 'package:delegate_app/core/widgets/header_notifications_button.dart';
 import 'package:delegate_app/features/admin/domain/entities/company.dart';
 import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
 import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
@@ -41,6 +44,18 @@ import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:delegate_app/features/tasks/domain/usecases/delete_task.dart';
+import 'package:delegate_app/features/tasks/domain/usecases/get_admin_tasks.dart';
+import 'package:delegate_app/features/tasks/domain/usecases/update_task.dart';
+import 'package:delegate_app/features/tasks/domain/usecases/update_task_status.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/admin_tasks_bloc.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/create_task_bloc.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/create_task_event.dart';
+import 'package:delegate_app/features/tasks/presentation/bloc/create_task_state.dart';
+import 'package:delegate_app/features/tasks/presentation/pages/admin_tasks_screen.dart';
+import 'package:delegate_app/features/tasks/presentation/pages/create_task_screen.dart';
+import 'package:delegate_app/features/photo_permission/presentation/pages/super_admin_permissions_report_screen.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/branches_marketing_home_desktop.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_event.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_state.dart';
@@ -76,6 +91,17 @@ class _TasksBloc extends MockBloc<DelegateTasksEvent, DelegateTasksState>
 
 class _PenaltyBloc extends MockBloc<PenaltyEvent, PenaltyState>
     implements PenaltyBloc {}
+
+class _GetAdminTasks extends Mock implements GetAdminTasks {}
+
+class _UpdateTaskStatus extends Mock implements UpdateTaskStatus {}
+
+class _UpdateTask extends Mock implements UpdateTask {}
+
+class _DeleteTask extends Mock implements DeleteTask {}
+
+class _CreateTaskBloc extends MockBloc<CreateTaskEvent, CreateTaskState>
+    implements CreateTaskBloc {}
 
 class _PhotoEvent extends Fake implements PhotoPermissionEvent {}
 
@@ -176,23 +202,24 @@ PenaltyEntity _penalty(
   updatedAt: _now,
 );
 
-PhotoPermission _permission(int i) => PhotoPermission(
-  uid: 'pp$i',
-  organizationUID: 'org1',
-  companyUID: 'comp1',
-  companyName: 'شركة ألفا للأغذية $i',
-  companyCode: 7,
-  branchIds: const ['b1', 'b2'],
-  branchNames: const ['فرع سموحة', 'فرع سيدي جابر'],
-  startDate: _now.subtract(const Duration(days: 1)),
-  endDate: _now.add(const Duration(days: 13)),
-  status: 'approved',
-  requestedBy: 'd1',
-  createdAt: _now,
-  updatedAt: _now,
-  isSupervisorEnabled: true,
-  department: 'معلبات',
-);
+PhotoPermission _permission(int i, {String status = 'approved'}) =>
+    PhotoPermission(
+      uid: 'pp$i',
+      organizationUID: 'org1',
+      companyUID: 'comp1',
+      companyName: 'شركة ألفا للأغذية $i',
+      companyCode: 7,
+      branchIds: const ['b1', 'b2'],
+      branchNames: const ['فرع سموحة', 'فرع سيدي جابر'],
+      startDate: _now.subtract(const Duration(days: 1)),
+      endDate: _now.add(const Duration(days: 13)),
+      status: status,
+      requestedBy: 'd1',
+      createdAt: _now,
+      updatedAt: _now,
+      isSupervisorEnabled: true,
+      department: 'معلبات',
+    );
 
 Company _company(int i) => Company(
   uid: 'c$i',
@@ -714,6 +741,399 @@ void main() {
         await pump(tester, Size(width, 900), home: managerTab());
         expect(find.byType(CompanyPenaltiesSettingsPage), findsOneWidget);
         expect(find.byKey(const ValueKey('penalty_row_p1')), findsNothing);
+      });
+    }
+  });
+
+  group('the branches marketing manager (TAS-1167)', () {
+    late _GetAdminTasks getTasks;
+
+    setUp(() {
+      getTasks = _GetAdminTasks();
+      when(
+        () => getTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+          adminId: any(named: 'adminId'),
+          adminRoleName: any(named: 'adminRoleName'),
+        ),
+      ).thenAnswer((call) async {
+        final status = call.namedArguments[#status] as TaskStatus?;
+        return Right([
+          for (final (i, s) in TaskStatus.values.indexed)
+            if (status == null || s == status) _task(i, status: s),
+        ]);
+      });
+      final create = _CreateTaskBloc();
+      whenListen(
+        create,
+        const Stream<CreateTaskState>.empty(),
+        initialState: const CreateTaskInitial(),
+      );
+      when(create.close).thenAnswer((_) async {});
+      di.sl
+        ..registerFactory<CreateTaskBloc>(() => create)
+        ..registerSingleton<GetAdminTasks>(getTasks)
+        ..registerFactory<AdminTasksBloc>(
+          () => AdminTasksBloc(
+            getAdminTasks: getTasks,
+            updateTaskStatus: _UpdateTaskStatus(),
+            updateTask: _UpdateTask(),
+            deleteTask: _DeleteTask(),
+          ),
+        );
+      final all = PhotoPermissionsLoaded(
+        permissions: [
+          for (var i = 1; i <= 3; i++) _permission(i),
+          for (var i = 4; i <= 5; i++) _permission(i, status: 'pending'),
+        ],
+      );
+      whenListen(photos, Stream.value(all), initialState: all);
+      final waiting = PenaltyLoadedState(
+        penalties: [
+          _penalty(1, 'c1'),
+          _penalty(
+            2,
+            'c1',
+            status: PenaltyStatus.pendingBranchesMarketing,
+            fine: 1000,
+          ),
+          _penalty(
+            3,
+            'c1',
+            status: PenaltyStatus.pendingBranchesMarketing,
+            fine: 2000,
+          ),
+        ],
+        totalFineAmount: 3100,
+        deductedAmount: 0,
+      );
+      whenListen(
+        penalties,
+        Stream.value(waiting).asBroadcastStream(),
+        initialState: waiting,
+      );
+    });
+
+    Widget manager() =>
+        AdminMainScreen(delegate: _user(UserRole.branchesMarketingManager));
+
+    Future<void> open(
+      WidgetTester tester,
+      Size size, {
+      Locale locale = const Locale('ar'),
+      double textScale = 1,
+      bool dark = false,
+    }) => pump(
+      tester,
+      size,
+      locale: locale,
+      textScale: textScale,
+      dark: dark,
+      home: manager(),
+    );
+
+    Finder inCard(String card, Finder what) => find.descendant(
+      of: find.byKey(Key('manager_home_$card')),
+      matching: what,
+    );
+
+    List<UpdatePenaltyStatusEvent> decisions() => verify(
+      () => penalties.add(captureAny()),
+    ).captured.whereType<UpdatePenaltyStatusEvent>().toList();
+
+    testWidgets('home lists what waits, photo requests are read only', (
+      tester,
+    ) async {
+      await open(tester, const Size(1440, 900));
+      expectInShell(tester);
+      expect(inCard('photos', find.byType(ListTile)), findsNWidgets(2));
+      expect(inCard('photos', find.text('طلبين')), findsOneWidget);
+      expect(inCard('photos', find.byType(FilledButton)), findsNothing);
+      expect(inCard('penalties', find.byType(FilledButton)), findsNWidgets(2));
+      // In progress first, finished and cancelled left out.
+      expect(inCard('tasks', find.byType(ListTile)), findsNWidgets(2));
+      expect(
+        tester.getTopLeft(find.byKey(const Key('manager_home_photos'))).dy,
+        tester.getTopLeft(find.byKey(const Key('manager_home_tasks'))).dy,
+      );
+      await capture(tester, 'manager-home-1440');
+    });
+
+    testWidgets('home approves and rejects a penalty', (tester) async {
+      await open(tester, const Size(1440, 900));
+      await tester.tap(find.byKey(const Key('manager_home_approve_p3')));
+      await tester.pump();
+      final approved = decisions().single;
+      expect(approved.status, PenaltyStatus.pendingGeneralManager);
+      expect(approved.penaltyId, 'p3');
+      // One decision at a time: a second tap sends nothing.
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('manager_home_approve_p2')),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('home asks why before it rejects', (tester) async {
+      await open(tester, const Size(1440, 900));
+      await tester.tap(find.byKey(const Key('manager_home_reject_p2')));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'الصورة مش واضحة');
+      await tester.pump();
+      await tester.tap(find.text('تأكيد الرفض'));
+      await settle(tester);
+      final rejected = decisions().single;
+      expect(rejected.status, PenaltyStatus.rejectedByBranchesMarketing);
+      expect(rejected.rejectionReason, 'الصورة مش واضحة');
+    });
+
+    testWidgets('a saved decision leaves the list, a failed one keeps it', (
+      tester,
+    ) async {
+      final states = StreamController<PenaltyState>.broadcast();
+      addTearDown(states.close);
+      whenListen(penalties, states.stream, initialState: penalties.state);
+      final loaded = penalties.state;
+      await open(tester, const Size(1440, 900));
+      states.add(loaded);
+      await settle(tester);
+
+      await tester.tap(find.byKey(const Key('manager_home_approve_p2')));
+      states.add(const PenaltyErrorState('مفيش نت'));
+      await settle(tester);
+      expect(find.text('مفيش نت'), findsOneWidget);
+      expect(find.byKey(const Key('manager_home_approve_p2')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('manager_home_approve_p2')));
+      states.add(const PenaltyActionSuccessState('تم'));
+      await settle(tester);
+      expect(find.byKey(const Key('manager_home_approve_p2')), findsNothing);
+      expect(find.byKey(const Key('manager_home_approve_p3')), findsOneWidget);
+    });
+
+    testWidgets('a failed tasks read offers a retry', (tester) async {
+      when(
+        () => getTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+          adminId: any(named: 'adminId'),
+          adminRoleName: any(named: 'adminRoleName'),
+        ),
+      ).thenAnswer((_) async => const Left(ServerFailure('x')));
+      await open(tester, const Size(1440, 900));
+      expect(inCard('tasks', find.text('إعادة المحاولة')), findsOneWidget);
+    });
+
+    testWidgets('every page opens beside the rail', (tester) async {
+      await open(tester, const Size(1440, 900));
+      // home 0, photos 1, branches 2, penalties 3, tasks 4, search 5,
+      // send 6 (needs Firebase), report 7.
+      for (final (index, page, name) in [
+        (2, null, 'branches'),
+        (3, CompanyPenaltiesSettingsPage, 'penalties'),
+        (4, AdminTasksScreen, 'tasks'),
+        (5, MarketingSearchScreen, 'search'),
+        (7, SuperAdminPermissionsReportScreen, 'report'),
+      ]) {
+        await goTo(tester, index);
+        if (page != null) expect(find.byType(page), findsOneWidget);
+        expect(railWidget(tester).selectedIndex, index);
+        expectInShell(tester);
+        await capture(tester, 'manager-$name-1440');
+      }
+      await tester.tap(find.byType(HeaderNotificationsButton));
+      await settle(tester);
+      expect(find.byType(NotificationsPage), findsOneWidget);
+      expectInShell(tester);
+      await openSettings(tester);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expectInShell(tester);
+      await goTo(tester, 0);
+      expect(find.byType(BranchesMarketingHomeDesktop), findsOneWidget);
+    });
+
+    testWidgets('photos: pending and ongoing tables without decisions', (
+      tester,
+    ) async {
+      await open(tester, const Size(1440, 900));
+      await goTo(tester, 1);
+      expect(find.byKey(const Key('permission_row_pp4')), findsOneWidget);
+      expect(find.byKey(const Key('permission_row_pp1')), findsNothing);
+      expect(find.text('وافق عليه'), findsNothing);
+      expect(find.text('اعتماد'), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      expectInShell(tester);
+      await capture(tester, 'manager-photos-pending-1440');
+
+      await tester.tap(find.text('الأذونات الجارية'));
+      await settle(tester);
+      expect(find.byKey(const Key('permission_row_pp1')), findsOneWidget);
+      expect(find.byKey(const Key('permission_row_pp4')), findsNothing);
+      expect(find.byKey(const Key('permission_menu_pp1')), findsOneWidget);
+      expect(find.byType(Switch), findsNothing);
+      await capture(tester, 'manager-photos-ongoing-1440');
+    });
+
+    testWidgets('tasks: the filter stays, creating opens in a dialog', (
+      tester,
+    ) async {
+      await open(tester, const Size(1440, 900));
+      await goTo(tester, 4);
+      expect(find.byKey(const Key('admin_task_row_t2')), findsOneWidget);
+      await tester.tap(find.text('معلقة').first);
+      await settle(tester);
+      expect(find.byKey(const Key('admin_task_row_t0')), findsOneWidget);
+      expect(find.byKey(const Key('admin_task_row_t2')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('admin_tasks_create_button')));
+      await settle(tester);
+      expect(find.byType(CreateTaskScreen), findsOneWidget);
+      expect(find.byType(TashilNavigationRail), findsOneWidget);
+      await capture(tester, 'manager-task-create-1440');
+      await tester.tap(find.byType(CloseButton));
+      await settle(tester);
+      expect(find.byType(CreateTaskScreen), findsNothing);
+      expect(find.byKey(const Key('admin_task_row_t0')), findsOneWidget);
+      expect(find.byKey(const Key('admin_task_row_t2')), findsNothing);
+    });
+
+    // The scroll listener read the bloc from above its provider, and an old
+    // answer could replace the list of a newer filter.
+    for (final height in [900.0, 2000.0]) {
+      testWidgets('tasks: the next page is read at height $height', (
+        tester,
+      ) async {
+        final first = [
+          for (var i = 0; i < 20; i++) _task(i, status: TaskStatus.pending),
+        ];
+        when(
+          () => getTasks(
+            any(),
+            any(),
+            status: any(named: 'status'),
+            limit: 20,
+            lastDoc: any(named: 'lastDoc'),
+            adminId: any(named: 'adminId'),
+            adminRoleName: any(named: 'adminRoleName'),
+          ),
+        ).thenAnswer(
+          (call) async => Right(
+            call.namedArguments[#lastDoc] == null
+                ? first
+                : [_task(20, status: TaskStatus.pending)],
+          ),
+        );
+        await open(tester, Size(1440, height));
+        await goTo(tester, 4);
+        if (height < 1000) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+          await settle(tester);
+          await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+          await settle(tester);
+        }
+        expect(find.byKey(const Key('admin_task_row_t20')), findsOneWidget);
+        verify(
+          () => getTasks(
+            any(),
+            any(),
+            status: any(named: 'status'),
+            limit: 20,
+            lastDoc: first.last.createdAt,
+            adminId: any(named: 'adminId'),
+            adminRoleName: any(named: 'adminRoleName'),
+          ),
+        ).called(1);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('tasks: a late answer does not replace a newer filter', (
+      tester,
+    ) async {
+      final late = Completer<Right<Failure, List<TaskEntity>>>();
+      when(
+        () => getTasks(
+          any(),
+          any(),
+          status: TaskStatus.completed,
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+          adminId: any(named: 'adminId'),
+          adminRoleName: any(named: 'adminRoleName'),
+        ),
+      ).thenAnswer((_) => late.future);
+      await open(tester, const Size(1440, 900));
+      await goTo(tester, 4);
+      await tester.tap(find.text('منجزة').first);
+      await tester.pump();
+      await tester.tap(find.text('ملغاة').first);
+      await settle(tester);
+      late.complete(Right([_task(2, status: TaskStatus.completed)]));
+      await settle(tester);
+      expect(find.byKey(const Key('admin_task_row_t3')), findsOneWidget);
+      expect(find.byKey(const Key('admin_task_row_t2')), findsNothing);
+    });
+
+    for (final (size, web) in [
+      (const Size(360, 800), true),
+      (const Size(1440, 900), false),
+    ]) {
+      testWidgets('the phone shell stays at ${size.width}, browser: $web', (
+        tester,
+      ) async {
+        WebRuntimePolicy.debugIsWebOverride = web;
+        AdminMainScreen.debugScreens = (_) => [
+          for (var i = 0; i < 4; i++) Text('tab $i'),
+        ];
+        addTearDown(() => AdminMainScreen.debugScreens = null);
+        await open(tester, size);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(TashilNavigationRail), findsNothing);
+      });
+    }
+
+    for (final (width, scale, locale, dark) in [
+      (840.0, 1.0, 'ar', false),
+      (1024.0, 1.0, 'ar', false),
+      (1024.0, 1.6, 'ar', false),
+      (1440.0, 1.0, 'en', false),
+      (1440.0, 1.3, 'ar', true),
+      (1920.0, 1.0, 'ar', false),
+    ]) {
+      testWidgets('no overflow at $width x$scale $locale dark:$dark', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          Size(width, 900),
+          locale: Locale(locale),
+          textScale: scale,
+          dark: dark,
+        );
+        for (final (index, name) in [
+          (0, 'home'),
+          (1, 'photos'),
+          (3, 'penalties'),
+          (4, 'tasks'),
+          (7, 'report'),
+        ]) {
+          await goTo(tester, index);
+          expect(tester.takeException(), isNull, reason: name);
+          await capture(
+            tester,
+            'manager-$name-${width.toInt()}-$scale-$locale${dark ? '-dark' : ''}',
+          );
+        }
       });
     }
   });

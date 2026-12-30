@@ -12004,5 +12004,17 @@
   "tableTask": "Task",
   "tableApprovedBy": "Approved by",
   "tableDateRange": "{start} → {end}",
-  "@tableDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
+  "@tableDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "bmmPendingPhotos": "Pending photo requests",
+  "bmmPendingPenalties": "Penalties waiting for your approval",
+  "bmmOpenTasks": "Open tasks",
+  "bmmNoPendingPenalties": "No penalties waiting for you",
+  "bmmNoOpenTasks": "No open tasks",
+  "taskCreatedColumn": "Created",
+  "bmmRequestsCount": "{count, plural, =1{1 request} other{{count} requests}}",
+  "@bmmRequestsCount": {"placeholders": {"count": {"type": "int"}}},
+  "bmmPenaltiesCount": "{count, plural, =1{1 penalty} other{{count} penalties}}",
+  "@bmmPenaltiesCount": {"placeholders": {"count": {"type": "int"}}},
+  "bmmTasksCount": "{count, plural, =1{1 task} other{{count} tasks}}",
+  "@bmmTasksCount": {"placeholders": {"count": {"type": "int"}}}
 }

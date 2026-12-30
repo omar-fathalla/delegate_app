@@ -5,6 +5,12 @@ import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widg
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/desktop_table.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/l10n/short_time.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -22,7 +28,15 @@ import 'package:intl/intl.dart';
 class AdminTasksScreen extends StatefulWidget {
   final Delegate adminDelegate;
 
-  const AdminTasksScreen({super.key, required this.adminDelegate});
+  /// Inside the manager's desktop shell (TAS-1167): no app bar or FAB, the
+  /// filter and «إنشاء مهمة» on one toolbar row and the tasks in a table.
+  final bool desktop;
+
+  const AdminTasksScreen({
+    super.key,
+    required this.adminDelegate,
+    this.desktop = false,
+  });
 
   @override
   State<AdminTasksScreen> createState() => _AdminTasksScreenState();
@@ -30,6 +44,10 @@ class AdminTasksScreen extends StatefulWidget {
 
 class _AdminTasksScreenState extends State<AdminTasksScreen> {
   final ScrollController _scrollController = ScrollController();
+
+  /// Kept here: this State is above the provider, so `context.read` in the
+  /// scroll listener never found it and no second page was ever read.
+  late final AdminTasksBloc _bloc = di.sl<AdminTasksBloc>();
 
   @override
   void initState() {
@@ -40,21 +58,22 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _bloc.close();
     super.dispose();
   }
 
   void _onScroll() {
-    if (_isBottom) {
-      context.read<AdminTasksBloc>().add(
-        LoadMoreAdminTasksRequested(
-          organizationId: widget.adminDelegate.organizationUID,
-          companyId: widget.adminDelegate.companyUID,
-          adminId: widget.adminDelegate.uid,
-          adminRoleName: widget.adminDelegate.role.name,
-        ),
-      );
-    }
+    if (_isBottom) _loadMore();
   }
+
+  void _loadMore() => _bloc.add(
+    LoadMoreAdminTasksRequested(
+      organizationId: widget.adminDelegate.organizationUID,
+      companyId: widget.adminDelegate.companyUID,
+      adminId: widget.adminDelegate.uid,
+      adminRoleName: widget.adminDelegate.role.name,
+    ),
+  );
 
   bool get _isBottom {
     if (!_scrollController.hasClients) return false;
@@ -65,10 +84,11 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => di.sl<AdminTasksBloc>(),
+    return BlocProvider.value(
+      value: _bloc,
       child: Builder(
         builder: (context) {
+          if (widget.desktop) return _buildDesktop(context);
           final l10n = AppLocalizations.of(context)!;
           final theme = Theme.of(context);
           // Web HR shell (TAS-155): filters and «إنشاء مهمة» share one
@@ -191,6 +211,192 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
           return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
         },
       ),
+    );
+  }
+
+  /// The list again under [status] (the desktop page keeps its filter).
+  void _load(BuildContext context, TaskStatus? status) =>
+      _FilterBar.updateFilter(context, widget.adminDelegate, status);
+
+  Future<void> _createOnDesktop(BuildContext context) async {
+    final bloc = context.read<AdminTasksBloc>();
+    await showDesktopPageDialog<void>(
+      context,
+      barrierDismissible: false,
+      page: CreateTaskScreen(adminDelegate: widget.adminDelegate),
+    );
+    if (context.mounted) _load(context, bloc.state.statusFilter);
+  }
+
+  Future<void> _openOnDesktop(BuildContext context, TaskEntity task) async {
+    final bloc = context.read<AdminTasksBloc>();
+    await openAdminTaskDetails(context, task, widget.adminDelegate);
+    if (context.mounted) _load(context, bloc.state.statusFilter);
+  }
+
+  Widget _buildDesktop(BuildContext context) => DesktopContent(
+    maxWidth: DesktopContent.tableWidth,
+    builder: (context, margin, width) =>
+        BlocBuilder<AdminTasksBloc, AdminTasksState>(
+          builder: (context, state) {
+            final l10n = AppLocalizations.of(context)!;
+            if (state is AdminTasksInitial) _load(context, null);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: margin),
+                  child: DesktopToolbar(
+                    leading: [
+                      ButtonGroup<TaskStatus?>(
+                        key: const Key('admin_tasks_desktop_filter'),
+                        variant: ButtonGroupVariant.connected,
+                        expand: false,
+                        selected: {state.statusFilter},
+                        onSelectionChanged: (v) => _load(context, v.single),
+                        items: [
+                          ButtonGroupItem(value: null, label: l10n.all),
+                          for (final status in TaskStatus.values)
+                            ButtonGroupItem(
+                              value: status,
+                              label: taskStatusName(l10n, status),
+                            ),
+                        ],
+                      ),
+                    ],
+                    actions: [
+                      IconButton(
+                        key: const Key('admin_tasks_desktop_refresh'),
+                        tooltip: l10n.refreshAction,
+                        onPressed: () => _load(context, state.statusFilter),
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                      FilledButton.icon(
+                        key: const Key('admin_tasks_create_button'),
+                        onPressed: () => _createOnDesktop(context),
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(l10n.createTask),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: _desktopList(context, state, margin, width)),
+              ],
+            );
+          },
+        ),
+  );
+
+  Widget _desktopList(
+    BuildContext context,
+    AdminTasksState state,
+    double margin,
+    double width,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    if (state is AdminTasksError) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: state.message,
+          action: FilledButton.tonalIcon(
+            onPressed: () => _load(context, state.statusFilter),
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(l10n.retry),
+          ),
+        ),
+      );
+    }
+    if (state is! AdminTasksLoaded) {
+      return const Center(child: DelayedLoadingIndicator());
+    }
+    final tasks = state.tasks;
+    if (tasks.isEmpty) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.task_alt_rounded,
+          title: l10n.noTasksFound,
+        ),
+      );
+    }
+    final table = DesktopTable.fits(context, width);
+    final columns = _taskColumns(l10n);
+    final header = table ? 1 : 0;
+    return ListView.builder(
+      controller: _scrollController,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        margin,
+        0,
+        margin,
+        TashilSpacing.xxl,
+      ),
+      itemCount: header + tasks.length + (state.hasReachedMax ? 0 : 1),
+      itemBuilder: (context, index) {
+        final i = index - header;
+        if (i < 0) return DesktopTableHeader(columns: columns);
+        if (i >= tasks.length) {
+          // On a tall window the first page does not scroll.
+          if (!state.isLoadingMore) _loadMore();
+          return const Padding(
+            padding: EdgeInsets.all(TashilSpacing.lg),
+            child: Center(child: DelayedLoadingIndicator()),
+          );
+        }
+        final task = tasks[i];
+        if (table) {
+          return _taskRow(context, task, columns, last: i == tasks.length - 1);
+        }
+        return _TaskCard(
+          task: task,
+          adminDelegate: widget.adminDelegate,
+          onTap: () => _openOnDesktop(context, task),
+        );
+      },
+    );
+  }
+
+  static List<DesktopTableColumn> _taskColumns(AppLocalizations l10n) => [
+    DesktopTableColumn(l10n.tableTask, flex: 7),
+    DesktopTableColumn(l10n.ltColDelegate, flex: 4),
+    DesktopTableColumn(l10n.hrTabsColStatus, flex: 3),
+    DesktopTableColumn(l10n.helpVideosSteps, flex: 2),
+    DesktopTableColumn(l10n.taskCreatedColumn, flex: 3),
+    const DesktopTableColumn('', width: 56),
+  ];
+
+  Widget _taskRow(
+    BuildContext context,
+    TaskEntity task,
+    List<DesktopTableColumn> columns, {
+    required bool last,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return DesktopTableRow(
+      key: ValueKey('admin_task_row_${task.uid}'),
+      columns: columns,
+      last: last,
+      onTap: () => _openOnDesktop(context, task),
+      cells: [
+        DesktopTableText(task.title, detail: task.description, strong: true),
+        DesktopTableText(_assignee(l10n, task)),
+        TaskStatusLabel(status: task.status),
+        if (task.hasChecklist)
+          TaskChecklistProgressLabel(
+            key: ValueKey('task_checklist_progress_${task.uid}'),
+            items: task.checklist,
+          )
+        else
+          DesktopTableText('—', color: muted),
+        DesktopTableText(
+          DateFormat(
+            'd MMMM',
+            Localizations.localeOf(context).toString(),
+          ).format(task.createdAt),
+          detail: shortTime(context, task.createdAt),
+        ),
+        Icon(Icons.chevron_right_rounded, color: muted),
+      ],
     );
   }
 
@@ -449,7 +655,14 @@ class _TaskCard extends StatelessWidget {
   final TaskEntity task;
   final Delegate adminDelegate;
 
-  const _TaskCard({required this.task, required this.adminDelegate});
+  /// Instead of opening the task and loading the whole list again.
+  final VoidCallback? onTap;
+
+  const _TaskCard({
+    required this.task,
+    required this.adminDelegate,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -461,30 +674,21 @@ class _TaskCard extends StatelessWidget {
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () async {
-          await context.push(
-            '/task-details',
-            extra: {
-              'task': task,
-              'isAdmin': true,
-              'organizationId': adminDelegate.organizationUID,
-              'currentUserId': adminDelegate.uid,
-              'currentUserRole': adminDelegate.role.name,
-              'currentUserCompanyId': adminDelegate.companyUID,
-              'currentUserName': adminDelegate.fullName,
+        onTap:
+            onTap ??
+            () async {
+              await openAdminTaskDetails(context, task, adminDelegate);
+              if (context.mounted) {
+                context.read<AdminTasksBloc>().add(
+                  LoadAdminTasksRequested(
+                    organizationId: adminDelegate.organizationUID,
+                    companyId: adminDelegate.companyUID,
+                    adminId: adminDelegate.uid,
+                    adminRoleName: adminDelegate.role.name,
+                  ),
+                );
+              }
             },
-          );
-          if (context.mounted) {
-            context.read<AdminTasksBloc>().add(
-              LoadAdminTasksRequested(
-                organizationId: adminDelegate.organizationUID,
-                companyId: adminDelegate.companyUID,
-                adminId: adminDelegate.uid,
-                adminRoleName: adminDelegate.role.name,
-              ),
-            );
-          }
-        },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -514,12 +718,7 @@ class _TaskCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      task.assignedTo == 'all'
-                          ? l10n.allDelegates
-                          : taskAssigneeLabel(
-                              assignedTo: task.assignedTo,
-                              assignedToName: task.assignedToName,
-                            ),
+                      _assignee(l10n, task),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),
@@ -614,7 +813,7 @@ class _StatusSmallChip extends StatelessWidget {
           Icon(icon, size: 10, color: color),
           const SizedBox(width: 2),
           Text(
-            _getStatusLabel(context, status),
+            taskStatusName(AppLocalizations.of(context)!, status),
             style: HrFont.labelSmallOf(
               context,
             )?.copyWith(color: color, fontWeight: FontWeight.bold),
@@ -623,18 +822,65 @@ class _StatusSmallChip extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _getStatusLabel(BuildContext context, TaskStatus status) {
-    final l10n = AppLocalizations.of(context)!;
+String _assignee(AppLocalizations l10n, TaskEntity task) =>
+    task.assignedTo == 'all'
+    ? l10n.allDelegates
+    : taskAssigneeLabel(
+        assignedTo: task.assignedTo,
+        assignedToName: task.assignedToName,
+      );
+
+String taskStatusName(AppLocalizations l10n, TaskStatus status) =>
     switch (status) {
-      case TaskStatus.pending:
-        return l10n.taskPending;
-      case TaskStatus.inProgress:
-        return l10n.taskInProgress;
-      case TaskStatus.completed:
-        return l10n.taskCompleted;
-      case TaskStatus.cancelled:
-        return l10n.taskCancelled;
-    }
+      TaskStatus.pending => l10n.taskPending,
+      TaskStatus.inProgress => l10n.taskInProgress,
+      TaskStatus.completed => l10n.taskCompleted,
+      TaskStatus.cancelled => l10n.taskCancelled,
+    };
+
+/// Opens a task as the staff member who manages it; completes when the
+/// details close.
+Future<void> openAdminTaskDetails(
+  BuildContext context,
+  TaskEntity task,
+  Delegate admin,
+) => context.push(
+  '/task-details',
+  extra: {
+    'task': task,
+    'isAdmin': true,
+    'organizationId': admin.organizationUID,
+    'currentUserId': admin.uid,
+    'currentUserRole': admin.role.name,
+    'currentUserCompanyId': admin.companyUID,
+    'currentUserName': admin.fullName,
+  },
+);
+
+/// A task's status in the desktop lists: the colours of the delegate's tasks.
+class TaskStatusLabel extends StatelessWidget {
+  const TaskStatusLabel({super.key, required this.status});
+
+  final TaskStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final semantic = TashilSemanticColors.of(context);
+    final (container, onContainer) = switch (status) {
+      TaskStatus.inProgress => (cs.secondaryContainer, cs.onSecondaryContainer),
+      TaskStatus.completed => (
+        semantic.successContainer,
+        semantic.onSuccessContainer,
+      ),
+      _ => (cs.surface, cs.onSurfaceVariant),
+    };
+    return DesktopTableLabel(
+      taskStatusName(AppLocalizations.of(context)!, status),
+      container: container,
+      onContainer: onContainer,
+    );
   }
 }
