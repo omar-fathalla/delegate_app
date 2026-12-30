@@ -58,32 +58,37 @@ class MarketingHomeDesktop extends StatelessWidget {
     const gap = SizedBox(height: TashilSpacing.lg);
     const padding = EdgeInsets.symmetric(vertical: TashilSpacing.sm);
 
-    return PaneLayout(
-      split: PaneSplit.flexibleFixed,
-      resizable: false,
-      first: ListView(
-        padding: padding,
-        children: [
-          _greeting(context, isArabic),
+    final main = [
+      _greeting(context, isArabic),
+      gap,
+      if (branches.isEmpty)
+        _noBranches(context, isArabic)
+      else ...[
+        _floorCard(context, isArabic, remaining.length),
+        if (remaining.isNotEmpty) ...[
           gap,
-          if (branches.isEmpty)
-            _noBranches(context, isArabic)
-          else ...[
-            _floorCard(context, isArabic, remaining.length),
-            if (remaining.isNotEmpty) ...[
-              gap,
-              _remainingCard(context, isArabic, remaining),
-            ],
-          ],
+          _remainingCard(context, isArabic, remaining),
         ],
-      ),
-      second: ListView(
-        padding: padding,
-        children: [
-          if (branches.isNotEmpty) ...[_branchesCard(context, isArabic), gap],
-          _dutiesCard(context, isArabic),
-        ],
-      ),
+      ],
+    ];
+    final side = [
+      if (branches.isNotEmpty) ...[_branchesCard(context, isArabic), gap],
+      _dutiesCard(context, isArabic),
+    ];
+    return LayoutBuilder(
+      builder: (context, c) {
+        // TAS-1168: an open side menu in a small window, or large text,
+        // leaves no room for two columns.
+        if (c.maxWidth < MediaQuery.textScalerOf(context).scale(680)) {
+          return ListView(padding: padding, children: [...main, gap, ...side]);
+        }
+        return PaneLayout(
+          split: PaneSplit.flexibleFixed,
+          resizable: false,
+          first: ListView(padding: padding, children: main),
+          second: ListView(padding: padding, children: side),
+        );
+      },
     );
   }
 

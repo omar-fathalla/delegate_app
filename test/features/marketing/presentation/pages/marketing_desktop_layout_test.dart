@@ -386,6 +386,26 @@ void main() {
     expect(find.byType(BranchPickerBottomSheet), findsNothing);
   });
 
+  // TAS-1168: beside an open side menu the two columns were about 280dp each.
+  testWidgets('home at 840: one column once the menu is open', (tester) async {
+    await pump(tester, const Size(840, 1400));
+    Rect card(String key) => tester.getRect(find.byKey(Key(key)));
+    expect(
+      card('marketing_home_branches').top,
+      lessThan(card('marketing_home_floor_card').bottom),
+    );
+    await tester.tap(find.byTooltip('فتح قائمة التنقل'));
+    await settle(tester);
+    expect(
+      card('marketing_home_branches').top,
+      greaterThan(card('marketing_home_floor_card').bottom),
+    );
+    expect(
+      card('marketing_home_branches').width,
+      card('marketing_home_floor_card').width,
+    );
+  });
+
   testWidgets('no branches yet: one card and «إضافة فرع»', (tester) async {
     when(() => prefs.getFavoriteBranches(any())).thenReturn(const []);
     await pump(tester, const Size(1440, 900));
