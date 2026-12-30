@@ -753,7 +753,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+            padding: const EdgeInsets.symmetric(
+              vertical: TashilSpacing.lg,
+              horizontal: 20,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -763,7 +766,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: TashilSpacing.lg),
                 ListTile(
                   leading: const Icon(Icons.camera_alt_rounded),
                   title: Text(AppLocalizations.of(context)!.penTakePhoto),
@@ -1004,7 +1007,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         },
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: TashilSpacing.lg,
+            ),
             child: Form(
               key: _formKey,
               child: Column(
@@ -1017,11 +1023,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                   _isLoadingCompanies
                       ? const Center(
                           child: Padding(
-                            padding: EdgeInsets.all(12.0),
+                            padding: EdgeInsets.all(TashilSpacing.md),
                             child: TashilLoadingIndicator(),
                           ),
                         )
@@ -1052,7 +1058,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             ),
                           ),
                         ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: TashilSpacing.lg),
 
                   // 1.b Target Delegate Selector (Optional)
                   if (_selectedCompanyId != null) ...[
@@ -1062,11 +1068,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: TashilSpacing.sm),
                     _isLoadingDelegates
                         ? const Center(
                             child: Padding(
-                              padding: EdgeInsets.all(8.0),
+                              padding: EdgeInsets.all(TashilSpacing.sm),
                               child: TashilLoadingIndicator(),
                             ),
                           )
@@ -1157,11 +1163,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                   _isLoadingBranches
                       ? const Center(
                           child: Padding(
-                            padding: EdgeInsets.all(8.0),
+                            padding: EdgeInsets.all(TashilSpacing.sm),
                             child: TashilLoadingIndicator(),
                           ),
                         )
@@ -1208,7 +1214,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                   MenuSelectField<int>(
                     value: _selectedOfficialViolation == null
                         ? null
@@ -1249,8 +1255,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: TashilSpacing.md,
+                        vertical: TashilSpacing.sm,
                       ),
                       decoration: BoxDecoration(
                         color: colorScheme.tertiaryContainer,
@@ -1265,7 +1271,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             size: 18,
                             color: colorScheme.onTertiaryContainer,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: TashilSpacing.sm),
                           Expanded(
                             child: Text(
                               AppLocalizations.of(
@@ -1319,7 +1325,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                   // C-06: two exclusive options.
                   _OccurrencePicker(
                     repeated: _isRepeated,
@@ -1339,7 +1345,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             repeated: _isRepeated,
                           ) !=
                           null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TashilSpacing.md),
                     // TAS-404: the schedule action (e.g. «block all») is shown
                     // read-only here instead of filling «تفاصيل الواقعة».
                     Row(
@@ -1351,7 +1357,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                           size: 20,
                           color: colorScheme.primary,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: TashilSpacing.sm),
                         Expanded(
                           child: Text(
                             '${AppLocalizations.of(context)!.prescribedActionLabel}: '
@@ -1373,7 +1379,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                   TextFormField(
                     controller: _fineAmountController,
                     readOnly: true,
@@ -1410,7 +1416,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                   TextFormField(
                     controller: _descriptionController,
                     maxLines: 4,
@@ -1450,7 +1456,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
 
                   // Existing Files (In Edit Mode)
                   if (_existingEvidenceFiles.isNotEmpty) ...[
@@ -1544,7 +1550,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                         size: 20,
                                         color: colorScheme.primary,
                                       ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: TashilSpacing.sm),
                                     ConstrainedBox(
                                       constraints: const BoxConstraints(
                                         maxWidth: 130,
@@ -1574,7 +1580,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TashilSpacing.md),
                   ],
 
                   // New Attached Files
@@ -1642,7 +1648,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     size: 20,
                                     color: colorScheme.primary,
                                   ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: TashilSpacing.sm),
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(
                                     maxWidth: 140,
@@ -1654,7 +1660,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(width: TashilSpacing.xs),
                                 IconButton(
                                   tooltip: MaterialLocalizations.of(
                                     context,
@@ -1680,7 +1686,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       ),
                     ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: TashilSpacing.xxl),
 
                   // 7. Submit Button (Responsive & Fully Styled)
                   BlocBuilder<PenaltyBloc, PenaltyState>(
@@ -1836,7 +1842,12 @@ class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
       child: Container(
         height: mediaQuery.size.height * 0.75,
         // TAS-625: the drag handle comes from the sheet theme.
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.fromLTRB(
+          TashilSpacing.lg,
+          0,
+          TashilSpacing.lg,
+          TashilSpacing.sm,
+        ),
         child: Column(
           children: [
             Row(
@@ -1857,7 +1868,7 @@ class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             TextFormField(
               controller: _searchController,
               autofocus: true,
@@ -1875,7 +1886,7 @@ class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
                     : null,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             Expanded(
               child: _filtered.isEmpty
                   ? Center(
@@ -1887,12 +1898,11 @@ class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
                             size: 48,
                             color: colorScheme.onSurfaceVariant,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: TashilSpacing.sm),
                           Text(
                             AppLocalizations.of(context)!.penNoCompanyFound,
-                            style: TextStyle(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -1921,14 +1931,15 @@ class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
                           ),
                           title: Text(
                             company['name']!,
-                            style: TextStyle(
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isSelected
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurface,
-                            ),
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  color: isSelected
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurface,
+                                ),
                           ),
                           trailing: isSelected
                               ? Icon(

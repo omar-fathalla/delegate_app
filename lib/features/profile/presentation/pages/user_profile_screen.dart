@@ -845,7 +845,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   leading: Icon(Icons.delete_outline_rounded, color: cs.error),
                   title: Text(
                     AppLocalizations.of(context)!.removeCurrentPhoto,
-                    style: TextStyle(color: cs.error),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: cs.error),
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -1797,10 +1799,7 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                     child: FilledButton(
                       onPressed: _isLoading ? null : _updateInfo,
                       child: _isLoading
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const TashilLoadingIndicator(size: 24)
                           : Text(AppLocalizations.of(context)!.saveAction),
                     ),
                   ),
@@ -1894,10 +1893,7 @@ void _showChangePasswordDialog(
               ? null
               : () => formKey.currentState?._changePassword(),
           child: isBusy
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const TashilLoadingIndicator(size: 24)
               : Text(l10n.saveAction),
         ),
       ),
@@ -2312,10 +2308,7 @@ class _ChangePasswordBottomSheetState
                     child: FilledButton(
                       onPressed: _isLoading ? null : _changePassword,
                       child: _isLoading
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const TashilLoadingIndicator(size: 24)
                           : Text(AppLocalizations.of(context)!.saveAction),
                     ),
                   ),

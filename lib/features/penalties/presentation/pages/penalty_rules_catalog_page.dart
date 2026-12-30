@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -295,7 +296,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: TashilLoadingIndicator())
           : RefreshIndicator(
               onRefresh: _loadRules,
               child: CustomScrollView(
@@ -304,7 +305,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   // 1. Hero Summary Header Card
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      padding: const EdgeInsets.fromLTRB(
+                        TashilSpacing.lg,
+                        TashilSpacing.lg,
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                      ),
                       child: _buildHeroCard(theme, colorScheme),
                     ),
                   ),
@@ -312,7 +318,9 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   // 2. Search Box
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TashilSpacing.lg,
+                      ),
                       child: _buildSearchBar(colorScheme),
                     ),
                   ),
@@ -320,7 +328,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   // 3. Category Filter Chips
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                        TashilSpacing.lg,
+                        TashilSpacing.sm,
+                      ),
                       child: _buildCategoryChips(colorScheme),
                     ),
                   ),
@@ -328,7 +341,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   // 4. Counter & Category Header
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        TashilSpacing.sm,
+                        20,
+                        TashilSpacing.sm,
+                      ),
                       child: Row(
                         children: [
                           Icon(
@@ -336,7 +354,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                             size: 18,
                             color: colorScheme.primary,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: TashilSpacing.sm),
                           Text(
                             _selectedCategory == null
                                 ? AppLocalizations.of(
@@ -361,7 +379,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     )
                   else
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      padding: const EdgeInsets.fromLTRB(
+                        TashilSpacing.lg,
+                        TashilSpacing.xs,
+                        TashilSpacing.lg,
+                        TashilSpacing.xxl,
+                      ),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate((context, index) {
                           final item = filtered[index];
@@ -384,7 +407,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
 
   Widget _buildHeroCard(ThemeData theme, ColorScheme colorScheme) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(TashilSpacing.lg),
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
@@ -392,7 +415,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(TashilSpacing.md),
             decoration: BoxDecoration(
               color: colorScheme.primary,
               shape: BoxShape.circle,
@@ -415,7 +438,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     color: colorScheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: TashilSpacing.xs),
                 Text(
                   AppLocalizations.of(context)!.penPolicyCardBody,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -507,7 +530,10 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                 ),
               ),
               showCheckmark: false,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: TashilSpacing.xs,
+                vertical: 2,
+              ),
             ),
           );
         }).toList(),
@@ -524,7 +550,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
     final catIcon = _getCategoryIcon(item.category);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: TashilSpacing.md),
       // TAS-357: the filled card look (surfaceContainerHighest), no border
       // or shadow.
       decoration: BoxDecoration(
@@ -542,8 +568,8 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                 // Category Chip
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: TashilSpacing.sm,
+                    vertical: TashilSpacing.xs,
                   ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
@@ -570,8 +596,8 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                 if (item.isConfidential)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: TashilSpacing.sm,
+                      vertical: TashilSpacing.xs,
                     ),
                     decoration: BoxDecoration(
                       color: colorScheme.tertiaryContainer,
@@ -585,7 +611,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                           size: 12,
                           color: colorScheme.onTertiaryContainer,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: TashilSpacing.xs),
                         Text(
                           AppLocalizations.of(context)!.adminRestricted,
                           style: theme.textTheme.labelSmall?.copyWith(
@@ -621,7 +647,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: TashilSpacing.sm),
                 Expanded(
                   child: Text(
                     item.title,
@@ -635,7 +661,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
 
             // Financial Values (First Fine vs Repeated Fine)
             Row(
@@ -645,7 +671,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 8,
+                      vertical: TashilSpacing.sm,
                     ),
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer,
@@ -658,7 +684,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                           size: 18,
                           color: colorScheme.onPrimaryContainer,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: TashilSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -695,7 +721,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 8,
+                      vertical: TashilSpacing.sm,
                     ),
                     decoration: BoxDecoration(
                       // TAS-357 (F-04): a repeat fine is not an error.
@@ -709,7 +735,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                           size: 18,
                           color: colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: TashilSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -795,7 +821,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
   Widget _buildEmptyState(ThemeData theme, ColorScheme colorScheme) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(TashilSpacing.xxl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

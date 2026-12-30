@@ -284,14 +284,14 @@ class _MarketingSearchViewState extends State<_MarketingSearchView> {
                 size: 64,
                 color: colorScheme.error,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: TashilSpacing.lg),
               Text(
                 searchL10n(context).msrNoOrg,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: colorScheme.error,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: TashilSpacing.sm),
               Text(
                 searchL10n(context).msrSignInAgain,
                 style: theme.textTheme.bodyMedium?.copyWith(

@@ -157,10 +157,13 @@ class SearchResultsSection extends StatelessWidget {
       children: [
         // عدد النتائج
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TashilSpacing.md,
+            vertical: 6,
+          ),
           decoration: BoxDecoration(
             color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(TashilRadius.small),
           ),
           child: Text(
             searchL10n(context).msrFoundCompanies(state.companies.length),
@@ -171,14 +174,15 @@ class SearchResultsSection extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: TashilSpacing.md),
 
         // قائمة الشركات
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: state.companies.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          separatorBuilder: (context, index) =>
+              const SizedBox(height: TashilSpacing.md),
           itemBuilder: (context, index) {
             return CompanyResultCard(company: state.companies[index]);
           },
@@ -200,10 +204,13 @@ class SearchResultsSection extends StatelessWidget {
       children: [
         // عدد النتائج
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TashilSpacing.md,
+            vertical: 6,
+          ),
           decoration: BoxDecoration(
             color: colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(TashilRadius.small),
           ),
           child: Text(
             searchL10n(context).msrFoundDelegates(state.delegates.length),
@@ -214,14 +221,15 @@ class SearchResultsSection extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: TashilSpacing.md),
 
         // قائمة المندوبين
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: state.delegates.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          separatorBuilder: (context, index) =>
+              const SizedBox(height: TashilSpacing.md),
           itemBuilder: (context, index) {
             return DelegateResultCard(delegate: state.delegates[index]);
           },
