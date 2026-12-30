@@ -349,9 +349,12 @@ class _TashilTextFormFieldState extends State<TashilTextFormField> {
 
 /// A label with the required asterisk. Read out as "مطلوب", not "star".
 class RequiredLabel extends StatelessWidget {
-  const RequiredLabel(this.text, {super.key});
+  const RequiredLabel(this.text, {super.key, this.maxLines = 1});
 
   final String text;
+
+  /// Null lets a heading above a field wrap; inside a field it stays 1.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -359,7 +362,7 @@ class RequiredLabel extends StatelessWidget {
         AppLocalizations.of(context)?.kitFieldRequiredSemantics(text) ??
         '$text، مطلوب',
     excludeSemantics: true,
-    child: Text('$text *', maxLines: 1),
+    child: Text('$text *', maxLines: maxLines),
   );
 }
 

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -27,9 +30,16 @@ import 'package:delegate_app/features/tasks/presentation/pages/admin_tasks_scree
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
+import 'package:delegate_app/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/company_penalties_settings_page.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+
+/// Pages that open inside the desktop shell, beside the three tabs
+/// (TAS-1162). The first three are the rail's secondary destinations, in
+/// order; the others open from the app bar and are not in the rail.
+enum _DesktopPage { search, tasks, penalties, notifications, profile, settings }
 
 class MarketingMainScreen extends StatefulWidget {
   final Delegate delegate;
@@ -60,6 +70,30 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
 
   /// The branch open beside the list on a desktop browser (TAS-1161).
   final _desktopBranch = DesktopBranchSelection();
+
+  /// The page open in the desktop shell instead of a tab (TAS-1162). Like a
+  /// pushed route it starts fresh every time it opens.
+  _DesktopPage? _desktopPage;
+
+  /// Completes when [_desktopPage] closes, as a pushed route's future does.
+  Completer<void>? _desktopPageClosed;
+
+  Future<void> _openDesktopPage(_DesktopPage page) {
+    if (page == _desktopPage) return _desktopPageClosed!.future;
+    _desktopPageClosed?.complete();
+    final closed = _desktopPageClosed = Completer<void>();
+    setState(() => _desktopPage = page);
+    return closed.future;
+  }
+
+  void _selectTab(int index) {
+    _desktopPageClosed?.complete();
+    _desktopPageClosed = null;
+    setState(() {
+      _desktopPage = null;
+      _currentIndex = index;
+    });
+  }
 
   @override
   void dispose() {
@@ -146,10 +180,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     AppLogoutModal.show(context, delegate: widget.delegate);
   }
 
-  Widget _notificationsButton(
-    AppLocalizations l10n, {
-    bool badgeOnIcon = false,
-  }) {
+  Widget _notificationsButton(AppLocalizations l10n, {bool desktop = false}) {
     final delegate = widget.delegate;
     return BlocProvider(
       create: (_) => di.sl<NotificationBloc>()
@@ -175,12 +206,16 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           );
           const icon = Icon(Icons.notifications_rounded);
           final button = IconButton(
-            icon: badgeOnIcon ? badge(icon) : icon,
+            icon: desktop ? badge(icon) : icon,
             tooltip: l10n.notifications,
             // TAS-825: read the count again when the page closes.
             onPressed: () async {
               final bloc = context.read<NotificationBloc>();
-              await context.push('/notifications', extra: delegate);
+              if (desktop) {
+                await _openDesktopPage(_DesktopPage.notifications);
+              } else {
+                await context.push('/notifications', extra: delegate);
+              }
               if (bloc.isClosed) return;
               bloc.add(
                 SubscribeToUnreadCount(
@@ -193,7 +228,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
               );
             },
           );
-          return badgeOnIcon ? button : badge(button);
+          return desktop ? button : badge(button);
         },
       ),
     );
@@ -201,7 +236,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
 
   /// Desktop browser shell (TAS-1161): the kit's navigation rail instead of
   /// the bottom bar. The menu entries of the phone header are in the rail;
-  /// the account menu keeps the rest, with the settings last.
+  /// the account menu keeps the rest, with the settings last. Every page
+  /// opens beside the rail (TAS-1162).
   Widget _buildDesktop(BuildContext context, Widget tabs) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -210,7 +246,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     final name = delegate.fullName.trim().isEmpty
         ? l10n.roleMarketing
         : delegate.fullName.trim();
-    const pushed = ['search', 'tasks', 'penalties'];
+    final page = _desktopPage;
 
     MenuItemButton item(
       String value,
@@ -223,7 +259,11 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       style: color == null
           ? null
           : MenuItemButton.styleFrom(foregroundColor: color),
-      onPressed: () => _onMenuSelected(value),
+      onPressed: () => switch (value) {
+        'profile' => _openDesktopPage(_DesktopPage.profile),
+        'settings' => _openDesktopPage(_DesktopPage.settings),
+        _ => _onMenuSelected(value),
+      },
       child: Text(title),
     );
 
@@ -234,11 +274,19 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         ),
       ),
       child: AdaptiveNavigationScaffold(
-        title: [
-          l10n.home,
-          l10n.branches,
-          l10n.marketingPhotoPermissionsTab,
-        ][_currentIndex],
+        title: switch (page) {
+          null => [
+            l10n.home,
+            l10n.branches,
+            l10n.marketingPhotoPermissionsTab,
+          ][_currentIndex],
+          _DesktopPage.search => l10n.search,
+          _DesktopPage.tasks => l10n.tasks,
+          _DesktopPage.penalties => l10n.violationsRecord,
+          _DesktopPage.notifications => l10n.notifications,
+          _DesktopPage.profile => l10n.profile,
+          _DesktopPage.settings => l10n.settings,
+        },
         primary: [
           TashilDestination(
             icon: Icons.home_outlined,
@@ -273,16 +321,13 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             label: l10n.adminPenaltiesTitle,
           ),
         ],
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          if (index < _tabCount) {
-            setState(() => _currentIndex = index);
-          } else {
-            _onMenuSelected(pushed[index - _tabCount]);
-          }
-        },
+        // A page that is not in the rail selects nothing there.
+        selectedIndex: page == null ? _currentIndex : _tabCount + page.index,
+        onDestinationSelected: (index) => index < _tabCount
+            ? _selectTab(index)
+            : _openDesktopPage(_DesktopPage.values[index - _tabCount]),
         actions: [
-          _notificationsButton(l10n, badgeOnIcon: true),
+          _notificationsButton(l10n, desktop: true),
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: TashilSpacing.sm,
@@ -321,6 +366,38 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     );
   }
 
+  Widget _buildDesktopPage(_DesktopPage page) {
+    final delegate = widget.delegate;
+    return switch (page) {
+      _DesktopPage.search => MarketingSearchScreen(
+        organizationUID: delegate.organizationUID,
+        desktop: true,
+      ),
+      _DesktopPage.tasks => BlocProvider(
+        create: (_) => di.sl<DelegateTasksBloc>(),
+        child: DelegateTasksScreen(delegate: delegate, desktop: true),
+      ),
+      _DesktopPage.penalties => BlocProvider(
+        create: (_) => di.sl<PenaltyBloc>(),
+        child: CompanyPenaltiesSettingsPage(delegate: delegate, desktop: true),
+      ),
+      _DesktopPage.notifications => NotificationsPage(
+        delegate: delegate,
+        desktop: true,
+      ),
+      _DesktopPage.profile => UserProfileScreen(
+        delegate: delegate,
+        showAppBar: false,
+        maxContentWidth: DesktopContent.readingWidth,
+      ),
+      _DesktopPage.settings => SettingsScreen(
+        delegate: delegate,
+        showAppBar: false,
+        maxContentWidth: DesktopContent.readingWidth,
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -338,6 +415,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         TashilBreakpoint.of(context) >= TashilBreakpoint.expanded &&
         MediaQuery.sizeOf(context).width >=
             MediaQuery.textScalerOf(context).scale(600);
+    // A narrow window shows the tab under the page; widening brings it back.
+    final page = desktop ? _desktopPage : null;
 
     final screens = isPromotionOnly
         ? [
@@ -357,7 +436,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             MarketingHomeScreen(
               delegate: delegate,
               // Reloads when the branches changed in the other tab (TAS-1133).
-              isActive: _currentIndex == 0,
+              isActive: _currentIndex == 0 && page == null,
               onNavigateTab: (tabIndex) {
                 setState(() => _currentIndex = tabIndex);
               },
@@ -372,12 +451,15 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             // tab is selected (TAS-231).
             BranchHomeScreen(
               marketingUser: delegate,
-              isActive: _currentIndex == 1,
+              isActive: _currentIndex == 1 && page == null,
               desktopBranch: desktop ? _desktopBranch : null,
             ),
             BlocProvider(
               create: (_) => di.sl<PhotoPermissionBloc>(),
-              child: MarketingPermissionsScreen(marketingDelegate: delegate),
+              child: MarketingPermissionsScreen(
+                marketingDelegate: delegate,
+                desktop: desktop,
+              ),
             ),
           ];
 
@@ -388,11 +470,15 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
 
     final tabs = M3FadeThroughIndexedStack(
       key: _tabsKey,
-      index: _currentIndex,
+      index: page == null ? _currentIndex : _tabCount,
       lazy: true,
       children: [
         for (var i = 0; i < screens.length; i++)
           ShellFabHost(slot: _fabSlots[i], child: screens[i]),
+        if (page == null)
+          const SizedBox.shrink()
+        else
+          KeyedSubtree(key: ValueKey(page), child: _buildDesktopPage(page)),
       ],
     );
     if (desktop) return _buildDesktop(context, tabs);

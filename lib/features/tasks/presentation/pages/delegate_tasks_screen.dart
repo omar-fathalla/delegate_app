@@ -2,6 +2,7 @@ import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
@@ -10,6 +11,7 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
+import 'package:collection/collection.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,7 +28,15 @@ import 'package:intl/intl.dart' hide Bidi, TextDirection;
 class DelegateTasksScreen extends StatefulWidget {
   final Delegate delegate;
 
-  const DelegateTasksScreen({super.key, required this.delegate});
+  /// Inside the desktop shell (TAS-1162): no app bar of its own, the filter
+  /// on a toolbar and the cards beside each other.
+  final bool desktop;
+
+  const DelegateTasksScreen({
+    super.key,
+    required this.delegate,
+    this.desktop = false,
+  });
 
   @override
   State<DelegateTasksScreen> createState() => _DelegateTasksScreenState();
@@ -109,10 +119,79 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
     } catch (_) {}
   }
 
+  Widget _filterGroup(AppLocalizations l10n, {bool expand = true}) =>
+      BlocBuilder<DelegateTasksBloc, DelegateTasksState>(
+        // A failed save is followed by the list again (bloc); the
+        // counter ignores the error in between.
+        buildWhen: (previous, current) =>
+            !(current is DelegateTasksError && current.fromSave),
+        builder: (context, state) {
+          final tasks = state is DelegateTasksLoaded
+              ? state.tasks
+              : const <TaskEntity>[];
+          final open = tasks.where(_isOpen).length;
+          return ButtonGroup<_TaskFilter>(
+            key: const Key('tasks_filter'),
+            variant: ButtonGroupVariant.connected,
+            expand: expand,
+            selected: {_filter},
+            onSelectionChanged: (v) => setState(() => _filter = v.first),
+            items: [
+              ButtonGroupItem(
+                key: const Key('tasks_filter_open'),
+                value: _TaskFilter.open,
+                label: '${l10n.tasksFilterOpen} ${Bidi.ltr('$open')}',
+              ),
+              ButtonGroupItem(
+                key: const Key('tasks_filter_done'),
+                value: _TaskFilter.done,
+                label: l10n.tasksFilterDone,
+              ),
+              ButtonGroupItem(
+                key: const Key('tasks_filter_all'),
+                value: _TaskFilter.all,
+                label: l10n.all,
+              ),
+            ],
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+
+    if (widget.desktop) {
+      return DesktopContent(
+        builder: (context, margin, width) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              child: DesktopToolbar(
+                leading: [_filterGroup(l10n, expand: false)],
+                actions: [
+                  IconButton(
+                    key: const Key('tasks_desktop_refresh'),
+                    tooltip: l10n.refreshAction,
+                    onPressed: _loadTasks,
+                    icon: const Icon(Symbols.refresh_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _buildList(
+                l10n,
+                margin: margin,
+                columns: desktopCardColumns(context, width),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLowest,
@@ -120,166 +199,147 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
         title: Text(l10n.tasks),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
-          child: BlocBuilder<DelegateTasksBloc, DelegateTasksState>(
-            // A failed save is followed by the list again (bloc); the
-            // counter ignores the error in between.
-            buildWhen: (previous, current) =>
-                !(current is DelegateTasksError && current.fromSave),
-            builder: (context, state) {
-              final tasks = state is DelegateTasksLoaded
-                  ? state.tasks
-                  : const <TaskEntity>[];
-              final open = tasks.where(_isOpen).length;
-              return Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  TashilSpacing.page,
-                  0,
-                  TashilSpacing.page,
-                  TashilSpacing.sm,
-                ),
-                child: ButtonGroup<_TaskFilter>(
-                  key: const Key('tasks_filter'),
-                  variant: ButtonGroupVariant.connected,
-                  expand: true,
-                  selected: {_filter},
-                  onSelectionChanged: (v) => setState(() => _filter = v.first),
-                  items: [
-                    ButtonGroupItem(
-                      key: const Key('tasks_filter_open'),
-                      value: _TaskFilter.open,
-                      label: '${l10n.tasksFilterOpen} ${Bidi.ltr('$open')}',
-                    ),
-                    ButtonGroupItem(
-                      key: const Key('tasks_filter_done'),
-                      value: _TaskFilter.done,
-                      label: l10n.tasksFilterDone,
-                    ),
-                    ButtonGroupItem(
-                      key: const Key('tasks_filter_all'),
-                      value: _TaskFilter.all,
-                      label: l10n.all,
-                    ),
-                  ],
-                ),
-              );
-            },
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              TashilSpacing.page,
+              0,
+              TashilSpacing.page,
+              TashilSpacing.sm,
+            ),
+            child: _filterGroup(l10n),
           ),
         ),
       ),
-      body: BlocConsumer<DelegateTasksBloc, DelegateTasksState>(
-        // TAS-467 review: a failed save shows its dialog (listener) and
-        // keeps the list on screen; it must not replace it with an error.
-        buildWhen: (previous, current) =>
-            !(current is DelegateTasksError && current.fromSave),
-        listener: (context, state) {
-          if (state is TaskStatusUpdateSuccess) {
-            showTashilSnackBar(
+      body: _buildList(l10n),
+    );
+  }
+
+  /// The tasks under the filter; [columns] cards beside each other on a
+  /// desktop page.
+  Widget _buildList(
+    AppLocalizations l10n, {
+    double margin = TashilSpacing.page,
+    int columns = 1,
+  }) {
+    return BlocConsumer<DelegateTasksBloc, DelegateTasksState>(
+      // TAS-467 review: a failed save shows its dialog (listener) and
+      // keeps the list on screen; it must not replace it with an error.
+      buildWhen: (previous, current) =>
+          !(current is DelegateTasksError && current.fromSave),
+      listener: (context, state) {
+        if (state is TaskStatusUpdateSuccess) {
+          showTashilSnackBar(
+            context,
+            state.newStatus == TaskStatus.completed
+                ? l10n.taskCompletedConfirmed
+                : l10n.taskStarted,
+          );
+          _loadTasks();
+        } else if (state is DelegateTasksError) {
+          final problem = state.problem;
+          if (problem != null) {
+            // TAS-467 (6.3): the delegate's message.
+            showDelegateMessage(
               context,
-              state.newStatus == TaskStatus.completed
-                  ? l10n.taskCompletedConfirmed
-                  : l10n.taskStarted,
+              problem.problem,
+              args: problem.args,
+              canRetry: false,
             );
-            _loadTasks();
-          } else if (state is DelegateTasksError) {
-            final problem = state.problem;
-            if (problem != null) {
-              // TAS-467 (6.3): the delegate's message.
-              showDelegateMessage(
-                context,
-                problem.problem,
-                args: problem.args,
-                canRetry: false,
-              );
-            } else {
-              showTashilSnackBar(context, state.message);
-            }
+          } else {
+            showTashilSnackBar(context, state.message);
           }
-        },
-        builder: (context, state) {
-          if (state is DelegateTasksInitial) {
-            _loadTasks();
-          }
-          if (state is DelegateTasksInitial || state is DelegateTasksLoading) {
-            return ListView(
-              key: const Key('tasks_skeleton'),
-              padding: const EdgeInsets.all(TashilSpacing.page),
-              children: const [
-                SummaryCardSkeleton(),
-                SummaryCardSkeleton(),
-                SummaryCardSkeleton(),
-              ],
-            );
-          }
-          if (state is DelegateTasksError) {
-            return Center(
-              child: EmptyState(
-                key: const Key('tasks_error'),
-                icon: Symbols.error_outline_rounded,
-                title: state.message,
-                action: FilledButton.tonalIcon(
-                  onPressed: _loadTasks,
-                  icon: const Icon(Symbols.refresh_rounded),
-                  label: Text(l10n.retry),
-                ),
+        }
+      },
+      builder: (context, state) {
+        if (state is DelegateTasksInitial) {
+          _loadTasks();
+        }
+        if (state is DelegateTasksInitial || state is DelegateTasksLoading) {
+          return ListView(
+            key: const Key('tasks_skeleton'),
+            padding: EdgeInsets.symmetric(
+              horizontal: margin,
+              vertical: TashilSpacing.page,
+            ),
+            children: const [
+              SummaryCardSkeleton(),
+              SummaryCardSkeleton(),
+              SummaryCardSkeleton(),
+            ],
+          );
+        }
+        if (state is DelegateTasksError) {
+          return Center(
+            child: EmptyState(
+              key: const Key('tasks_error'),
+              icon: Symbols.error_outline_rounded,
+              title: state.message,
+              action: FilledButton.tonalIcon(
+                onPressed: _loadTasks,
+                icon: const Icon(Symbols.refresh_rounded),
+                label: Text(l10n.retry),
+              ),
+            ),
+          );
+        }
+        if (state is! DelegateTasksLoaded) return const SizedBox.shrink();
+
+        final groups = _groupTasks(state.tasks, l10n);
+        final items = <Widget>[];
+        var index = 0;
+        for (final (title, tasks) in groups) {
+          items.add(_GroupHeader(title: title, count: tasks.length));
+          for (final row in tasks.slices(columns)) {
+            items.add(
+              M3StaggeredItem(
+                index: index++,
+                child: desktopCardRow([
+                  for (final t in row)
+                    _TaskCard(
+                      task: t,
+                      delegate: widget.delegate,
+                      organizationId: widget.delegate.organizationUID,
+                    ),
+                ], columns: columns),
               ),
             );
           }
-          if (state is! DelegateTasksLoaded) return const SizedBox.shrink();
+        }
 
-          final groups = _groupTasks(state.tasks, l10n);
-          final items = <Widget>[];
-          var index = 0;
-          for (final (title, tasks) in groups) {
-            items.add(_GroupHeader(title: title, count: tasks.length));
-            for (final t in tasks) {
-              items.add(
-                M3StaggeredItem(
-                  index: index++,
-                  child: _TaskCard(
-                    task: t,
-                    delegate: widget.delegate,
-                    organizationId: widget.delegate.organizationUID,
-                  ),
-                ),
-              );
-            }
-          }
-
-          return PullToRefresh(
-            onRefresh: _refresh,
-            child: items.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      const SizedBox(height: TashilSpacing.xxl * 2),
-                      EmptyState(
-                        key: const Key('tasks_empty'),
-                        icon: Symbols.task_alt_rounded,
-                        title: l10n.noTasksNow,
-                        message: l10n.tasksAppearHere,
-                      ),
-                    ],
-                  )
-                : ListView.builder(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      TashilSpacing.page,
-                      0,
-                      TashilSpacing.page,
-                      TashilSpacing.xxl,
+        return PullToRefresh(
+          onRefresh: _refresh,
+          child: items.isEmpty
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    const SizedBox(height: TashilSpacing.xxl * 2),
+                    EmptyState(
+                      key: const Key('tasks_empty'),
+                      icon: Symbols.task_alt_rounded,
+                      title: l10n.noTasksNow,
+                      message: l10n.tasksAppearHere,
                     ),
-                    itemCount: items.length + (state.hasReachedMax ? 0 : 1),
-                    itemBuilder: (context, i) => i < items.length
-                        ? items[i]
-                        : const Padding(
-                            padding: EdgeInsets.all(TashilSpacing.lg),
-                            child: Center(child: DelayedLoadingIndicator()),
-                          ),
+                  ],
+                )
+              : ListView.builder(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    margin,
+                    0,
+                    margin,
+                    TashilSpacing.xxl,
                   ),
-          );
-        },
-      ),
+                  itemCount: items.length + (state.hasReachedMax ? 0 : 1),
+                  itemBuilder: (context, i) => i < items.length
+                      ? items[i]
+                      : const Padding(
+                          padding: EdgeInsets.all(TashilSpacing.lg),
+                          child: Center(child: DelayedLoadingIndicator()),
+                        ),
+                ),
+        );
+      },
     );
   }
 

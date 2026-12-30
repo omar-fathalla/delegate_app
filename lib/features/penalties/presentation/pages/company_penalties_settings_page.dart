@@ -1,3 +1,8 @@
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:collection/collection.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/features/penalties/presentation/widgets/penalty_branches_dialog.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
@@ -6,6 +11,7 @@ import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
@@ -14,7 +20,7 @@ import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide Bidi;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -40,10 +46,15 @@ class CompanyPenaltiesSettingsPage extends StatefulWidget {
   /// إظهار AppBar المخصص للصفحة (false عند الاستخدام داخل AdminMainScreen)
   final bool showAppBar;
 
+  /// Inside the branch marketing desktop shell (TAS-1162): filters and
+  /// actions on a toolbar, no FAB, and the penalties beside each other.
+  final bool desktop;
+
   const CompanyPenaltiesSettingsPage({
     super.key,
     required this.delegate,
     this.showAppBar = false,
+    this.desktop = false,
   });
 
   @override
@@ -58,6 +69,9 @@ class _CompanyPenaltiesSettingsPageState
   Set<String> _pinnedBranchIds = {};
   List<Map<String, String>> _availableBranches = [];
   bool _isLoadingBranches = true;
+
+  /// Desktop: companies opened or closed by hand (one company starts open).
+  final Set<String> _toggledCompanies = {};
 
   /// TAS-755: each penalty's amount in its company's currency.
   final _currencies = CompanyCurrencyCache();
@@ -242,7 +256,7 @@ class _CompanyPenaltiesSettingsPageState
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
-                        vertical: 8,
+                        vertical: TashilSpacing.sm,
                       ),
                       child: Row(
                         children: [
@@ -299,7 +313,12 @@ class _CompanyPenaltiesSettingsPageState
                     ),
                     const Divider(height: 1),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                        TashilSpacing.lg,
+                        TashilSpacing.sm,
+                      ),
                       child: Column(
                         children: [
                           TextField(
@@ -333,8 +352,8 @@ class _CompanyPenaltiesSettingsPageState
                                     )
                                   : null,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                                horizontal: TashilSpacing.md,
+                                vertical: TashilSpacing.sm,
                               ),
                               filled: true,
                               fillColor: colorScheme.surfaceContainerHighest,
@@ -348,7 +367,7 @@ class _CompanyPenaltiesSettingsPageState
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: TashilSpacing.sm),
                           Row(
                             children: [
                               ActionChip(
@@ -374,7 +393,7 @@ class _CompanyPenaltiesSettingsPageState
                                   });
                                 },
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: TashilSpacing.sm),
                               ActionChip(
                                 avatar: const Icon(
                                   Icons.select_all_rounded,
@@ -405,9 +424,10 @@ class _CompanyPenaltiesSettingsPageState
                                 AppLocalizations.of(
                                   context,
                                 )!.noMatchingBranches,
-                                style: TextStyle(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
                               ),
                             )
                           : ListView.builder(
@@ -493,7 +513,12 @@ class _CompanyPenaltiesSettingsPageState
                             ),
                     ),
                     Container(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                        TashilSpacing.lg,
+                        TashilSpacing.xl,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerLow,
                         border: Border(
@@ -506,7 +531,7 @@ class _CompanyPenaltiesSettingsPageState
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: TashilSpacing.md,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -532,9 +557,6 @@ class _CompanyPenaltiesSettingsPageState
                                       )!.confirmFilterCount(
                                         tempSelection.length,
                                       ),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
                               ),
                             ),
                           ),
@@ -549,6 +571,278 @@ class _CompanyPenaltiesSettingsPageState
         );
       },
     );
+  }
+
+  Future<void> _openCreate() async {
+    final page = BlocProvider.value(
+      value: context.read<PenaltyBloc>(),
+      child: AdminCreatePenaltyPage(adminDelegate: widget.delegate),
+    );
+    final res = widget.desktop
+        ? await showDesktopPageDialog<Object?>(
+            context,
+            page: page,
+            barrierDismissible: false,
+          )
+        : await Navigator.of(
+            context,
+          ).push<Object?>(MaterialPageRoute(builder: (_) => page));
+    if (res == true && mounted) {
+      _loadData();
+      _loadBranchesAndPinned();
+    }
+  }
+
+  String _branchLabel(AppLocalizations l10n) {
+    final count = _selectedBranchIds.length;
+    if (count == 0) return l10n.allBranchesOverview;
+    if (count > 1) return l10n.selectedGroupCount(count);
+    final id = _selectedBranchIds.first;
+    final match = _availableBranches.firstWhere(
+      (b) => b['id'] == id,
+      orElse: () => {'name': id},
+    );
+    return match['name'] ?? id;
+  }
+
+  Future<void> _pickBranchesDesktop() async {
+    final picked = await showPenaltyBranchesDialog(
+      context,
+      branches: _availableBranches,
+      selected: _selectedBranchIds,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedBranchIds = picked;
+      _selectedCompanyFilter = 'all';
+    });
+  }
+
+  /// One row: the branch filter with its pin at the start, the policy and
+  /// the main action at the end.
+  Widget _desktopToolbar(AppLocalizations l10n, {required bool canCreate}) {
+    final pinned = _isCurrentSelectionPinned;
+    return DesktopToolbar(
+      leading: [
+        FilterChip(
+          key: const Key('penalties_branch_filter'),
+          avatar: const Icon(Icons.storefront_rounded),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Text(
+                  _branchLabel(l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.arrow_drop_down_rounded),
+            ],
+          ),
+          selected: _selectedBranchIds.isNotEmpty,
+          showCheckmark: false,
+          onSelected: _isLoadingBranches ? null : (_) => _pickBranchesDesktop(),
+        ),
+        IconButton(
+          isSelected: pinned,
+          tooltip: pinned ? l10n.unpinDefaultGroup : l10n.pinSelectedAsDefault,
+          icon: const Icon(Icons.push_pin_outlined),
+          selectedIcon: const Icon(Icons.push_pin_rounded),
+          onPressed: _togglePinCurrentBranches,
+        ),
+        IconButton(
+          tooltip: l10n.refreshFinesData,
+          icon: const Icon(Icons.refresh_rounded),
+          onPressed: _refresh,
+        ),
+      ],
+      actions: [
+        if (canViewPenaltyCatalog(widget.delegate.role))
+          OutlinedButton.icon(
+            key: const Key('penalties_rules_link'),
+            onPressed: () => showDesktopPageDialog<void>(
+              context,
+              page: PenaltyRulesCatalogPage(currentDelegate: widget.delegate),
+            ),
+            icon: const Icon(Icons.menu_book_rounded),
+            label: Text(l10n.violationsPolicy),
+          ),
+        if (canCreate)
+          FilledButton.icon(
+            key: const Key('penalties_create'),
+            onPressed: _openCreate,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.recordViolation),
+          ),
+      ],
+    );
+  }
+
+  /// The totals, then each company with its penalties under it.
+  Widget _desktopList(
+    AppLocalizations l10n, {
+    required double margin,
+    required int columns,
+    required int count,
+    required String total,
+    required String deducted,
+    required bool hasDeducted,
+    required PayrollCurrency currency,
+    required List<MapEntry<String, List<PenaltyEntity>>> companies,
+  }) {
+    if (count == 0) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.verified_user_rounded,
+          title: l10n.noViolationsThisCompany,
+        ),
+      );
+    }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return CustomScrollView(
+      key: const Key('penalties_desktop_list'),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: margin),
+          sliver: SliverToBoxAdapter(
+            child: Card.filled(
+              key: const Key('penalties_desktop_summary'),
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(TashilSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _selectedBranchIds.isEmpty
+                          ? l10n.finesSummary
+                          : l10n.finesSummaryOf(_branchLabel(l10n)),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: TashilSpacing.md),
+                    PenaltySummaryStats(
+                      stats: [
+                        PenaltySummaryStat(
+                          label: l10n.violationsCountLabel,
+                          value: Bidi.ltr('$count'),
+                          color: scheme.onSurface,
+                        ),
+                        PenaltySummaryStat(
+                          label: l10n.totalFines,
+                          value: total,
+                          color: scheme.onSurface,
+                        ),
+                        PenaltySummaryStat(
+                          label: l10n.deducted,
+                          value: deducted,
+                          // Zero is neutral (F-04).
+                          color: hasDeducted
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        for (final MapEntry(key: name, value: penalties) in companies)
+          ..._desktopCompany(
+            l10n,
+            name: name,
+            penalties: penalties,
+            open: (companies.length == 1) != _toggledCompanies.contains(name),
+            margin: margin,
+            columns: columns,
+            currency: currency,
+          ),
+        const SliverPadding(
+          padding: EdgeInsetsDirectional.only(bottom: TashilSpacing.xl),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _desktopCompany(
+    AppLocalizations l10n, {
+    required String name,
+    required List<PenaltyEntity> penalties,
+    required bool open,
+    required double margin,
+    required int columns,
+    required PayrollCurrency currency,
+  }) {
+    void toggle() => setState(
+      () => _toggledCompanies.contains(name)
+          ? _toggledCompanies.remove(name)
+          : _toggledCompanies.add(name),
+    );
+    String total(Iterable<PenaltyEntity> of) =>
+        penaltyTotalLabel(of, _currencies.of, l10n, fallback: currency);
+    final deducted = penalties.where((p) => p.status == PenaltyStatus.deducted);
+    final rows = penalties.slices(columns).toList();
+    final material = MaterialLocalizations.of(context);
+    return [
+      SliverPadding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          margin,
+          TashilSpacing.lg,
+          margin,
+          TashilSpacing.sm,
+        ),
+        sliver: SliverToBoxAdapter(
+          child: SummaryCard(
+            key: ValueKey('penalties_company_$name'),
+            icon: Icons.business_rounded,
+            title: name,
+            // Values, not states: plain text, no coloured pills (TAS-384).
+            subtitle: [
+              l10n.violationsWithCount(penalties.length),
+              l10n.totalWithValue(
+                total(
+                  penalties.where((p) => p.status != PenaltyStatus.cancelled),
+                ),
+              ),
+              if (deducted.isNotEmpty) l10n.deductedWithValue(total(deducted)),
+            ].join(' · '),
+            subtitleMaxLines: 2,
+            margin: EdgeInsets.zero,
+            onTap: toggle,
+            action: IconButton(
+              tooltip: open
+                  ? material.expandedIconTapHint
+                  : material.collapsedIconTapHint,
+              onPressed: toggle,
+              icon: Icon(
+                open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (open)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: margin),
+          sliver: SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, i) => desktopCardRow([
+              for (final p in rows[i])
+                _PenaltyCard(
+                  key: ValueKey(p.penaltyId),
+                  penalty: p,
+                  currentDelegate: widget.delegate,
+                  currency: _currencies.of(p.companyId),
+                  outlined: false,
+                ),
+            ], columns: columns),
+          ),
+        ),
+    ];
   }
 
   bool _isPenaltyForDelegate(PenaltyEntity p, Delegate delegate) {
@@ -662,7 +956,7 @@ class _CompanyPenaltiesSettingsPageState
             : null,
         body: Center(
           child: Padding(
-            padding: EdgeInsets.all(16.0),
+            padding: EdgeInsets.all(TashilSpacing.lg),
             child: Text(
               AppLocalizations.of(context)!.promoNoFinesAccess,
               textAlign: TextAlign.center,
@@ -686,26 +980,36 @@ class _CompanyPenaltiesSettingsPageState
         widget.delegate.role == UserRole.superAdmin ||
         widget.delegate.role == UserRole.technicalSupport;
 
+    if (widget.desktop) {
+      return DesktopContent(
+        builder: (context, margin, width) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              child: _desktopToolbar(
+                AppLocalizations.of(context)!,
+                canCreate: canCreatePenalty,
+              ),
+            ),
+            Expanded(
+              child: _buildBody(
+                isDelegate: isDelegate,
+                isOrgAdmin: isOrgAdmin,
+                desktopMargin: margin,
+                desktopColumns: desktopCardColumns(context, width),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
     // Scaffold, so a snackbar that stays until closed floats above it.
     final Widget? fab = canCreatePenalty
         ? FloatingActionButton.extended(
-            onPressed: () async {
-              final res = await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => BlocProvider.value(
-                    value: context.read<PenaltyBloc>(),
-                    child: AdminCreatePenaltyPage(
-                      adminDelegate: widget.delegate,
-                    ),
-                  ),
-                ),
-              );
-              if (res == true) {
-                _loadData();
-                _loadBranchesAndPinned();
-              }
-            },
+            onPressed: _openCreate,
             icon: const Icon(Icons.add_rounded),
             label: Text(AppLocalizations.of(context)!.recordViolation),
           )
@@ -724,7 +1028,6 @@ class _CompanyPenaltiesSettingsPageState
                 isDelegate
                     ? AppLocalizations.of(context)!.myViolationsTitle
                     : AppLocalizations.of(context)!.violationsRecord,
-                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               leading: Navigator.canPop(context)
                   ? IconButton(
@@ -775,433 +1078,239 @@ class _CompanyPenaltiesSettingsPageState
             )
           : null,
       floatingActionButton: shellHosted ? null : fab,
-      // TAS-266: approve / reject emit PenaltyActionSuccessState. The page
-      // had no case for it and went blank without reloading. Keep the list
-      // on screen, confirm, and reload.
-      body: BlocConsumer<PenaltyBloc, PenaltyState>(
-        listenWhen: (_, state) =>
-            state is PenaltyActionSuccessState ||
-            state is PenaltyActionFailedState,
-        listener: (context, state) {
-          if (state is PenaltyActionSuccessState) {
-            showTashilSnackBar(context, state.message);
-            _loadData();
-          } else if (state is PenaltyActionFailedState) {
-            // TAS-365: keep the list, say why (e.g. the window closed).
-            showTashilSnackBar(context, state.message);
-          }
-        },
-        buildWhen: (_, state) =>
-            state is! PenaltyActionSuccessState &&
-            state is! PenaltyActionFailedState,
-        builder: (context, state) {
-          if (state is PenaltyLoadingState) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: _buildBody(isDelegate: isDelegate, isOrgAdmin: isOrgAdmin),
+    );
+    return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
+  }
 
-          if (state is PenaltyErrorState) {
+  Widget _buildBody({
+    required bool isDelegate,
+    required bool isOrgAdmin,
+    double? desktopMargin,
+    int desktopColumns = 1,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    // TAS-266: approve / reject emit PenaltyActionSuccessState. The page
+    // had no case for it and went blank without reloading. Keep the list
+    // on screen, confirm, and reload.
+    return BlocConsumer<PenaltyBloc, PenaltyState>(
+      listenWhen: (_, state) =>
+          state is PenaltyActionSuccessState ||
+          state is PenaltyActionFailedState,
+      listener: (context, state) {
+        if (state is PenaltyActionSuccessState) {
+          showTashilSnackBar(context, state.message);
+          _loadData();
+        } else if (state is PenaltyActionFailedState) {
+          // TAS-365: keep the list, say why (e.g. the window closed).
+          showTashilSnackBar(context, state.message);
+        }
+      },
+      buildWhen: (_, state) =>
+          state is! PenaltyActionSuccessState &&
+          state is! PenaltyActionFailedState,
+      builder: (context, state) {
+        if (state is PenaltyLoadingState) {
+          return Center(
+            child: desktopMargin != null
+                ? const DelayedLoadingIndicator()
+                : const TashilLoadingIndicator(),
+          );
+        }
+
+        if (state is PenaltyErrorState) {
+          if (desktopMargin != null) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.error_outline_rounded,
-                    size: 54,
-                    color: colorScheme.error,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    state.message,
-                    style: TextStyle(color: colorScheme.error),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  // TAS-357 (C-01): retry is a tonal button, not Elevated.
-                  FilledButton.tonalIcon(
-                    onPressed: _loadData,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: Text(AppLocalizations.of(context)!.retry),
-                  ),
-                ],
+              child: EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: state.message,
+                action: FilledButton.tonalIcon(
+                  onPressed: _loadData,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(AppLocalizations.of(context)!.retry),
+                ),
               ),
             );
           }
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 54,
+                  color: colorScheme.error,
+                ),
+                const SizedBox(height: TashilSpacing.md),
+                Text(
+                  state.message,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: colorScheme.error),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: TashilSpacing.lg),
+                // TAS-357 (C-01): retry is a tonal button, not Elevated.
+                FilledButton.tonalIcon(
+                  onPressed: _loadData,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(AppLocalizations.of(context)!.retry),
+                ),
+              ],
+            ),
+          );
+        }
 
-          if (state is PenaltyLoadedState) {
-            var penalties = state.penalties;
+        if (state is PenaltyLoadedState) {
+          var penalties = state.penalties;
 
-            // Strict personal isolation for delegate role
-            if (isDelegate) {
-              penalties = penalties
-                  .where((p) => _isPenaltyForDelegate(p, widget.delegate))
-                  .toList();
-            }
+          // Strict personal isolation for delegate role
+          if (isDelegate) {
+            penalties = penalties
+                .where((p) => _isPenaltyForDelegate(p, widget.delegate))
+                .toList();
+          }
 
-            // Confidentiality filter: strictly isolated to the 4 permitted roles
-            penalties = penalties.where((p) {
-              if (!p.isConfidential) return true;
-              return _canUserViewConfidentialPenalty(p, widget.delegate);
-            }).toList();
+          // Confidentiality filter: strictly isolated to the 4 permitted roles
+          penalties = penalties.where((p) {
+            if (!p.isConfidential) return true;
+            return _canUserViewConfidentialPenalty(p, widget.delegate);
+          }).toList();
 
-            // Multi-Branch Filter
-            if (_selectedBranchIds.isNotEmpty &&
-                !_selectedBranchIds.contains('all')) {
-              penalties = penalties
-                  .where(
-                    (p) =>
-                        (p.branchId != null &&
-                            _selectedBranchIds.contains(p.branchId)) ||
-                        (p.branchName != null &&
-                            _availableBranches.any(
-                              (b) =>
-                                  _selectedBranchIds.contains(b['id']) &&
-                                  b['name'] == p.branchName,
-                            )),
-                  )
-                  .toList();
-            }
+          // Multi-Branch Filter
+          if (_selectedBranchIds.isNotEmpty &&
+              !_selectedBranchIds.contains('all')) {
+            penalties = penalties
+                .where(
+                  (p) =>
+                      (p.branchId != null &&
+                          _selectedBranchIds.contains(p.branchId)) ||
+                      (p.branchName != null &&
+                          _availableBranches.any(
+                            (b) =>
+                                _selectedBranchIds.contains(b['id']) &&
+                                b['name'] == p.branchName,
+                          )),
+                )
+                .toList();
+          }
 
-            _currencies.ensure(penalties.map((p) => p.companyId));
-            final l10n = AppLocalizations.of(context)!;
-            final viewerCurrency = _currencies.of(widget.delegate.companyUID);
-            final totalLabel = penaltyTotalLabel(
-              penalties,
-              _currencies.of,
+          _currencies.ensure(penalties.map((p) => p.companyId));
+          final l10n = AppLocalizations.of(context)!;
+          final viewerCurrency = _currencies.of(widget.delegate.companyUID);
+          final totalLabel = penaltyTotalLabel(
+            penalties,
+            _currencies.of,
+            l10n,
+            fallback: viewerCurrency,
+          );
+          final deductedLabel = penaltyTotalLabel(
+            penalties.where((p) => p.status == PenaltyStatus.deducted),
+            _currencies.of,
+            l10n,
+            fallback: viewerCurrency,
+          );
+
+          // Group penalties by company name
+          final Map<String, List<PenaltyEntity>> groupedByCompany = {};
+          for (var p in penalties) {
+            final compName = p.companyName.isNotEmpty
+                ? p.companyName
+                : AppLocalizations.of(context)!.unknownCompany;
+            groupedByCompany.putIfAbsent(compName, () => []).add(p);
+          }
+
+          // Recalculate totals for the filtered subset
+          final filteredTotalFines = penalties.fold<double>(
+            0.0,
+            (total, p) => total + p.fineAmount,
+          );
+          final filteredDeducted = penalties
+              .where((p) => p.status == PenaltyStatus.deducted)
+              .fold<double>(0.0, (total, p) => total + p.fineAmount);
+
+          // Filtered entries according to selection chip
+          final entriesToDisplay = _selectedCompanyFilter == 'all'
+              ? groupedByCompany.entries.toList()
+              : groupedByCompany.entries
+                    .where((e) => e.key == _selectedCompanyFilter)
+                    .toList();
+
+          final isPinned = _isCurrentSelectionPinned;
+          final branchLabel = _branchLabel(l10n);
+
+          if (desktopMargin != null) {
+            return _desktopList(
               l10n,
-              fallback: viewerCurrency,
+              margin: desktopMargin,
+              columns: desktopColumns,
+              count: penalties.length,
+              total: totalLabel,
+              deducted: deductedLabel,
+              hasDeducted: filteredDeducted > 0,
+              currency: viewerCurrency,
+              companies: groupedByCompany.entries.toList(),
             );
-            final deductedLabel = penaltyTotalLabel(
-              penalties.where((p) => p.status == PenaltyStatus.deducted),
-              _currencies.of,
-              l10n,
-              fallback: viewerCurrency,
-            );
+          }
 
-            // Group penalties by company name
-            final Map<String, List<PenaltyEntity>> groupedByCompany = {};
-            for (var p in penalties) {
-              final compName = p.companyName.isNotEmpty
-                  ? p.companyName
-                  : AppLocalizations.of(context)!.unknownCompany;
-              groupedByCompany.putIfAbsent(compName, () => []).add(p);
-            }
-
-            // Recalculate totals for the filtered subset
-            final filteredTotalFines = penalties.fold<double>(
-              0.0,
-              (total, p) => total + p.fineAmount,
-            );
-            final filteredDeducted = penalties
-                .where((p) => p.status == PenaltyStatus.deducted)
-                .fold<double>(0.0, (total, p) => total + p.fineAmount);
-
-            // Filtered entries according to selection chip
-            final entriesToDisplay = _selectedCompanyFilter == 'all'
-                ? groupedByCompany.entries.toList()
-                : groupedByCompany.entries
-                      .where((e) => e.key == _selectedCompanyFilter)
-                      .toList();
-
-            final isPinned = _isCurrentSelectionPinned;
-            final selectedCount = _selectedBranchIds.length;
-
-            String branchLabel;
-            if (selectedCount == 0) {
-              branchLabel = AppLocalizations.of(context)!.allBranchesOverview;
-            } else if (selectedCount == 1) {
-              final singleId = _selectedBranchIds.first;
-              final match = _availableBranches.firstWhere(
-                (b) => b['id'] == singleId,
-                orElse: () => {'name': singleId},
-              );
-              branchLabel = match['name'] ?? singleId;
-            } else {
-              branchLabel = AppLocalizations.of(
-                context,
-              )!.selectedGroupCount(selectedCount);
-            }
-
-            return PullToRefresh(
-              onRefresh: () async {
-                _loadData();
-                await _loadBranchesAndPinned();
-              },
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  // Official rules catalog link (TAS-392: kit SummaryCard).
-                  if (canViewPenaltyCatalog(widget.delegate.role))
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          TashilSpacing.lg,
-                          TashilSpacing.md,
-                          TashilSpacing.lg,
-                          TashilSpacing.xs,
-                        ),
-                        child: SummaryCard(
-                          key: const Key('penalties_rules_link'),
-                          icon: Icons.menu_book_rounded,
-                          title: AppLocalizations.of(context)!.violationsPolicy,
-                          subtitle: AppLocalizations.of(
-                            context,
-                          )!.finesPolicyCardSubtitle,
-                          margin: EdgeInsets.zero,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => PenaltyRulesCatalogPage(
-                                  currentDelegate: widget.delegate,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  // 0. Multi-Branch Selector & Pin Bar (Reserved for Supervisors & Admins)
-                  if (!isDelegate)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.large,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.storefront_rounded,
-                                    color: colorScheme.primary,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      AppLocalizations.of(
-                                        context,
-                                      )!.showViolationsFor,
-                                      key: const ValueKey(
-                                        'penalties_show_violations_for',
-                                      ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelLarge
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: colorScheme.onSurface,
-                                          ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    isSelected: isPinned,
-                                    tooltip: isPinned
-                                        ? AppLocalizations.of(
-                                            context,
-                                          )!.unpinDefaultGroup
-                                        : AppLocalizations.of(
-                                            context,
-                                          )!.pinSelectedAsDefault,
-                                    icon: const Icon(Icons.push_pin_outlined),
-                                    selectedIcon: const Icon(
-                                      Icons.push_pin_rounded,
-                                    ),
-                                    onPressed: _togglePinCurrentBranches,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  IconButton(
-                                    tooltip: AppLocalizations.of(
-                                      context,
-                                    )!.refreshFinesData,
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    // TAS-959: no "refreshed" snackbar: it showed before the load
-                                    // finished. The spinner and the error view show the result.
-                                    onPressed: _refresh,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              _isLoadingBranches
-                                  ? const LinearProgressIndicator()
-                                  : InkWell(
-                                      onTap: _openMultiBranchPickerSheet,
-                                      borderRadius: BorderRadius.circular(
-                                        TashilRadius.medium,
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.surface,
-                                          borderRadius: BorderRadius.circular(
-                                            TashilRadius.medium,
-                                          ),
-                                          border: Border.all(
-                                            color: isPinned
-                                                ? colorScheme.primary
-                                                : colorScheme.outlineVariant,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    branchLabel,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodyMedium
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                  if (isPinned)
-                                                    Text(
-                                                      AppLocalizations.of(
-                                                        context,
-                                                      )!.pinnedDefaultGroup,
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .labelSmall
-                                                          ?.copyWith(
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            color: colorScheme
-                                                                .primary,
-                                                          ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                            Icon(
-                                              Icons.arrow_drop_down_rounded,
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                              if (_selectedBranchIds.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      ..._selectedBranchIds.map((branchId) {
-                                        final bObj = _availableBranches
-                                            .firstWhere(
-                                              (b) => b['id'] == branchId,
-                                              orElse: () => {'name': branchId},
-                                            );
-                                        return Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                start: 6,
-                                              ),
-                                          child: Chip(
-                                            avatar: Icon(
-                                              Icons.location_on_rounded,
-                                              size: 13,
-                                              color: colorScheme.primary,
-                                            ),
-                                            label: Text(
-                                              bObj['name'] ?? branchId,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .labelMedium
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                            ),
-                                            deleteIcon: const Icon(
-                                              Icons.close_rounded,
-                                              size: 14,
-                                            ),
-                                            onDeleted: () {
-                                              setState(() {
-                                                _selectedBranchIds.remove(
-                                                  branchId,
-                                                );
-                                              });
-                                            },
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                            materialTapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 4,
-                                              vertical: 0,
-                                            ),
-                                            backgroundColor:
-                                                colorScheme.surface,
-                                          ),
-                                        );
-                                      }),
-                                      Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                              start: 6,
-                                            ),
-                                        child: ActionChip(
-                                          label: Text(
-                                            AppLocalizations.of(
-                                              context,
-                                            )!.showAll,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.labelMedium,
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          onPressed: () {
-                                            setState(() {
-                                              _selectedBranchIds.clear();
-                                            });
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                  // 1. Overall Summary Card
+          return PullToRefresh(
+            onRefresh: () async {
+              _loadData();
+              await _loadBranchesAndPinned();
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                // Official rules catalog link (TAS-392: kit SummaryCard).
+                if (canViewPenaltyCatalog(widget.delegate.role))
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                        TashilSpacing.lg,
+                        TashilSpacing.xs,
+                      ),
+                      child: SummaryCard(
+                        key: const Key('penalties_rules_link'),
+                        icon: Icons.menu_book_rounded,
+                        title: AppLocalizations.of(context)!.violationsPolicy,
+                        subtitle: AppLocalizations.of(
+                          context,
+                        )!.finesPolicyCardSubtitle,
+                        margin: EdgeInsets.zero,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PenaltyRulesCatalogPage(
+                                currentDelegate: widget.delegate,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                // 0. Multi-Branch Selector & Pin Bar (Reserved for Supervisors & Admins)
+                if (!isDelegate)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        TashilSpacing.lg,
+                        TashilSpacing.md,
+                        TashilSpacing.lg,
+                        0,
+                      ),
                       child: Container(
-                        padding: const EdgeInsets.all(20),
-                        // TAS-357 (F-04): the summary is a filled surface card,
-                        // not an error gradient; totals are not errors.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(
-                            TashilRadius.extraLarge,
+                            TashilRadius.large,
                           ),
                         ),
                         child: Column(
@@ -1210,237 +1319,455 @@ class _CompanyPenaltiesSettingsPageState
                             Row(
                               children: [
                                 Icon(
-                                  isDelegate
-                                      ? (filteredTotalFines > 0
-                                            ? Icons.warning_amber_rounded
-                                            : Icons.verified_user_rounded)
-                                      : Icons.warning_amber_rounded,
-                                  // F-04: penalties are not errors.
-                                  color: isDelegate && filteredTotalFines == 0
-                                      ? _kSuccess(context)
-                                      : colorScheme.onSurfaceVariant,
-                                  size: 28,
+                                  Icons.storefront_rounded,
+                                  color: colorScheme.primary,
+                                  size: 20,
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: TashilSpacing.sm),
                                 Expanded(
                                   child: Text(
-                                    isDelegate
-                                        ? AppLocalizations.of(
-                                            context,
-                                          )!.mySummary
-                                        : (_selectedBranchIds.isNotEmpty
-                                              ? AppLocalizations.of(
-                                                  context,
-                                                )!.finesSummaryOf(branchLabel)
-                                              : (isOrgAdmin
-                                                    ? AppLocalizations.of(
-                                                        context,
-                                                      )!.companiesFinesSummary
-                                                    : AppLocalizations.of(
-                                                        context,
-                                                      )!.finesSummary)),
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: colorScheme.onSurface,
-                                        ),
-                                    maxLines: 1,
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.showViolationsFor,
+                                    key: const ValueKey(
+                                      'penalties_show_violations_for',
+                                    ),
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: colorScheme.onSurface,
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            // TAS-1085: one widget for the stats, so on a
-                            // narrow card with large text they stack and
-                            // the amounts stay on one line.
-                            PenaltySummaryStats(
-                              stats: [
-                                PenaltySummaryStat(
-                                  label: isDelegate
+                                IconButton(
+                                  isSelected: isPinned,
+                                  tooltip: isPinned
                                       ? AppLocalizations.of(
                                           context,
-                                        )!.myTotalFines
+                                        )!.unpinDefaultGroup
                                       : AppLocalizations.of(
                                           context,
-                                        )!.totalFines,
-                                  value: totalLabel,
-                                  // Zero is neutral (F-04).
-                                  color: filteredTotalFines > 0
-                                      ? colorScheme.onSurface
-                                      : colorScheme.onSurfaceVariant,
-                                ),
-                                PenaltySummaryStat(
-                                  label: isDelegate
-                                      ? AppLocalizations.of(
-                                          context,
-                                        )!.deductedFromMe
-                                      : AppLocalizations.of(context)!.deducted,
-                                  value: deductedLabel,
-                                  color: filteredDeducted > 0
-                                      ? colorScheme.onSurface
-                                      : colorScheme.onSurfaceVariant,
-                                ),
-                                if (isDelegate)
-                                  PenaltySummaryStat(
-                                    label: AppLocalizations.of(
-                                      context,
-                                    )!.violationsCountLabel,
-                                    value: '${penalties.length}',
-                                    color: colorScheme.primary,
-                                  )
-                                else if (isOrgAdmin)
-                                  // TAS-1063: the label already says
-                                  // «Companies»: the value is the number.
-                                  PenaltySummaryStat(
-                                    label: AppLocalizations.of(
-                                      context,
-                                    )!.companiesCount,
-                                    value: '${groupedByCompany.keys.length}',
-                                    color: colorScheme.primary,
+                                        )!.pinSelectedAsDefault,
+                                  icon: const Icon(Icons.push_pin_outlined),
+                                  selectedIcon: const Icon(
+                                    Icons.push_pin_rounded,
                                   ),
+                                  onPressed: _togglePinCurrentBranches,
+                                ),
+                                const SizedBox(width: 6),
+                                IconButton(
+                                  tooltip: AppLocalizations.of(
+                                    context,
+                                  )!.refreshFinesData,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  // TAS-959: no "refreshed" snackbar: it showed before the load
+                                  // finished. The spinner and the error view show the result.
+                                  onPressed: _refresh,
+                                ),
                               ],
                             ),
+                            const SizedBox(height: TashilSpacing.sm),
+                            _isLoadingBranches
+                                ? const LinearProgressIndicator()
+                                : InkWell(
+                                    onTap: _openMultiBranchPickerSheet,
+                                    borderRadius: BorderRadius.circular(
+                                      TashilRadius.medium,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: TashilSpacing.md,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surface,
+                                        borderRadius: BorderRadius.circular(
+                                          TashilRadius.medium,
+                                        ),
+                                        border: Border.all(
+                                          color: isPinned
+                                              ? colorScheme.primary
+                                              : colorScheme.outlineVariant,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  branchLabel,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                ),
+                                                if (isPinned)
+                                                  Text(
+                                                    AppLocalizations.of(
+                                                      context,
+                                                    )!.pinnedDefaultGroup,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .labelSmall
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: colorScheme
+                                                              .primary,
+                                                        ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.arrow_drop_down_rounded,
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                            if (_selectedBranchIds.isNotEmpty) ...[
+                              const SizedBox(height: TashilSpacing.sm),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    ..._selectedBranchIds.map((branchId) {
+                                      final bObj = _availableBranches
+                                          .firstWhere(
+                                            (b) => b['id'] == branchId,
+                                            orElse: () => {'name': branchId},
+                                          );
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                              start: 6,
+                                            ),
+                                        child: Chip(
+                                          avatar: Icon(
+                                            Icons.location_on_rounded,
+                                            size: 13,
+                                            color: colorScheme.primary,
+                                          ),
+                                          label: Text(
+                                            bObj['name'] ?? branchId,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                          ),
+                                          deleteIcon: const Icon(
+                                            Icons.close_rounded,
+                                            size: 14,
+                                          ),
+                                          onDeleted: () {
+                                            setState(() {
+                                              _selectedBranchIds.remove(
+                                                branchId,
+                                              );
+                                            });
+                                          },
+                                          visualDensity: VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: TashilSpacing.xs,
+                                            vertical: 0,
+                                          ),
+                                          backgroundColor: colorScheme.surface,
+                                        ),
+                                      );
+                                    }),
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        start: 6,
+                                      ),
+                                      child: ActionChip(
+                                        label: Text(
+                                          AppLocalizations.of(context)!.showAll,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.labelMedium,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        onPressed: () {
+                                          setState(() {
+                                            _selectedBranchIds.clear();
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
 
-                  // 2. Filter Chips Row by Company
-                  if (isOrgAdmin && groupedByCompany.length > 1)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 4.0,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppLocalizations.of(context)!.filterByCompany,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  FilterChip(
-                                    label: Text(
-                                      AppLocalizations.of(
-                                        context,
-                                      )!.allCompaniesCount(penalties.length),
-                                    ),
-                                    selected: _selectedCompanyFilter == 'all',
-                                    onSelected: (val) {
-                                      if (val) {
-                                        setState(
-                                          () => _selectedCompanyFilter = 'all',
-                                        );
-                                      }
-                                    },
-                                  ),
-                                  ...groupedByCompany.entries.map((entry) {
-                                    final compName = entry.key;
-                                    final count = entry.value.length;
-                                    final isSelected =
-                                        _selectedCompanyFilter == compName;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: 8.0,
-                                      ),
-                                      child: FilterChip(
-                                        label: Text('$compName ($count)'),
-                                        selected: isSelected,
-                                        onSelected: (val) {
-                                          if (val) {
-                                            setState(
-                                              () => _selectedCompanyFilter =
-                                                  compName,
-                                            );
-                                          }
-                                        },
-                                      ),
-                                    );
-                                  }),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
+                // 1. Overall Summary Card
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(TashilSpacing.lg),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      // TAS-357 (F-04): the summary is a filled surface card,
+                      // not an error gradient; totals are not errors.
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.extraLarge,
                         ),
                       ),
-                    ),
-
-                  // 3. Company Breakdown Cards, Direct Delegate List, or Empty State
-                  if (penalties.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: EmptyState(
-                          icon: Icons.verified_user_rounded,
-                          title: isDelegate
-                              ? AppLocalizations.of(context)!.recordClean
-                              : (isOrgAdmin
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                isDelegate
+                                    ? (filteredTotalFines > 0
+                                          ? Icons.warning_amber_rounded
+                                          : Icons.verified_user_rounded)
+                                    : Icons.warning_amber_rounded,
+                                // F-04: penalties are not errors.
+                                color: isDelegate && filteredTotalFines == 0
+                                    ? _kSuccess(context)
+                                    : colorScheme.onSurfaceVariant,
+                                size: 28,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  isDelegate
+                                      ? AppLocalizations.of(context)!.mySummary
+                                      : (_selectedBranchIds.isNotEmpty
+                                            ? AppLocalizations.of(
+                                                context,
+                                              )!.finesSummaryOf(branchLabel)
+                                            : (isOrgAdmin
+                                                  ? AppLocalizations.of(
+                                                      context,
+                                                    )!.companiesFinesSummary
+                                                  : AppLocalizations.of(
+                                                      context,
+                                                    )!.finesSummary)),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: TashilSpacing.lg),
+                          // TAS-1085: one widget for the stats, so on a
+                          // narrow card with large text they stack and
+                          // the amounts stay on one line.
+                          PenaltySummaryStats(
+                            stats: [
+                              PenaltySummaryStat(
+                                label: isDelegate
+                                    ? AppLocalizations.of(context)!.myTotalFines
+                                    : AppLocalizations.of(context)!.totalFines,
+                                value: totalLabel,
+                                // Zero is neutral (F-04).
+                                color: filteredTotalFines > 0
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                              PenaltySummaryStat(
+                                label: isDelegate
                                     ? AppLocalizations.of(
                                         context,
-                                      )!.noViolationsAnyCompany
-                                    : AppLocalizations.of(
-                                        context,
-                                      )!.noViolationsThisCompany),
-                          message: isDelegate
-                              ? AppLocalizations.of(
-                                  context,
-                                )!.noViolationsRecorded
-                              : null,
-                        ),
-                      ),
-                    )
-                  else if (isDelegate)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          return _PenaltyCard(
-                            penalty: penalties[index],
-                            currentDelegate: widget.delegate,
-                            currency: _currencies.of(
-                              penalties[index].companyId,
-                            ),
-                          );
-                        }, childCount: penalties.length),
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final entry = entriesToDisplay[index];
-                          return _CompanyPenaltiesGroupCard(
-                            companyName: entry.key,
-                            penalties: entry.value,
-                            currentDelegate: widget.delegate,
-                            currencyOf: _currencies.of,
-                          );
-                        }, childCount: entriesToDisplay.length),
+                                      )!.deductedFromMe
+                                    : AppLocalizations.of(context)!.deducted,
+                                value: deductedLabel,
+                                color: filteredDeducted > 0
+                                    ? colorScheme.onSurface
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                              if (isDelegate)
+                                PenaltySummaryStat(
+                                  label: AppLocalizations.of(
+                                    context,
+                                  )!.violationsCountLabel,
+                                  value: '${penalties.length}',
+                                  color: colorScheme.primary,
+                                )
+                              else if (isOrgAdmin)
+                                // TAS-1063: the label already says
+                                // «Companies»: the value is the number.
+                                PenaltySummaryStat(
+                                  label: AppLocalizations.of(
+                                    context,
+                                  )!.companiesCount,
+                                  value: '${groupedByCompany.keys.length}',
+                                  color: colorScheme.primary,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
-            );
-          }
+                  ),
+                ),
 
-          return const SizedBox.shrink();
-        },
-      ),
+                // 2. Filter Chips Row by Company
+                if (isOrgAdmin && groupedByCompany.length > 1)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TashilSpacing.lg,
+                        vertical: TashilSpacing.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLocalizations.of(context)!.filterByCompany,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: TashilSpacing.sm),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                FilterChip(
+                                  label: Text(
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.allCompaniesCount(penalties.length),
+                                  ),
+                                  selected: _selectedCompanyFilter == 'all',
+                                  onSelected: (val) {
+                                    if (val) {
+                                      setState(
+                                        () => _selectedCompanyFilter = 'all',
+                                      );
+                                    }
+                                  },
+                                ),
+                                ...groupedByCompany.entries.map((entry) {
+                                  final compName = entry.key;
+                                  final count = entry.value.length;
+                                  final isSelected =
+                                      _selectedCompanyFilter == compName;
+                                  return Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: TashilSpacing.sm,
+                                    ),
+                                    child: FilterChip(
+                                      label: Text('$compName ($count)'),
+                                      selected: isSelected,
+                                      onSelected: (val) {
+                                        if (val) {
+                                          setState(
+                                            () => _selectedCompanyFilter =
+                                                compName,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: TashilSpacing.md),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                // 3. Company Breakdown Cards, Direct Delegate List, or Empty State
+                if (penalties.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: EmptyState(
+                        icon: Icons.verified_user_rounded,
+                        title: isDelegate
+                            ? AppLocalizations.of(context)!.recordClean
+                            : (isOrgAdmin
+                                  ? AppLocalizations.of(
+                                      context,
+                                    )!.noViolationsAnyCompany
+                                  : AppLocalizations.of(
+                                      context,
+                                    )!.noViolationsThisCompany),
+                        message: isDelegate
+                            ? AppLocalizations.of(context)!.noViolationsRecorded
+                            : null,
+                      ),
+                    ),
+                  )
+                else if (isDelegate)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TashilSpacing.lg,
+                      0,
+                      TashilSpacing.lg,
+                      80,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        return _PenaltyCard(
+                          penalty: penalties[index],
+                          currentDelegate: widget.delegate,
+                          currency: _currencies.of(penalties[index].companyId),
+                        );
+                      }, childCount: penalties.length),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TashilSpacing.lg,
+                      0,
+                      TashilSpacing.lg,
+                      80,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final entry = entriesToDisplay[index];
+                        return _CompanyPenaltiesGroupCard(
+                          companyName: entry.key,
+                          penalties: entry.value,
+                          currentDelegate: widget.delegate,
+                          currencyOf: _currencies.of,
+                        );
+                      }, childCount: entriesToDisplay.length),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }
+
+        return const SizedBox.shrink();
+      },
     );
-    return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
   }
 }
 
@@ -1533,14 +1860,14 @@ class PenaltySummaryStats extends StatelessWidget {
                   height: 40,
                   color: colorScheme.outlineVariant,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: TashilSpacing.md),
               ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(stats[i].label, style: labelStyle),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: TashilSpacing.xs),
                     value(stats[i], AlignmentDirectional.centerStart),
                   ],
                 ),
@@ -1587,7 +1914,12 @@ class _PenaltyCard extends StatefulWidget {
   /// TAS-755: the currency of the penalty's company.
   final PayrollCurrency currency;
 
+  /// Off on a desktop page: the filled card alone, one card style per page.
+  final bool outlined;
+
   const _PenaltyCard({
+    super.key,
+    this.outlined = true,
     required this.penalty,
     this.currentDelegate,
     this.currency = PayrollCurrency.egp,
@@ -1711,15 +2043,22 @@ class _PenaltyCardState extends State<_PenaltyCard> {
       color: colorScheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TashilRadius.large),
-        side: BorderSide(
-          color: _isExpanded ? colorScheme.primary : colorScheme.outlineVariant,
-        ),
+        side: _isExpanded || widget.outlined
+            ? BorderSide(
+                color: _isExpanded
+                    ? colorScheme.primary
+                    : colorScheme.outlineVariant,
+              )
+            : BorderSide.none,
       ),
       child: InkWell(
         onTap: () => setState(() => _isExpanded = !_isExpanded),
         borderRadius: BorderRadius.circular(TashilRadius.large),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: TashilSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1838,7 +2177,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   final amount = Text(amountText, style: amountStyle);
                   final arrow = AnimatedRotation(
                     turns: _isExpanded ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: AppMotionDurations.short4,
                     child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       color: colorScheme.onSurfaceVariant,
@@ -1856,7 +2195,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         Expanded(child: labels),
                         const SizedBox(width: TashilSpacing.sm),
                         amount,
-                        const SizedBox(width: 4),
+                        const SizedBox(width: TashilSpacing.xs),
                         arrow,
                       ],
                     );
@@ -1878,7 +2217,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               child: amount,
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: TashilSpacing.xs),
                           arrow,
                         ],
                       ),
@@ -1900,7 +2239,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   color: colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: TashilSpacing.xs),
 
               // Category tag line & Branch badge (TAS-874: Wrap, so a long
               // branch name goes to the next line instead of overflowing).
@@ -1920,44 +2259,32 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   ),
                   if (widget.penalty.branchName != null &&
                       widget.penalty.branchName!.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(TashilRadius.small),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.storefront_rounded,
-                            size: 12,
-                            color: colorScheme.onSecondaryContainer,
+                    // A read-only value: icon and text, not a pill (C-11).
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.storefront_rounded,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: TashilSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            widget.penalty.branchName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              widget.penalty.branchName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    color: colorScheme.onSecondaryContainer,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                 ],
               ),
               if (widget.penalty.targetDelegateName != null &&
                   widget.penalty.targetDelegateName!.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: TashilSpacing.xs),
                 Row(
                   children: [
                     Icon(
@@ -1965,7 +2292,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       size: 14,
                       color: colorScheme.primary,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: TashilSpacing.xs),
                     // TAS-874: a long name wraps instead of overflowing at
                     // 320dp with large text.
                     Expanded(
@@ -1998,7 +2325,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: TashilSpacing.xs),
                   Text(
                     widget.penalty.incidentDescription,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -2013,8 +2340,8 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                     widget.penalty.rejectionReason!.isNotEmpty) ...[
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(8),
-                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(TashilSpacing.sm),
+                    margin: const EdgeInsets.only(bottom: TashilSpacing.sm),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.errorContainer,
                       borderRadius: BorderRadius.circular(TashilRadius.small),
@@ -2044,7 +2371,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       color: _kOnSuccessContainer(context),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: TashilSpacing.xs),
                 ],
                 if (widget.penalty.generalManagerApprovedBy != null) ...[
                   Text(
@@ -2056,7 +2383,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: TashilSpacing.xs),
                 ],
 
                 // Attachments / Evidence Section
@@ -2102,7 +2429,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: TashilSpacing.sm),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -2168,16 +2495,10 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                                             context,
                                                             url,
                                                           ) => Center(
-                                                            child: SizedBox(
-                                                              width: 18,
-                                                              height: 18,
-                                                              child: CircularProgressIndicator(
-                                                                strokeWidth: 2,
-                                                                color:
-                                                                    colorScheme
-                                                                        .primary,
-                                                              ),
-                                                            ),
+                                                            child:
+                                                                TashilLoadingIndicator(
+                                                                  size: 24,
+                                                                ),
                                                           ),
                                                       errorWidget:
                                                           (
@@ -2229,9 +2550,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                       ),
                                     ),
                                     if (isImage)
-                                      Positioned(
+                                      PositionedDirectional(
                                         top: 3,
-                                        right: 3,
+                                        end: 3,
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
                                           decoration: BoxDecoration(
@@ -2256,7 +2577,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                 ] else ...[
                   Container(
                     width: double.infinity,
@@ -2275,7 +2596,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                           size: 13,
                           color: colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: TashilSpacing.xs),
                         Text(
                           AppLocalizations.of(context)!.noViolationDocs,
                           style: Theme.of(context).textTheme.labelMedium
@@ -2284,7 +2605,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: TashilSpacing.sm),
                 ],
 
                 Row(
@@ -2295,7 +2616,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         size: 13,
                         color: colorScheme.onSurfaceVariant,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: TashilSpacing.xs),
                       // TAS-622: the name takes the free space (no Spacer
                       // sharing it), so it is cut only when it really does
                       // not fit.
@@ -2334,7 +2655,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       size: 13,
                       color: colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: TashilSpacing.xs),
                     Text(
                       dateStr,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -2364,7 +2685,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                           PenaltyStatus.pendingBranchesMarketing) ...[
                     Container(
                       margin: const EdgeInsets.only(top: 14),
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(TashilSpacing.xs),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(
@@ -2380,7 +2701,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor: colorScheme.onPrimary,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: TashilSpacing.md,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -2417,14 +2738,14 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: TashilSpacing.xs),
                           Expanded(
                             child: FilledButton.tonalIcon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.errorContainer,
                                 foregroundColor: colorScheme.onErrorContainer,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: TashilSpacing.md,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -2462,7 +2783,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               PenaltyStatus.pendingBranchesMarketing)) ...[
                     Container(
                       margin: const EdgeInsets.only(top: 14),
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(TashilSpacing.xs),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(
@@ -2478,7 +2799,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor: colorScheme.onPrimary,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: TashilSpacing.md,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -2508,14 +2829,14 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: TashilSpacing.xs),
                           Expanded(
                             child: FilledButton.tonalIcon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.errorContainer,
                                 foregroundColor: colorScheme.onErrorContainer,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: TashilSpacing.md,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -2625,7 +2946,7 @@ class _CompanyPenaltiesGroupCardState
     );
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: TashilSpacing.lg),
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
@@ -2661,7 +2982,7 @@ class _CompanyPenaltiesGroupCardState
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: TashilSpacing.sm,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
@@ -2680,7 +3001,7 @@ class _CompanyPenaltiesGroupCardState
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: TashilSpacing.sm,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
@@ -2698,7 +3019,7 @@ class _CompanyPenaltiesGroupCardState
                 if (totalDeducted > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: TashilSpacing.sm,
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
@@ -2722,8 +3043,8 @@ class _CompanyPenaltiesGroupCardState
               .map(
                 (p) => Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 4.0,
+                    horizontal: TashilSpacing.lg,
+                    vertical: TashilSpacing.xs,
                   ),
                   child: _PenaltyCard(
                     penalty: p,

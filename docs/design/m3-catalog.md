@@ -54,7 +54,7 @@ matches the page to these IDs, compares, and records the result.
 | C-07 | Floating toolbar | components/toolbars | `widgets/toolbar.dart` (hand-built) | `layout_test.dart` | الأساسيات / التخطيط ونقاط التوقف | Layout: breakpoints | 2026-11-26 |
 | C-08 | Text fields | components/text-fields/guidelines | `widgets/text_fields.dart` (`TashilTextField`, `TashilTextFormField` for a `Form` with `validator` / `inputFormatters` (TAS-640), `FormColumn`) | `text_fields_test.dart` | المدخلات / حقول النص | Text fields | 2026-12-12 |
 | C-09 | Search | components/search/guidelines | `widgets/search.dart` (`TashilSearch`) | `search_test.dart` | المدخلات / البحث | Search | 2026-11-26 |
-| C-10 | Menus (gaps, vibrant, select) | components/menus/guidelines | `widgets/menus.dart` | `menus_test.dart` | المدخلات / القوائم, قائمة اختيار | Menus | 2026-11-26 |
+| C-10 | Menus (gaps, vibrant, select) | components/menus/guidelines | `widgets/menus.dart` (`MenuSelectField` = one long value in a form, wraps instead of one scrolling line; hand-built from MenuAnchor + InputDecorator, TAS-1162) | `menus_test.dart`, `admin_create_penalty_design_test.dart` | المدخلات / القوائم, قائمة اختيار | Menus | 2026-12-30 |
 | C-11 | Chips: assist, filter, input, suggestion | components/chips/guidelines | `widgets/chips.dart` | `chips_test.dart` | المدخلات / الشرايح | Chips | 2026-11-26 |
 | C-12 | Checkbox, radio, switch | components/checkbox | official | `playground_test.dart` | المدخلات / الاختيارات | Components | 2026-11-26 |
 | C-13 | Sliders (sizes XS-XL, centered, range, vertical) | components/sliders/guidelines | `widgets/sliders.dart` | `sliders_test.dart` | المدخلات / المنزلق | Sliders | 2026-11-26 |
@@ -93,6 +93,7 @@ matches the page to these IDs, compares, and records the result.
 | P-04 | NumericKeypad (7-8-9 on top) | C-01 | `widgets/pos_widgets.dart` | `playground_test.dart` | مكونات تسهيل / NumericKeypad | Components | 2026-11-26 |
 | P-05 | ReceiptPreview 58mm | F-05, F-13 | `widgets/receipt_preview.dart` | `playground_test.dart` | مكونات تسهيل / ReceiptPreview | Money and numbers | 2026-11-26 |
 | P-06 | EmptyState (empty list, and a failed load with retry) | foundations | `widgets/empty_state.dart` (app; m3-kit: `widgets/pos_widgets.dart`) | `playground_test.dart` | مكونات تسهيل / EmptyState | Components | 2026-11-26 |
+| P-10 | Desktop page kit for the web shell: DesktopContent (centred, 1200dp lists / 720dp reading), DesktopToolbar (one row, wraps), desktopCardColumns + desktopCardRow, showDesktopPageDialog | F-07, F-11, C-27 | `widgets/desktop_page.dart` (hand-built composition, TAS-1162) | `marketing_desktop_pages_test.dart` | — | — | 2026-12-30 |
 
 ## Open gaps
 

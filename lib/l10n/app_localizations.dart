@@ -22138,6 +22138,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spoofing detected on {count} distinct {count, plural, =1{day} other{days}} in the shown period'**
   String afFraudDaysInPeriod(int count);
+
+  /// No description provided for @msrCompanyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Company code'**
+  String get msrCompanyCode;
+
+  /// No description provided for @msrCompanyCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: 4818'**
+  String get msrCompanyCodeHint;
+
+  /// No description provided for @msrClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get msrClear;
+
+  /// No description provided for @msrSearchCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Find company'**
+  String get msrSearchCompany;
+
+  /// No description provided for @msrDelegateName.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate name'**
+  String get msrDelegateName;
+
+  /// No description provided for @msrDelegateNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: Ahmed Mohamed'**
+  String get msrDelegateNameHint;
+
+  /// No description provided for @msrPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get msrPhone;
+
+  /// No description provided for @msrOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get msrOptional;
+
+  /// No description provided for @msrSearchDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Find delegate'**
+  String get msrSearchDelegate;
+
+  /// No description provided for @msrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get msrTitle;
+
+  /// No description provided for @msrResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Results'**
+  String get msrResults;
+
+  /// No description provided for @msrNotSearched.
+  ///
+  /// In en, this message translates to:
+  /// **'No search yet'**
+  String get msrNotSearched;
+
+  /// No description provided for @msrUseFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the search fields above'**
+  String get msrUseFields;
+
+  /// No description provided for @msrSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching...'**
+  String get msrSearching;
+
+  /// No description provided for @msrNoCompanies.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching companies'**
+  String get msrNoCompanies;
+
+  /// No description provided for @msrNoDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching delegates'**
+  String get msrNoDelegates;
+
+  /// No description provided for @msrError.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get msrError;
+
+  /// No description provided for @msrEnterCompanyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the company code'**
+  String get msrEnterCompanyCode;
+
+  /// No description provided for @msrEnterDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the delegate name or mobile number'**
+  String get msrEnterDelegate;
+
+  /// No description provided for @msrNoOrgError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: the organization was not found'**
+  String get msrNoOrgError;
+
+  /// No description provided for @msrNoOrg.
+  ///
+  /// In en, this message translates to:
+  /// **'The organization was not found'**
+  String get msrNoOrg;
+
+  /// No description provided for @msrSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again'**
+  String get msrSignInAgain;
+
+  /// No description provided for @msrClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get msrClearSearch;
+
+  /// No description provided for @msrCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Company'**
+  String get msrCompany;
+
+  /// No description provided for @msrDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get msrDelegate;
+
+  /// No description provided for @msrDeferredPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Deferred payment'**
+  String get msrDeferredPayment;
+
+  /// No description provided for @msrResultsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Results: {count}'**
+  String msrResultsCount(String count);
+
+  /// No description provided for @msrFoundCompanies.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 company found} other{{count} companies found}}'**
+  String msrFoundCompanies(int count);
+
+  /// No description provided for @msrFoundDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate found} other{{count} delegates found}}'**
+  String msrFoundDelegates(int count);
+
+  /// No description provided for @msrQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Search: \"{query}\"'**
+  String msrQuery(String query);
+
+  /// No description provided for @msrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code: {code}'**
+  String msrCode(String code);
+
+  /// No description provided for @msrDelegatesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
+  String msrDelegatesCount(int count);
 }
 
 class _AppLocalizationsDelegate

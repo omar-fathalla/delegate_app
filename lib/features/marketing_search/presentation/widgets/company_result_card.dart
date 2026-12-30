@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/marketing_search/presentation/marketing_search_l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
@@ -40,7 +41,7 @@ class CompanyResultCard extends StatelessWidget {
     return SummaryCard(
       icon: Icons.business_rounded,
       title: company.name,
-      subtitle: code == null ? null : 'الكود: $code',
+      subtitle: code == null ? null : searchL10n(context).msrCode(code),
       labels: [
         SummaryLabel(
           _getStatusLabel(company.status, isArabic),
@@ -50,8 +51,12 @@ class CompanyResultCard extends StatelessWidget {
         if (company.type.isNotEmpty)
           value(Icons.category_rounded, company.type),
         if (company.delegates > 0)
-          value(Icons.people_rounded, '${company.delegates} مندوب'),
-        if (company.deferredPayment) value(Icons.payment_rounded, 'دفع مؤجل'),
+          value(
+            Icons.people_rounded,
+            searchL10n(context).msrDelegatesCount(company.delegates),
+          ),
+        if (company.deferredPayment)
+          value(Icons.payment_rounded, searchL10n(context).msrDeferredPayment),
       ],
       // TAS-524: no company phone / email on the card (user decision).
       margin: EdgeInsets.zero,

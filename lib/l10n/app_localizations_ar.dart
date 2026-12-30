@@ -7705,11 +7705,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get penBranchPinnedOne =>
-      '📌 تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات';
+      'تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات';
 
   @override
   String penBranchPinnedMany(int count) {
-    return '📌 تم تثبيت ($count فروع) كقطاع افتراضي لسجل المخالفات';
+    return 'تم تثبيت ($count فروع) كقطاع افتراضي لسجل المخالفات';
   }
 
   @override
@@ -7721,7 +7721,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String penViolationPinned(String title) {
-    return '📌 تم تثبيت \"$title\" كبند افتراضي لسجل المخالفات';
+    return 'تم تثبيت \"$title\" كبند افتراضي لسجل المخالفات';
   }
 
   @override
@@ -7749,7 +7749,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penNoMatchingItems => 'لا توجد بنود مخالفات مطابقة للبحث';
 
   @override
-  String get penPinned => 'المثبت 📌';
+  String get penPinned => 'المثبت';
 
   @override
   String penRecordedCount(int count) {
@@ -7766,7 +7766,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penSearchBranchHint => 'بحث باسم الفرع...';
 
   @override
-  String get penInDefault => 'ضمن الافتراضي 📌';
+  String get penInDefault => 'ضمن الافتراضي';
 
   @override
   String get penConfirmDeleteTitle => 'تأكيد حذف المخالفة';
@@ -7789,7 +7789,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penNewPenalty => 'تسجيل غرامة جديدة';
 
   @override
-  String get penPinnedDefaultBranches => 'القطاع الافتراضي المثبت 📌';
+  String get penPinnedDefaultBranches => 'القطاع الافتراضي المثبت';
 
   @override
   String get penPinBranchesTooltip =>
@@ -7807,7 +7807,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get penPinnedDefaultItem => 'البند الافتراضي المثبت 📌';
+  String get penPinnedDefaultItem => 'البند الافتراضي المثبت';
 
   @override
   String get penUnpinDefaultItem => 'إلغاء تثبيت البند الافتراضي';
@@ -7926,7 +7926,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penIncidentBranch => 'الفرع الذي حدثت به الواقعة';
 
   @override
-  String get penYourPinnedBranches => 'قطاعك المثبت 📌';
+  String get penYourPinnedBranches => 'قطاعك المثبت';
 
   @override
   String get penChooseBranchHint => 'اختر الفرع...';
@@ -13141,5 +13141,113 @@ class AppLocalizationsAr extends AppLocalizations {
       one: 'يوم واحد',
     );
     return 'رُصدت محاولات التزييف في $count $_temp0 خلال الفترة المعروضة';
+  }
+
+  @override
+  String get msrCompanyCode => 'كود الشركة';
+
+  @override
+  String get msrCompanyCodeHint => 'مثال: 4818';
+
+  @override
+  String get msrClear => 'مسح';
+
+  @override
+  String get msrSearchCompany => 'بحث عن الشركة';
+
+  @override
+  String get msrDelegateName => 'اسم المندوب';
+
+  @override
+  String get msrDelegateNameHint => 'مثال: أحمد محمد';
+
+  @override
+  String get msrPhone => 'رقم الموبايل';
+
+  @override
+  String get msrOptional => 'اختياري';
+
+  @override
+  String get msrSearchDelegate => 'بحث عن المندوب';
+
+  @override
+  String get msrTitle => 'البحث';
+
+  @override
+  String get msrResults => 'النتائج';
+
+  @override
+  String get msrNotSearched => 'لم يتم البحث بعد';
+
+  @override
+  String get msrUseFields => 'استخدم حقول البحث أعلاه';
+
+  @override
+  String get msrSearching => 'جاري البحث...';
+
+  @override
+  String get msrNoCompanies => 'لا توجد شركات مطابقة';
+
+  @override
+  String get msrNoDelegates => 'لا يوجد مندوبين مطابقين';
+
+  @override
+  String get msrError => 'حدث خطأ';
+
+  @override
+  String get msrEnterCompanyCode => 'يرجى إدخال كود الشركة';
+
+  @override
+  String get msrEnterDelegate => 'يرجى إدخال اسم المندوب أو رقم الموبايل';
+
+  @override
+  String get msrNoOrgError => 'خطأ: لم يتم العثور على معرف المنظمة';
+
+  @override
+  String get msrNoOrg => 'لم يتم العثور على معرف المنظمة';
+
+  @override
+  String get msrSignInAgain => 'يرجى تسجيل الدخول مرة أخرى';
+
+  @override
+  String get msrClearSearch => 'مسح البحث';
+
+  @override
+  String get msrCompany => 'شركة';
+
+  @override
+  String get msrDelegate => 'مندوب';
+
+  @override
+  String get msrDeferredPayment => 'دفع مؤجل';
+
+  @override
+  String msrResultsCount(String count) {
+    return 'النتائج: $count';
+  }
+
+  @override
+  String msrFoundCompanies(int count) {
+    return 'وُجد $count شركة';
+  }
+
+  @override
+  String msrFoundDelegates(int count) {
+    return 'وُجد $count مندوب';
+  }
+
+  @override
+  String msrQuery(String query) {
+    return 'البحث: \"$query\"';
+  }
+
+  @override
+  String msrCode(String code) {
+    return 'الكود: $code';
+  }
+
+  @override
+  String msrDelegatesCount(int count) {
+    return '$count مندوب';
   }
 }

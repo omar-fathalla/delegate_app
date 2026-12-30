@@ -1,4 +1,9 @@
+import 'package:collection/collection.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/features/photo_permission/presentation/widgets/permission_desktop_dialogs.dart';
 import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
@@ -31,10 +36,15 @@ class MarketingPermissionsScreen extends StatefulWidget {
   /// tab and status filter that hold it, shows it first and outlines it.
   final String? focusPermissionId;
 
+  /// Inside the branch marketing desktop shell (TAS-1162): no app bar of its
+  /// own, one toolbar row and the cards beside each other.
+  final bool desktop;
+
   const MarketingPermissionsScreen({
     super.key,
     required this.marketingDelegate,
     this.focusPermissionId,
+    this.desktop = false,
   });
 
   @override
@@ -109,6 +119,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       widget.marketingDelegate.role == UserRole.marketingPromotion ||
       widget.marketingDelegate.role == UserRole.branchesMarketingManager ||
       widget.marketingDelegate.role == UserRole.superAdmin;
+
+  /// The desktop layout is for branch marketing, which has one list. The
+  /// roles with review tabs keep theirs.
+  bool get _desktop => widget.desktop && !_isPromotionUser;
 
   bool get _isSuperAdmin =>
       widget.marketingDelegate.role == UserRole.superAdmin;
@@ -282,8 +296,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               child: Center(
                 child: Text(
                   cancelLabel,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -320,12 +333,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       Flexible(
                         child: Text(
                           primaryLabel,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: onPrimary != null
-                                ? activePrimaryColor
-                                : colorScheme.onSurface,
-                          ),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: onPrimary != null
+                                    ? activePrimaryColor
+                                    : colorScheme.onSurface,
+                              ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -345,6 +358,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     String companyName,
     List<String> branchNames,
   ) {
+    if (_desktop) {
+      showPermissionBranchesDialog(
+        context,
+        companyName: companyName,
+        branchNames: branchNames,
+      );
+      return;
+    }
     final isDesktop = MediaQuery.sizeOf(context).width > 768;
 
     Widget buildContent(BuildContext modalContext) {
@@ -364,7 +385,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(TashilSpacing.sm),
                   decoration: BoxDecoration(
                     color: colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(TashilRadius.medium),
@@ -375,7 +396,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     size: 22,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: TashilSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -398,7 +419,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             if (branchNames.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
@@ -420,7 +441,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     return ListTile(
                       dense: true,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 4,
+                        horizontal: TashilSpacing.xs,
                         vertical: 0,
                       ),
                       leading: CircleAvatar(
@@ -445,7 +466,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   },
                 ),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
             _buildConnectedActionGroup(
               colorScheme: colorScheme,
               cancelLabel: AppLocalizations.of(context)!.closeAction,
@@ -474,7 +495,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(TashilRadius.extraLarge),
+          ),
         ),
         builder: (sheetContext) => buildContent(sheetContext),
       );
@@ -519,7 +542,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     size: 28,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: TashilSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,13 +569,15 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: TashilSpacing.xxl,
+                    ),
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 16),
+                          const TashilLoadingIndicator(),
+                          const SizedBox(height: TashilSpacing.lg),
                           Text(
                             AppLocalizations.of(context)!.mppSupervisorLoading,
                           ),
@@ -574,7 +599,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   children: [
                     const Divider(height: 24),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(TashilSpacing.lg),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(TashilRadius.large),
@@ -590,7 +615,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 size: 18,
                                 color: colorScheme.primary,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: TashilSpacing.sm),
                               Text(
                                 AppLocalizations.of(context)!.mppSupervisorName,
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -607,7 +632,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: TashilSpacing.md),
                           Row(
                             children: [
                               Icon(
@@ -615,7 +640,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 size: 18,
                                 color: colorScheme.primary,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: TashilSpacing.sm),
                               Text(
                                 AppLocalizations.of(context)!.mppPhoneNumber,
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -644,7 +669,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                           ),
                           if (permission.department != null &&
                               permission.department!.isNotEmpty) ...[
-                            const SizedBox(height: 12),
+                            const SizedBox(height: TashilSpacing.md),
                             Row(
                               children: [
                                 Icon(
@@ -652,7 +677,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   size: 18,
                                   color: colorScheme.primary,
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: TashilSpacing.sm),
                                 Text(
                                   AppLocalizations.of(
                                     context,
@@ -683,7 +708,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: TashilSpacing.lg),
                     if (phone.isNotEmpty) ...[
                       Row(
                         children: [
@@ -721,7 +746,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       ),
                     ] else ...[
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(TashilSpacing.md),
                         decoration: BoxDecoration(
                           color: TashilSemanticColors.of(
                             context,
@@ -739,7 +764,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               ).onWarningContainer,
                               size: 20,
                             ),
-                            SizedBox(width: 8),
+                            SizedBox(width: TashilSpacing.sm),
                             Expanded(
                               child: Text(
                                 AppLocalizations.of(
@@ -761,7 +786,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 );
               },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
             _buildConnectedActionGroup(
               colorScheme: colorScheme,
               cancelLabel: AppLocalizations.of(context)!.closeAction,
@@ -790,7 +815,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(TashilRadius.extraLarge),
+          ),
         ),
         builder: (sheetContext) => buildContent(sheetContext),
       );
@@ -811,16 +838,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         currentEndDate.month == targetDate.month &&
         currentEndDate.day == targetDate.day;
 
-    return ActionChip(
+    return FilterChip(
       label: Text(label),
-      backgroundColor: isSelected
-          ? Theme.of(context).colorScheme.primaryContainer
-          : null,
-      labelStyle: TextStyle(
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? Theme.of(context).colorScheme.primary : null,
-      ),
-      onPressed: () {
+      selected: isSelected,
+      onSelected: (_) {
         setModalState(() {
           onSelect(targetDate);
         });
@@ -833,6 +854,21 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     PhotoPermission permission,
   ) {
     final bloc = parentContext.read<PhotoPermissionBloc>();
+    if (_desktop) {
+      showPermissionDatesDialog(parentContext, permission).then((dates) {
+        if (dates == null || bloc.isClosed) return;
+        bloc.add(
+          UpdatePhotoPermissionDatesRequested(
+            organizationUID: permission.organizationUID,
+            companyUID: permission.companyUID,
+            permissionId: permission.uid,
+            startDate: dates.start,
+            endDate: dates.end,
+          ),
+        );
+      });
+      return;
+    }
     DateTime tempStart = permission.startDate;
     DateTime tempEnd = permission.endDate;
     final theme = Theme.of(parentContext);
@@ -859,7 +895,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(TashilSpacing.sm),
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(TashilRadius.medium),
@@ -869,7 +905,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       color: colorScheme.primary,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: TashilSpacing.md),
                   Expanded(
                     child: Text(
                       AppLocalizations.of(context)!.mppEditDurationTitle,
@@ -880,7 +916,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: TashilSpacing.md),
               Text(
                 AppLocalizations.of(
                   context,
@@ -892,7 +928,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               ),
               if (permission.department != null &&
                   permission.department!.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: TashilSpacing.xs),
                 Text(
                   AppLocalizations.of(context)!.departmentLabel(
                     photoDepartmentLabel(
@@ -906,7 +942,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: TashilSpacing.lg),
               // كرت اختيار تاريخ البداية
               InkWell(
                 borderRadius: BorderRadius.circular(TashilRadius.medium),
@@ -929,7 +965,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 12,
+                    vertical: TashilSpacing.md,
                   ),
                   decoration: BoxDecoration(
                     border: Border.all(color: colorScheme.outlineVariant),
@@ -948,7 +984,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: TashilSpacing.xs),
                           Text(
                             dateFormat.format(tempStart),
                             style: Theme.of(context).textTheme.titleSmall
@@ -965,7 +1001,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: TashilSpacing.md),
               // كرت اختيار تاريخ النهاية
               InkWell(
                 borderRadius: BorderRadius.circular(TashilRadius.medium),
@@ -987,7 +1023,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 12,
+                    vertical: TashilSpacing.md,
                   ),
                   decoration: BoxDecoration(
                     border: Border.all(color: colorScheme.outlineVariant),
@@ -1006,7 +1042,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: TashilSpacing.xs),
                           Text(
                             dateFormat.format(tempEnd),
                             style: Theme.of(context).textTheme.titleSmall
@@ -1170,7 +1206,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         context: parentContext,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(TashilRadius.extraLarge),
+          ),
         ),
         builder: (sheetContext) => StatefulBuilder(
           builder: (context, setModalState) =>
@@ -1257,7 +1295,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   color: colorScheme.error,
                   size: 28,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: TashilSpacing.sm),
                 Expanded(
                   child: Text(
                     AppLocalizations.of(context)!.sppDeleteTitle,
@@ -1268,14 +1306,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             Text(
               AppLocalizations.of(
                 context,
               )!.mppDeleteQuestion(permission.companyName),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -1290,7 +1328,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     size: 18,
                     color: colorScheme.error,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: TashilSpacing.sm),
                   Expanded(
                     child: Text(
                       AppLocalizations.of(context)!.mppDeleteWarning,
@@ -1336,7 +1374,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(TashilRadius.extraLarge),
+          ),
         ),
         builder: (sheetContext) => buildContent(sheetContext),
       );
@@ -1357,6 +1397,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
+    if (_desktop) return _buildPermissions(theme);
 
     return Scaffold(
       appBar: AppBar(
@@ -1391,58 +1433,92 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               )
             : null,
       ),
-      body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
-        buildWhen: (previous, current) =>
-            current is PhotoPermissionsLoaded ||
-            current is OngoingPermissionsLoaded ||
-            current is PhotoPermissionError ||
-            (current is PhotoPermissionLoading &&
-                previous is! PhotoPermissionsLoaded &&
-                previous is! OngoingPermissionsLoaded &&
-                previous is! PhotoPermissionError),
-        listener: (context, state) {
-          if (state is PermissionActionSuccess) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionText(
-                AppLocalizations.of(context)!,
-                state.result,
-              ),
-            );
-            _loadData();
-          } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(
-              context,
-              photoPermissionActionText(
-                AppLocalizations.of(context)!,
-                state.result,
-              ),
-            );
-            _loadData();
-          } else if (state is PhotoPermissionError ||
-              state is PhotoPermissionActionFailure) {
-            final message = state is PhotoPermissionError
-                ? state.message
-                : photoPermissionActionFailureText(
-                    AppLocalizations.of(context)!,
-                    state as PhotoPermissionActionFailure,
-                  );
-            showTashilSnackBar(context, message);
-          }
-        },
-        builder: (context, state) {
-          if (!_isPromotionUser) {
-            return _buildOngoingTab(context, state, theme);
-          }
-          return TabBarView(
-            controller: _tabController,
-            children: [
-              _buildPendingReviewTab(context, state, theme),
-              _buildOngoingTab(context, state, theme),
-            ],
+      body: _buildPermissions(theme),
+    );
+  }
+
+  Widget _buildPermissions(ThemeData theme) {
+    return BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+      buildWhen: (previous, current) =>
+          current is PhotoPermissionsLoaded ||
+          current is OngoingPermissionsLoaded ||
+          current is PhotoPermissionError ||
+          (current is PhotoPermissionLoading &&
+              previous is! PhotoPermissionsLoaded &&
+              previous is! OngoingPermissionsLoaded &&
+              previous is! PhotoPermissionError),
+      listener: (context, state) {
+        if (state is PermissionActionSuccess) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionText(
+              AppLocalizations.of(context)!,
+              state.result,
+            ),
           );
-        },
-      ),
+          _loadData();
+        } else if (state is PhotoPermissionActionSuccess) {
+          showTashilSnackBar(
+            context,
+            photoPermissionActionText(
+              AppLocalizations.of(context)!,
+              state.result,
+            ),
+          );
+          _loadData();
+        } else if (state is PhotoPermissionError ||
+            state is PhotoPermissionActionFailure) {
+          final message = state is PhotoPermissionError
+              ? state.message
+              : photoPermissionActionFailureText(
+                  AppLocalizations.of(context)!,
+                  state as PhotoPermissionActionFailure,
+                );
+          showTashilSnackBar(context, message);
+        }
+      },
+      builder: (context, state) {
+        if (!_isPromotionUser) {
+          return _buildOngoingTab(context, state, theme);
+        }
+        return TabBarView(
+          controller: _tabController,
+          children: [
+            _buildPendingReviewTab(context, state, theme),
+            _buildOngoingTab(context, state, theme),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _saveDepartmentFilter(Set<String> selected, bool pinned) async {
+    setState(() {
+      _selectedDepartments = selected;
+      _isPinned = pinned;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'pinned_photo_departments_${widget.marketingDelegate.uid}';
+    if (pinned && selected.isNotEmpty) {
+      await prefs.setStringList(key, selected.toList());
+    } else {
+      await prefs.remove(key);
+      if (mounted) setState(() => _isPinned = false);
+    }
+  }
+
+  void _showPinnedMessage(
+    BuildContext context,
+    Set<String> selected,
+    bool pinned,
+  ) {
+    if (!pinned || selected.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    showTashilSnackBar(
+      context,
+      selected.length == 1
+          ? l10n.mppPinnedOne(photoDepartmentLabel(l10n, selected.first))
+          : l10n.mppPinnedMany(l10n.departmentsCount(selected.length)),
     );
   }
 
@@ -1450,6 +1526,19 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     BuildContext context,
     ThemeData theme,
   ) async {
+    if (_desktop) {
+      final picked = await showPermissionDepartmentsDialog(
+        context,
+        selected: _selectedDepartments,
+        pinned: _isPinned,
+      );
+      if (picked == null || !mounted) return;
+      await _saveDepartmentFilter(picked.departments, picked.pinned);
+      if (context.mounted) {
+        _showPinnedMessage(context, picked.departments, picked.pinned);
+      }
+      return;
+    }
     final colorScheme = theme.colorScheme;
     final isDesktop = MediaQuery.sizeOf(context).width > 768;
 
@@ -1481,7 +1570,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     color: colorScheme.primary,
                     size: 22,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: TashilSpacing.sm),
                   Text(
                     AppLocalizations.of(context)!.mppFilterSheetTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -1502,14 +1591,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: TashilSpacing.xs),
               Text(
                 AppLocalizations.of(context)!.mppFilterSheetHint,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: TashilSpacing.lg),
 
               // Wrap of FilterChips for all 10 departments
               Wrap(
@@ -1557,7 +1646,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 8,
+                  vertical: TashilSpacing.sm,
                 ),
                 decoration: BoxDecoration(
                   // TAS-956: pinned is a state, not a warning: tertiary.
@@ -1627,7 +1716,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: TashilSpacing.lg),
 
               // Connected Action Button Group
               _buildConnectedActionGroup(
@@ -1644,42 +1733,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 primaryIcon: Icons.check_rounded,
                 primaryColor: colorScheme.primary,
                 onPrimary: () async {
-                  setState(() {
-                    _selectedDepartments = tempSelected;
-                    _isPinned = tempPinned;
-                  });
-                  final prefs = await SharedPreferences.getInstance();
-                  final key =
-                      'pinned_photo_departments_${widget.marketingDelegate.uid}';
-                  if (tempPinned && tempSelected.isNotEmpty) {
-                    await prefs.setStringList(key, tempSelected.toList());
-                  } else {
-                    await prefs.remove(key);
-                    if (mounted) {
-                      setState(() => _isPinned = false);
-                    }
-                  }
+                  await _saveDepartmentFilter(tempSelected, tempPinned);
                   if (modalContext.mounted) {
                     Navigator.pop(modalContext);
                   }
-                  if (context.mounted &&
-                      tempPinned &&
-                      tempSelected.isNotEmpty) {
-                    showTashilSnackBar(
-                      context,
-                      tempSelected.length == 1
-                          ? AppLocalizations.of(context)!.mppPinnedOne(
-                              photoDepartmentLabel(
-                                AppLocalizations.of(context)!,
-                                tempSelected.first,
-                              ),
-                            )
-                          : AppLocalizations.of(context)!.mppPinnedMany(
-                              AppLocalizations.of(
-                                context,
-                              )!.departmentsCount(tempSelected.length),
-                            ),
-                    );
+                  if (context.mounted) {
+                    _showPinnedMessage(context, tempSelected, tempPinned);
                   }
                 },
               ),
@@ -1710,7 +1769,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(TashilRadius.extraLarge),
+          ),
         ),
         builder: (sheetCtx) => StatefulBuilder(
           builder: (ctx, setSheetState) =>
@@ -1742,42 +1803,84 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
 
     // TAS-392: the department filter is a FilterChip that opens the picker,
     // and pinning is a toggle icon button (no amber, no hand-made pills).
+    final chip = FilterChip(
+      key: const Key('permissions_department_filter'),
+      avatar: const Icon(Icons.category_rounded),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              currentLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Icon(Icons.arrow_drop_down_rounded),
+        ],
+      ),
+      selected: !isSelectedAll,
+      showCheckmark: false,
+      onSelected: (_) => _showDepartmentFilterPicker(context, theme),
+    );
+    final pin = IconButton(
+      key: const Key('permissions_pin_filter'),
+      isSelected: _isPinned,
+      icon: const Icon(Icons.push_pin_outlined),
+      selectedIcon: const Icon(Icons.push_pin_rounded),
+      tooltip: _isPinned ? l10n.mppUnpinFilter : l10n.mppPinFilter,
+      onPressed: _togglePinCurrentFilter,
+    );
+    if (_desktop) {
+      return DesktopToolbar(
+        leading: [
+          SizedBox(width: 360, child: _searchBar()),
+          chip,
+          pin,
+        ],
+        actions: [
+          IconButton(
+            key: const Key('permissions_desktop_refresh'),
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: l10n.mppRefresh,
+            onPressed: _loadData,
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
-        Flexible(
-          child: FilterChip(
-            key: const Key('permissions_department_filter'),
-            avatar: const Icon(Icons.category_rounded),
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    currentLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const Icon(Icons.arrow_drop_down_rounded),
-              ],
-            ),
-            selected: !isSelectedAll,
-            showCheckmark: false,
-            onSelected: (_) => _showDepartmentFilterPicker(context, theme),
-          ),
-        ),
+        Flexible(child: chip),
         const Spacer(),
-        IconButton(
-          key: const Key('permissions_pin_filter'),
-          isSelected: _isPinned,
-          icon: const Icon(Icons.push_pin_outlined),
-          selectedIcon: const Icon(Icons.push_pin_rounded),
-          tooltip: _isPinned ? l10n.mppUnpinFilter : l10n.mppPinFilter,
-          onPressed: _togglePinCurrentFilter,
-        ),
+        pin,
       ],
     );
   }
+
+  // شريط البحث المعتمد وفق معايير Material 3
+  Widget _searchBar() => SearchBar(
+    controller: _searchController,
+    hintText: AppLocalizations.of(context)!.mppSearchHint,
+    leading: const Icon(Icons.search_rounded),
+    trailing: [
+      if (_searchQuery.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.clear_rounded, size: 20),
+          tooltip: AppLocalizations.of(context)!.mppClearSearch,
+          onPressed: () {
+            // TAS-403: drop the focus too, or the keyboard comes
+            // back when the next dialog or sheet closes.
+            FocusManager.instance.primaryFocus?.unfocus();
+            _searchController.clear();
+            setState(() => _searchQuery = '');
+          },
+        ),
+    ],
+    elevation: const WidgetStatePropertyAll(0),
+    // TAS-403: a tap anywhere else ends the search focus first.
+    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+    onChanged: (val) => setState(() => _searchQuery = val),
+  );
 
   Widget _buildPendingReviewTab(
     BuildContext context,
@@ -1785,7 +1888,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     ThemeData theme,
   ) {
     if (state is PhotoPermissionLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: TashilLoadingIndicator());
     }
 
     if (state is PhotoPermissionError || !_queryScope.shouldQuery) {
@@ -1819,7 +1922,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         children: [
           // شريط فلترة الأقسام وخاصية التثبيت
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            padding: const EdgeInsets.fromLTRB(
+              TashilSpacing.lg,
+              TashilSpacing.md,
+              TashilSpacing.lg,
+              6,
+            ),
             child: _buildDepartmentDropdownToolbar(theme),
           ),
           const Divider(height: 1),
@@ -1834,7 +1942,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         : AppLocalizations.of(context)!.mppNoPending,
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(TashilSpacing.lg),
                     itemCount: pendingPermissions.length,
                     itemBuilder: (context, index) {
                       final permission = pendingPermissions[index];
@@ -1855,7 +1963,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     ThemeData theme,
   ) {
     if (state is PhotoPermissionLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: _desktop
+            ? const DelayedLoadingIndicator()
+            : const TashilLoadingIndicator(),
+      );
     }
 
     if (state is PhotoPermissionError || !_queryScope.shouldQuery) {
@@ -1957,41 +2069,40 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       }
       filtered = focusPermissionFirst(filtered, focusId);
 
+      final l10n = AppLocalizations.of(context)!;
+      final String emptyText;
+      if (_searchQuery.isNotEmpty) {
+        emptyText = l10n.mppNoSearchResults(_searchQuery);
+      } else if (_selectedDepartments.isNotEmpty) {
+        emptyText = l10n.mppNoPermissionsInDepartments;
+      } else if (!_canApproveOrReject) {
+        emptyText = l10n.mppNoActivePermissions;
+      } else {
+        emptyText = l10n.mppNoPermissions;
+      }
+      if (_desktop) return _buildDesktopList(theme, filtered, emptyText);
+
       return Column(
         children: [
-          // شريط البحث المعتمد وفق معايير Material 3
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: SearchBar(
-              controller: _searchController,
-              hintText: AppLocalizations.of(context)!.mppSearchHint,
-              leading: const Icon(Icons.search_rounded),
-              trailing: [
-                if (_searchQuery.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.clear_rounded, size: 20),
-                    tooltip: AppLocalizations.of(context)!.mppClearSearch,
-                    onPressed: () {
-                      // TAS-403: drop the focus too, or the keyboard comes
-                      // back when the next dialog or sheet closes.
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  ),
-              ],
-              elevation: const WidgetStatePropertyAll(0),
-              // TAS-403: a tap anywhere else ends the search focus first.
-              onTapOutside: (_) =>
-                  FocusManager.instance.primaryFocus?.unfocus(),
-              onChanged: (val) => setState(() => _searchQuery = val),
+            padding: const EdgeInsets.fromLTRB(
+              TashilSpacing.lg,
+              TashilSpacing.md,
+              TashilSpacing.lg,
+              6,
             ),
+            child: _searchBar(),
           ),
 
           // فلاتر الحالة (تظهر فقط لمن له صلاحية الاعتماد والإدارة - أما موظف التسويق فيرى النشطة فقط بدون فلتر)
           if (_canApproveOrReject)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              padding: const EdgeInsets.fromLTRB(
+                TashilSpacing.lg,
+                TashilSpacing.xs,
+                TashilSpacing.lg,
+                TashilSpacing.xs,
+              ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -2048,32 +2159,20 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
 
           // شريط فلترة الأقسام وخاصية التثبيت
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            padding: const EdgeInsets.fromLTRB(
+              TashilSpacing.lg,
+              TashilSpacing.xs,
+              TashilSpacing.lg,
+              6,
+            ),
             child: _buildDepartmentDropdownToolbar(theme),
           ),
 
           Expanded(
             child: filtered.isEmpty
-                ? _buildEmptyState(
-                    theme,
-                    _searchQuery.isNotEmpty
-                        ? AppLocalizations.of(
-                            context,
-                          )!.mppNoSearchResults(_searchQuery)
-                        : (_selectedDepartments.isNotEmpty
-                              ? AppLocalizations.of(
-                                  context,
-                                )!.mppNoPermissionsInDepartments
-                              : (!_canApproveOrReject
-                                    ? AppLocalizations.of(
-                                        context,
-                                      )!.mppNoActivePermissions
-                                    : AppLocalizations.of(
-                                        context,
-                                      )!.mppNoPermissions)),
-                  )
+                ? _buildEmptyState(theme, emptyText)
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(TashilSpacing.lg),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final permission = filtered[index];
@@ -2088,7 +2187,50 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     return Center(child: Text(AppLocalizations.of(context)!.mppLoadingOngoing));
   }
 
+  Widget _buildDesktopList(
+    ThemeData theme,
+    List<PhotoPermission> permissions,
+    String emptyText,
+  ) => DesktopContent(
+    builder: (context, margin, width) {
+      final columns = desktopCardColumns(context, width);
+      final rows = permissions.slices(columns).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: margin),
+            child: _buildDepartmentDropdownToolbar(theme),
+          ),
+          Expanded(
+            child: rows.isEmpty
+                ? _buildEmptyState(theme, emptyText)
+                : ListView.builder(
+                    key: const Key('permissions_desktop_list'),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      margin,
+                      0,
+                      margin,
+                      TashilSpacing.xl,
+                    ),
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) => desktopCardRow([
+                      for (final p in rows[i])
+                        _buildOngoingCard(context, p, theme),
+                    ], columns: columns),
+                  ),
+          ),
+        ],
+      );
+    },
+  );
+
   Widget _buildEmptyState(ThemeData theme, String text) {
+    if (_desktop) {
+      return Center(
+        child: EmptyState(icon: Icons.inbox_rounded, title: text),
+      );
+    }
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -2098,7 +2240,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             size: 64,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: TashilSpacing.lg),
           Text(
             text,
             style: theme.textTheme.titleMedium?.copyWith(
@@ -2123,7 +2265,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final isExpanded = _expandedPermissionIds.contains(permission.uid);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: TashilSpacing.md),
       color: colorScheme.surfaceContainerLow,
       elevation: isExpanded ? 2.5 : 1,
       shape: RoundedRectangleBorder(
@@ -2142,7 +2284,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         onTap: () => _toggleExpandPermission(permission.uid),
         borderRadius: BorderRadius.circular(TashilRadius.large),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(TashilSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -2170,15 +2312,15 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                           ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: TashilSpacing.sm),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+                          horizontal: TashilSpacing.sm,
+                          vertical: TashilSpacing.xs,
                         ),
                         // TAS-956: pending = warning container pair.
                         decoration: BoxDecoration(
@@ -2199,7 +2341,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 context,
                               ).onWarningContainer,
                             ),
-                            SizedBox(width: 4),
+                            SizedBox(width: TashilSpacing.xs),
                             Text(
                               AppLocalizations.of(
                                 context,
@@ -2215,7 +2357,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                           ],
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: TashilSpacing.xs),
                       AnimatedRotation(
                         turns: isExpanded ? 0.5 : 0.0,
                         duration: AppMotionDurations.short4,
@@ -2236,7 +2378,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       permission.department!.isNotEmpty) ||
                   (permission.approvedBy != null &&
                       permission.approvedBy!.trim().isNotEmpty)) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: TashilSpacing.sm),
                 Row(
                   children: [
                     if (permission.department != null &&
@@ -2261,7 +2403,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               size: 11,
                               color: colorScheme.primary,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: TashilSpacing.xs),
                             Text(
                               AppLocalizations.of(context)!.departmentLabel(
                                 photoDepartmentLabel(
@@ -2283,7 +2425,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         permission.approvedBy!.trim().isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
+                          horizontal: TashilSpacing.sm,
                           vertical: 2.5,
                         ),
                         decoration: BoxDecoration(
@@ -2307,7 +2449,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               size: 11,
                               color: colorScheme.onPrimary,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: TashilSpacing.xs),
                             ConstrainedBox(
                               constraints: BoxConstraints(
                                 maxWidth:
@@ -2391,7 +2533,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: TashilSpacing.sm),
                     // زر الفروع المعتمدة المدمج
                     InkWell(
                       onTap: () => _showBranchesDialog(
@@ -2433,7 +2575,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                     color: colorScheme.primary,
                                   ),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: TashilSpacing.xs),
                             Icon(
                               Icons.visibility_rounded,
                               size: 14,
@@ -2462,7 +2604,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   context,
                                 )!.mppContactSupervisor,
                                 style: IconButton.styleFrom(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(
+                                    TashilSpacing.sm,
+                                  ),
                                   minimumSize: const Size(36, 36),
                                 ),
                               ),
@@ -2482,7 +2626,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   size: 20,
                                 ),
                                 style: IconButton.styleFrom(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(
+                                    TashilSpacing.sm,
+                                  ),
                                   minimumSize: const Size(36, 36),
                                 ),
                               ),
@@ -2510,8 +2656,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   foregroundColor: colorScheme.error,
                                   side: BorderSide(color: colorScheme.error),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                                    horizontal: TashilSpacing.md,
+                                    vertical: TashilSpacing.sm,
                                   ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
@@ -2527,7 +2673,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   AppLocalizations.of(context)!.rejectAction,
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: TashilSpacing.sm),
                               FilledButton.icon(
                                 onPressed: () {
                                   context.read<PhotoPermissionBloc>().add(
@@ -2550,8 +2696,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                     context,
                                   ).onSuccess,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                                    horizontal: TashilSpacing.md,
+                                    vertical: TashilSpacing.sm,
                                   ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
@@ -2718,16 +2864,28 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       permission.companyName,
                       permission.branchNames,
                     ),
-                    child: Text(
-                      permission.branchNames.length == 1
-                          ? permission.branchNames.first
-                          : l10n.mppBranchesCount(
-                              permission.branchNames.length,
-                            ),
-                      style: factStyle?.copyWith(
-                        color: colorScheme.primary,
-                        decoration: TextDecoration.underline,
-                        decorationColor: colorScheme.primary,
+                    // F-19: a 48dp target, the text alone is 21dp high.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
+                        minWidth: kMinInteractiveDimension,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          permission.branchNames.length == 1
+                              ? permission.branchNames.first
+                              : l10n.mppBranchesCount(
+                                  permission.branchNames.length,
+                                ),
+                          style: factStyle?.copyWith(
+                            color: colorScheme.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: colorScheme.primary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2913,7 +3071,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               _confirmDeletePermission(context, permission),
                           child: Text(
                             l10n.mppDeletePermission,
-                            style: TextStyle(color: colorScheme.error),
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: colorScheme.error),
                           ),
                         ),
                     ],
@@ -3025,10 +3184,23 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   }
 
   Widget _buildPermissionsLoadError(ThemeData theme, String message) {
+    if (_desktop) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: message,
+          action: FilledButton.tonalIcon(
+            onPressed: _loadData,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(AppLocalizations.of(context)!.retry),
+          ),
+        ),
+      );
+    }
     final colorScheme = theme.colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(TashilSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -3037,13 +3209,13 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               size: 40,
               color: colorScheme.error,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             Text(
               message,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
             FilledButton.icon(
               onPressed: _loadData,
               icon: const Icon(Icons.refresh_rounded),

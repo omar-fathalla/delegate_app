@@ -1,6 +1,10 @@
+import 'package:delegate_app/features/marketing_search/presentation/marketing_search_l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:collection/collection.dart';
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 
@@ -13,10 +17,62 @@ import 'delegate_result_card.dart';
 class SearchResultsSection extends StatelessWidget {
   final MarketingSearchState state;
 
-  const SearchResultsSection({super.key, required this.state});
+  /// Cards beside each other: more than one on a desktop page (TAS-1162),
+  /// where the count is in the title and the other states are centred.
+  final int? desktopColumns;
+
+  const SearchResultsSection({
+    super.key,
+    required this.state,
+    this.desktopColumns,
+  });
+
+  Widget _buildDesktop(BuildContext context, int columns) {
+    final state = this.state;
+    final cards = switch (state) {
+      CompanySearchSuccess() => [
+        for (final c in state.companies) CompanyResultCard(company: c),
+      ],
+      DelegateSearchSuccess() => [
+        for (final d in state.delegates) DelegateResultCard(delegate: d),
+      ],
+      _ => null,
+    };
+    if (cards == null) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(top: TashilSpacing.xxl),
+        child: Center(
+          child: state is MarketingSearchInitial
+              ? EmptyState(
+                  icon: Icons.search_rounded,
+                  title: searchL10n(context).msrNotSearched,
+                  message: searchL10n(context).msrUseFields,
+                )
+              : _buildStateContent(context),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          searchL10n(context).msrResultsCount(Bidi.ltr('${cards.length}')),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: TashilSpacing.md),
+        for (final row in cards.slices(columns))
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.md),
+            child: desktopCardRow(row, columns: columns),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final columns = desktopColumns;
+    if (columns != null) return _buildDesktop(context, columns);
     final theme = Theme.of(context);
 
     return Column(
@@ -24,7 +80,7 @@ class SearchResultsSection extends StatelessWidget {
       children: [
         // عنوان القسم
         Text(
-          'النتائج',
+          searchL10n(context).msrResults,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -63,10 +119,10 @@ class SearchResultsSection extends StatelessWidget {
 
   /// حالة البداية - لم يتم البحث بعد (TAS-392: kit EmptyState).
   Widget _buildInitialState(BuildContext context) {
-    return const EmptyState(
+    return EmptyState(
       icon: Icons.search_rounded,
-      title: 'لم يتم البحث بعد',
-      message: 'استخدم حقول البحث أعلاه',
+      title: searchL10n(context).msrNotSearched,
+      message: searchL10n(context).msrUseFields,
     );
   }
 
@@ -78,7 +134,7 @@ class SearchResultsSection extends StatelessWidget {
           const TashilLoadingIndicator(),
           const SizedBox(height: TashilSpacing.md),
           Text(
-            'جاري البحث...',
+            searchL10n(context).msrSearching,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -101,13 +157,16 @@ class SearchResultsSection extends StatelessWidget {
       children: [
         // عدد النتائج
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TashilSpacing.md,
+            vertical: 6,
+          ),
           decoration: BoxDecoration(
             color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(TashilRadius.small),
           ),
           child: Text(
-            'وُجد ${state.companies.length} شركة',
+            searchL10n(context).msrFoundCompanies(state.companies.length),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onPrimaryContainer,
               fontWeight: FontWeight.w600,
@@ -115,14 +174,15 @@ class SearchResultsSection extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: TashilSpacing.md),
 
         // قائمة الشركات
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: state.companies.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          separatorBuilder: (context, index) =>
+              const SizedBox(height: TashilSpacing.md),
           itemBuilder: (context, index) {
             return CompanyResultCard(company: state.companies[index]);
           },
@@ -144,13 +204,16 @@ class SearchResultsSection extends StatelessWidget {
       children: [
         // عدد النتائج
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TashilSpacing.md,
+            vertical: 6,
+          ),
           decoration: BoxDecoration(
             color: colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(TashilRadius.small),
           ),
           child: Text(
-            'وُجد ${state.delegates.length} مندوب',
+            searchL10n(context).msrFoundDelegates(state.delegates.length),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSecondaryContainer,
               fontWeight: FontWeight.w600,
@@ -158,14 +221,15 @@ class SearchResultsSection extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: TashilSpacing.md),
 
         // قائمة المندوبين
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: state.delegates.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 12),
+          separatorBuilder: (context, index) =>
+              const SizedBox(height: TashilSpacing.md),
           itemBuilder: (context, index) {
             return DelegateResultCard(delegate: state.delegates[index]);
           },
@@ -179,15 +243,17 @@ class SearchResultsSection extends StatelessWidget {
     final isCompany = state.searchType == 'company';
     return EmptyState(
       icon: Icons.search_off_rounded,
-      title: isCompany ? 'لا توجد شركات مطابقة' : 'لا يوجد مندوبين مطابقين',
-      message: 'البحث: "${state.searchQuery}"',
+      title: isCompany
+          ? searchL10n(context).msrNoCompanies
+          : searchL10n(context).msrNoDelegates,
+      message: searchL10n(context).msrQuery(state.searchQuery),
     );
   }
 
   Widget _buildErrorState(BuildContext context, MarketingSearchError state) {
     return EmptyState(
       icon: Icons.error_outline_rounded,
-      title: 'حدث خطأ',
+      title: searchL10n(context).msrError,
       message: state.message,
     );
   }

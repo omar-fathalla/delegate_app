@@ -3,6 +3,8 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:intl/intl.dart' hide TextDirection, Bidi;
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
@@ -89,7 +91,16 @@ class UserProfileScreen extends StatefulWidget {
   /// the title and the back button (TAS-157).
   final bool showAppBar;
 
-  const UserProfileScreen({super.key, this.delegate, this.showAppBar = true});
+  /// Centres the cards at this width in the desktop shell, where the edit
+  /// forms are dialogs (TAS-1162).
+  final double? maxContentWidth;
+
+  const UserProfileScreen({
+    super.key,
+    this.delegate,
+    this.showAppBar = true,
+    this.maxContentWidth,
+  });
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
@@ -360,14 +371,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               )
             : null,
         // Known layout: skeletons of the header and the info card (P-08).
-        body: ListView(
-          key: const Key('profile_skeleton'),
-          padding: const EdgeInsets.all(TashilSpacing.page),
-          children: const [
-            SummaryCardSkeleton(facts: 0),
-            SizedBox(height: TashilSpacing.xl),
-            SummaryCardSkeleton(facts: 2),
-          ],
+        body: _content(
+          (padding) => ListView(
+            key: const Key('profile_skeleton'),
+            padding: padding,
+            children: const [
+              SummaryCardSkeleton(facts: 0),
+              SizedBox(height: TashilSpacing.xl),
+              SummaryCardSkeleton(facts: 2),
+            ],
+          ),
         ),
       );
     }
@@ -412,43 +425,63 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           }
           final effectiveDelegate = _delegate ?? blocDelegate;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(TashilSpacing.page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Profile Header
-                _buildProfileHeader(colorScheme, theme, effectiveDelegate),
+          return _content(
+            (padding) => SingleChildScrollView(
+              padding: padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Profile Header
+                  _buildProfileHeader(colorScheme, theme, effectiveDelegate),
 
-                const SizedBox(height: TashilSpacing.xl),
-
-                // Personal Information Card
-                _buildPersonalInfoCard(
-                  colorScheme,
-                  theme,
-                  l10n,
-                  effectiveDelegate,
-                ),
-
-                // TAS-387: the delegate's own data that was stored but never
-                // shown (code, national ID, city, chains, join date).
-                ..._buildWorkInfo(colorScheme, theme, l10n, effectiveDelegate),
-
-                // Security Card (TAS-360: staff only; delegates have no
-                // password).
-                if (profileShowsPasswordChange(effectiveDelegate?.role)) ...[
                   const SizedBox(height: TashilSpacing.xl),
-                  _buildSecurityCard(
+
+                  // Personal Information Card
+                  _buildPersonalInfoCard(
                     colorScheme,
                     theme,
                     l10n,
                     effectiveDelegate,
                   ),
+
+                  // TAS-387: the delegate's own data that was stored but never
+                  // shown (code, national ID, city, chains, join date).
+                  ..._buildWorkInfo(
+                    colorScheme,
+                    theme,
+                    l10n,
+                    effectiveDelegate,
+                  ),
+
+                  // Security Card (TAS-360: staff only; delegates have no
+                  // password).
+                  if (profileShowsPasswordChange(effectiveDelegate?.role)) ...[
+                    const SizedBox(height: TashilSpacing.xl),
+                    _buildSecurityCard(
+                      colorScheme,
+                      theme,
+                      l10n,
+                      effectiveDelegate,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// The padding of the page: the page margin, or what centres
+  /// [UserProfileScreen.maxContentWidth] in the desktop shell.
+  Widget _content(Widget Function(EdgeInsets padding) builder) {
+    final max = widget.maxContentWidth;
+    if (max == null) return builder(const EdgeInsets.all(TashilSpacing.page));
+    return DesktopContent(
+      maxWidth: max,
+      builder: (_, margin, _) => builder(
+        EdgeInsets.symmetric(horizontal: margin, vertical: TashilSpacing.page),
       ),
     );
   }
@@ -812,7 +845,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   leading: Icon(Icons.delete_outline_rounded, color: cs.error),
                   title: Text(
                     AppLocalizations.of(context)!.removeCurrentPhoto,
-                    style: TextStyle(color: cs.error),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(color: cs.error),
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -1410,53 +1445,72 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     required String initialValue,
     Delegate? delegate,
   }) {
+    EditInfoBottomSheet form(BuildContext context) => EditInfoBottomSheet(
+      fieldType: fieldType,
+      initialValue: initialValue,
+      delegate: delegate,
+      firestoreData: _firestoreUserData,
+      onUpdated: (fType, nVal) {
+        setState(() {
+          _firestoreUserData ??= {};
+          if (fType == 'name') {
+            _firestoreUserData!['displayName'] = nVal;
+            _firestoreUserData!['fullName'] = nVal;
+            _firestoreUserData!['name'] = nVal;
+          } else if (fType == 'email') {
+            _firestoreUserData!['email'] = nVal;
+          } else if (fType == 'phone') {
+            _firestoreUserData!['phoneNumber'] = nVal;
+          }
+
+          if (_delegate is DelegateModel) {
+            final json = (_delegate as DelegateModel).toLocalJson();
+            if (fType == 'name') {
+              json['fullName'] = nVal;
+              json['firstName'] = nVal;
+            } else if (fType == 'email') {
+              json['email'] = nVal;
+            } else if (fType == 'phone') {
+              json['phoneNumber'] = nVal;
+            }
+            final uid =
+                _delegate?.uid ??
+                _firestoreUserData?['uid'] ??
+                DelegateIdentity.current(_auth) ??
+                '';
+            final updated = DelegateModel.fromJson(json, uid);
+            _delegate = updated;
+            di
+                .sl<AuthLocalDataSource>()
+                .refreshCachedDelegateData(updated)
+                .ignore();
+          }
+        });
+      },
+    );
+
+    // TAS-1162 (C-27): a form on a desktop page is a dialog, not a sheet.
+    if (widget.maxContentWidth != null) {
+      showTashilDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(top: TashilSpacing.xl),
+              child: form(context),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => EditInfoBottomSheet(
-        fieldType: fieldType,
-        initialValue: initialValue,
-        delegate: delegate,
-        firestoreData: _firestoreUserData,
-        onUpdated: (fType, nVal) {
-          setState(() {
-            _firestoreUserData ??= {};
-            if (fType == 'name') {
-              _firestoreUserData!['displayName'] = nVal;
-              _firestoreUserData!['fullName'] = nVal;
-              _firestoreUserData!['name'] = nVal;
-            } else if (fType == 'email') {
-              _firestoreUserData!['email'] = nVal;
-            } else if (fType == 'phone') {
-              _firestoreUserData!['phoneNumber'] = nVal;
-            }
-
-            if (_delegate is DelegateModel) {
-              final json = (_delegate as DelegateModel).toLocalJson();
-              if (fType == 'name') {
-                json['fullName'] = nVal;
-                json['firstName'] = nVal;
-              } else if (fType == 'email') {
-                json['email'] = nVal;
-              } else if (fType == 'phone') {
-                json['phoneNumber'] = nVal;
-              }
-              final uid =
-                  _delegate?.uid ??
-                  _firestoreUserData?['uid'] ??
-                  DelegateIdentity.current(_auth) ??
-                  '';
-              final updated = DelegateModel.fromJson(json, uid);
-              _delegate = updated;
-              di
-                  .sl<AuthLocalDataSource>()
-                  .refreshCachedDelegateData(updated)
-                  .ignore();
-            }
-          });
-        },
-      ),
+      builder: form,
     );
   }
 
@@ -1745,10 +1799,7 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                     child: FilledButton(
                       onPressed: _isLoading ? null : _updateInfo,
                       child: _isLoading
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const TashilLoadingIndicator(size: 24)
                           : Text(AppLocalizations.of(context)!.saveAction),
                     ),
                   ),
@@ -1842,10 +1893,7 @@ void _showChangePasswordDialog(
               ? null
               : () => formKey.currentState?._changePassword(),
           child: isBusy
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const TashilLoadingIndicator(size: 24)
               : Text(l10n.saveAction),
         ),
       ),
@@ -2260,10 +2308,7 @@ class _ChangePasswordBottomSheetState
                     child: FilledButton(
                       onPressed: _isLoading ? null : _changePassword,
                       child: _isLoading
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const TashilLoadingIndicator(size: 24)
                           : Text(AppLocalizations.of(context)!.saveAction),
                     ),
                   ),

@@ -13248,4 +13248,130 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'Spoofing detected on $count distinct $_temp0 in the shown period';
   }
+
+  @override
+  String get msrCompanyCode => 'Company code';
+
+  @override
+  String get msrCompanyCodeHint => 'Example: 4818';
+
+  @override
+  String get msrClear => 'Clear';
+
+  @override
+  String get msrSearchCompany => 'Find company';
+
+  @override
+  String get msrDelegateName => 'Delegate name';
+
+  @override
+  String get msrDelegateNameHint => 'Example: Ahmed Mohamed';
+
+  @override
+  String get msrPhone => 'Mobile number';
+
+  @override
+  String get msrOptional => 'Optional';
+
+  @override
+  String get msrSearchDelegate => 'Find delegate';
+
+  @override
+  String get msrTitle => 'Search';
+
+  @override
+  String get msrResults => 'Results';
+
+  @override
+  String get msrNotSearched => 'No search yet';
+
+  @override
+  String get msrUseFields => 'Use the search fields above';
+
+  @override
+  String get msrSearching => 'Searching...';
+
+  @override
+  String get msrNoCompanies => 'No matching companies';
+
+  @override
+  String get msrNoDelegates => 'No matching delegates';
+
+  @override
+  String get msrError => 'Something went wrong';
+
+  @override
+  String get msrEnterCompanyCode => 'Enter the company code';
+
+  @override
+  String get msrEnterDelegate => 'Enter the delegate name or mobile number';
+
+  @override
+  String get msrNoOrgError => 'Error: the organization was not found';
+
+  @override
+  String get msrNoOrg => 'The organization was not found';
+
+  @override
+  String get msrSignInAgain => 'Please sign in again';
+
+  @override
+  String get msrClearSearch => 'Clear search';
+
+  @override
+  String get msrCompany => 'Company';
+
+  @override
+  String get msrDelegate => 'Delegate';
+
+  @override
+  String get msrDeferredPayment => 'Deferred payment';
+
+  @override
+  String msrResultsCount(String count) {
+    return 'Results: $count';
+  }
+
+  @override
+  String msrFoundCompanies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count companies found',
+      one: '1 company found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String msrFoundDelegates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates found',
+      one: '1 delegate found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String msrQuery(String query) {
+    return 'Search: \"$query\"';
+  }
+
+  @override
+  String msrCode(String code) {
+    return 'Code: $code';
+  }
+
+  @override
+  String msrDelegatesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates',
+      one: '1 delegate',
+    );
+    return '$_temp0';
+  }
 }

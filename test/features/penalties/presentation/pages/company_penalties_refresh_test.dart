@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
@@ -129,7 +130,7 @@ void main() {
 
     states.add(PenaltyLoadingState());
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(find.byType(TashilLoadingIndicator), findsWidgets);
     expect(find.byType(SnackBar), findsNothing);
   });
 
