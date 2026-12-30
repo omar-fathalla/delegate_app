@@ -12016,5 +12016,15 @@
   "bmmPenaltiesCount": "{count, plural, =1{1 penalty} other{{count} penalties}}",
   "@bmmPenaltiesCount": {"placeholders": {"count": {"type": "int"}}},
   "bmmTasksCount": "{count, plural, =1{1 task} other{{count} tasks}}",
-  "@bmmTasksCount": {"placeholders": {"count": {"type": "int"}}}
+  "@bmmTasksCount": {"placeholders": {"count": {"type": "int"}}},
+  "permReportTitle": "Photo permissions billing report",
+  "permReportActiveCompanies": "Active companies",
+  "permReportTotalDeduction": "Total deduction",
+  "permReportDetails": "Active permissions",
+  "permReportMonthlyValue": "Monthly permission fee",
+  "permReportEmpty": "No companies have active photo permissions right now.",
+  "permReportExport": "Export to Excel",
+  "permReportExportFailed": "Could not export the report. Please try again later.",
+  "permReportShareText": "Company photo permissions billing report",
+  "permReportCsvHeader": "Company name,Company code,Monthly subscription"
 }

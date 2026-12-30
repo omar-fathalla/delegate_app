@@ -13327,4 +13327,36 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get permReportTitle => 'تقرير أذونات التصوير المالي';
+
+  @override
+  String get permReportActiveCompanies => 'الشركات المفعّلة';
+
+  @override
+  String get permReportTotalDeduction => 'إجمالي الخصم';
+
+  @override
+  String get permReportDetails => 'تفاصيل الأذونات النشطة';
+
+  @override
+  String get permReportMonthlyValue => 'قيمة الإذن شهرياً';
+
+  @override
+  String get permReportEmpty => 'لا توجد شركات لديها أذونات تصوير نشطة حالياً.';
+
+  @override
+  String get permReportExport => 'تصدير Excel';
+
+  @override
+  String get permReportExportFailed =>
+      'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.';
+
+  @override
+  String get permReportShareText => 'تقرير فواتير أذونات التصوير للشركات';
+
+  @override
+  String get permReportCsvHeader =>
+      'اسم الشركة,كود الشركة,قيمة الاشتراك الشهري';
 }

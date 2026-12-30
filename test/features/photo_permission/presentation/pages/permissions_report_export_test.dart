@@ -7,7 +7,12 @@ import 'package:delegate_app/features/photo_permission/domain/entities/photo_per
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/super_admin_permissions_report_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,7 +25,11 @@ class _Delegate extends Mock implements Delegate {}
 void main() {
   tearDown(() => FileDownloadHelper.debugDownloadStringOverride = null);
 
-  testWidgets('export saves one row per company', (tester) async {
+  Future<String> export(
+    WidgetTester tester,
+    Locale locale,
+    String button,
+  ) async {
     final now = DateTime(2026, 12, 30);
     final bloc = _Bloc();
     whenListen(
@@ -61,6 +70,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme(),
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
         home: BlocProvider<PhotoPermissionBloc>.value(
           value: bloc,
           child: SuperAdminPermissionsReportScreen(delegate: manager),
@@ -68,10 +85,25 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('تصدير Excel'));
+    await tester.tap(find.byTooltip(button));
     await tester.pump();
 
     expect(saved?.$1, 'photo_permissions_billing.csv');
-    expect(saved?.$2.split('\n').last, 'Alpha  Foods,7,500');
+    return saved!.$2;
+  }
+
+  testWidgets('export saves one row per company', (tester) async {
+    final csv = await export(tester, const Locale('ar'), 'تصدير Excel');
+    expect(csv, contains('اسم الشركة,كود الشركة,قيمة الاشتراك الشهري'));
+    expect(csv.split('\n').last, 'Alpha  Foods,7,500');
+  });
+
+  // TAS-1173: the content was Arabic in English mode.
+  testWidgets('no Arabic is left in English', (tester) async {
+    final csv = await export(tester, const Locale('en'), 'Export to Excel');
+    final arabic = RegExp(r'[\u0600-\u06FF]');
+    expect(csv, isNot(contains(arabic)));
+    expect(find.text('Total deduction'), findsOneWidget);
+    expect(find.textContaining(arabic), findsNothing);
   });
 }

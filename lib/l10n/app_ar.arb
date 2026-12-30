@@ -6384,5 +6384,15 @@
   "taskCreatedColumn": "تاريخ الإنشاء",
   "bmmRequestsCount": "{count, plural, =1{طلب واحد} =2{طلبين} few{{count} طلبات} other{{count} طلب}}",
   "bmmPenaltiesCount": "{count, plural, =1{غرامة واحدة} =2{غرامتين} few{{count} غرامات} other{{count} غرامة}}",
-  "bmmTasksCount": "{count, plural, =1{مهمة واحدة} =2{مهمتين} few{{count} مهام} other{{count} مهمة}}"
+  "bmmTasksCount": "{count, plural, =1{مهمة واحدة} =2{مهمتين} few{{count} مهام} other{{count} مهمة}}",
+  "permReportTitle": "تقرير أذونات التصوير المالي",
+  "permReportActiveCompanies": "الشركات المفعّلة",
+  "permReportTotalDeduction": "إجمالي الخصم",
+  "permReportDetails": "تفاصيل الأذونات النشطة",
+  "permReportMonthlyValue": "قيمة الإذن شهرياً",
+  "permReportEmpty": "لا توجد شركات لديها أذونات تصوير نشطة حالياً.",
+  "permReportExport": "تصدير Excel",
+  "permReportExportFailed": "فشل في تصدير التقرير، يرجى المحاولة لاحقاً.",
+  "permReportShareText": "تقرير فواتير أذونات التصوير للشركات",
+  "permReportCsvHeader": "اسم الشركة,كود الشركة,قيمة الاشتراك الشهري"
 }
