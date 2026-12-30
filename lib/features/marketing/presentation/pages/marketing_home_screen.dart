@@ -19,6 +19,7 @@ import 'package:delegate_app/features/marketing/data/services/floor_verification
 import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
 import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
 import 'package:delegate_app/features/marketing/data/models/floor_verification_model.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/marketing_home_desktop.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
 /// الشاشة الرئيسية لمسؤول تسويق الفروع (Branch Marketing Dashboard)
@@ -31,11 +32,17 @@ class MarketingHomeScreen extends StatefulWidget {
   /// coming back is seen here, not in `initState` (TAS-1133).
   final bool isActive;
 
+  /// Set by the shell on a desktop browser only (TAS-1161): shows the two
+  /// pane layout and opens the branches tab, on the given branch if any.
+  /// Null (the app and narrow windows) keeps the phone layout.
+  final ValueChanged<String?>? onOpenBranchDesktop;
+
   const MarketingHomeScreen({
     super.key,
     required this.delegate,
     required this.onNavigateTab,
     this.isActive = true,
+    this.onOpenBranchDesktop,
   });
 
   @override
@@ -223,6 +230,26 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
+    final openBranch = widget.onOpenBranchDesktop;
+    if (openBranch != null) {
+      return MarketingHomeDesktop(
+        displayName: _displayName(context),
+        organizationName: widget.delegate.organizationName,
+        branches: _favoriteBranches,
+        records: _todayRecords,
+        verifications: _floorVerifications,
+        loading: _isLoadingAttendance,
+        failed: _loadFailed,
+        duties: _duties(isArabic),
+        guidance: _guidance(isArabic),
+        onOpenBranch: openBranch,
+        onRetry: () {
+          setState(() => _isLoadingAttendance = true);
+          _loadFloorData(forceRefresh: true);
+        },
+      );
+    }
+
     // TAS-392: same page skeleton as the delegate home (round 2): one hero,
     // section titles, kit cards (Card.filled + primary icons), kit refresh.
     return PullToRefresh(
@@ -272,6 +299,14 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
     );
   }
 
+  /// TAS-998: an account with no name shows its role, never «Admin».
+  String _displayName(BuildContext context) {
+    final delegate = widget.delegate;
+    if (delegate.firstName.isNotEmpty) return delegate.firstName;
+    if (delegate.fullName.isNotEmpty) return delegate.fullName;
+    return AppLocalizations.of(context)!.roleMarketing;
+  }
+
   Color _heroOn(BuildContext context) {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.dark
@@ -286,12 +321,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final delegate = widget.delegate;
-    // TAS-998: an account with no name shows its role, never «Admin».
-    final displayName = delegate.firstName.isNotEmpty
-        ? delegate.firstName
-        : delegate.fullName.isNotEmpty
-        ? delegate.fullName
-        : l10n.roleMarketing;
+    final displayName = _displayName(context);
     final on = _heroOn(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -383,40 +413,44 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
     );
   }
 
+  List<(IconData, String, String)> _duties(bool isArabic) => [
+    (
+      Icons.directions_walk_rounded,
+      isArabic
+          ? 'المرور الميداني ومتابعة حضور المناديب'
+          : 'Daily walk & delegate check-in review',
+      isArabic
+          ? 'المرور على أقسام الفرع والتأكد من تواجد مناديب الشركات ومطابقة تسجيل حضورهم الفعلي.'
+          : 'Inspect branch aisles, check vendor delegates attendance, and ensure physical presence.',
+    ),
+    (
+      Icons.camera_enhance_rounded,
+      isArabic
+          ? 'مراجعة أذونات وتصاريح التصوير'
+          : 'Audit & verify photo permissions',
+      isArabic
+          ? 'التحقق من تصاريح التصوير الممنوحة للشركات داخل الفرع قبل بدء أي جلسة تصوير ترويجي.'
+          : 'Review vendor marketing photo permits before capturing displays.',
+    ),
+    (
+      Icons.gavel_rounded,
+      isArabic
+          ? 'تسجيل المخالفات وتطبيق لائحة الجزاءات'
+          : 'Record violations & apply penalty rules',
+      isArabic
+          ? 'رصد التجاوزات الميدانية (الزي، التواجد بدون تصريح، مخالفة التعليمات) وتوثيقها فوراً.'
+          : 'Record field violations instantly according to the official penalty rules.',
+    ),
+  ];
+
+  String _guidance(bool isArabic) => isArabic
+      ? 'قبل أي تصوير ترويجي في الفرع، راجع كارنيه المندوب وتاريخ سريان إذن التصوير.'
+      : 'Before any promotional capture, check the delegate ID and the permission expiry date.';
+
   /// Daily duties: collapsed by default so the day's numbers come first.
   Widget _buildDutiesCard(BuildContext context, bool isArabic) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final duties = <(IconData, String, String)>[
-      (
-        Icons.directions_walk_rounded,
-        isArabic
-            ? 'المرور الميداني ومتابعة حضور المناديب'
-            : 'Daily walk & delegate check-in review',
-        isArabic
-            ? 'المرور على أقسام الفرع والتأكد من تواجد مناديب الشركات ومطابقة تسجيل حضورهم الفعلي.'
-            : 'Inspect branch aisles, check vendor delegates attendance, and ensure physical presence.',
-      ),
-      (
-        Icons.camera_enhance_rounded,
-        isArabic
-            ? 'مراجعة أذونات وتصاريح التصوير'
-            : 'Audit & verify photo permissions',
-        isArabic
-            ? 'التحقق من تصاريح التصوير الممنوحة للشركات داخل الفرع قبل بدء أي جلسة تصوير ترويجي.'
-            : 'Review vendor marketing photo permits before capturing displays.',
-      ),
-      (
-        Icons.gavel_rounded,
-        isArabic
-            ? 'تسجيل المخالفات وتطبيق لائحة الجزاءات'
-            : 'Record violations & apply penalty rules',
-        isArabic
-            ? 'رصد التجاوزات الميدانية (الزي، التواجد بدون تصريح، مخالفة التعليمات) وتوثيقها فوراً.'
-            : 'Record field violations instantly according to the official penalty rules.',
-      ),
-    ];
-
     return Card.filled(
       key: const Key('marketing_home_duties'),
       margin: EdgeInsets.zero,
@@ -444,7 +478,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
           TashilSpacing.md,
         ),
         children: [
-          for (final (icon, title, desc) in duties)
+          for (final (icon, title, desc) in _duties(isArabic))
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(icon, color: colorScheme.primary),
@@ -822,9 +856,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
             const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
-                isArabic
-                    ? 'قبل أي تصوير ترويجي في الفرع، راجع كارنيه المندوب وتاريخ سريان إذن التصوير.'
-                    : 'Before any promotional capture, check the delegate ID and the permission expiry date.',
+                _guidance(isArabic),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),

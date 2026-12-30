@@ -5,6 +5,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
 import 'package:delegate_app/core/l10n/display_names.dart';
@@ -31,6 +32,7 @@ import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/marketing/data/models/floor_verification_model.dart';
 import 'package:delegate_app/features/marketing/data/services/floor_verification_service.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/branch_desktop_list.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
 import 'package:delegate_app/features/marketing/data/services/real_test_metrics.dart';
@@ -46,11 +48,17 @@ class BranchHomeScreen extends StatelessWidget {
   /// tab again reloads once and re-subscribes (TAS-231, from PR #188).
   final bool isActive;
 
+  /// Set by the marketing shell on a desktop browser only (TAS-1161): the
+  /// branches and the open branch side by side, and which one is open.
+  /// Null (the app, narrow windows, other shells) keeps the phone layout.
+  final ValueNotifier<String?>? desktopBranch;
+
   const BranchHomeScreen({
     super.key,
     required this.marketingUser,
     this.showAppBar = false,
     this.isActive = true,
+    this.desktopBranch,
   });
 
   @override
@@ -67,6 +75,7 @@ class BranchHomeScreen extends StatelessWidget {
         marketingUser: marketingUser,
         showAppBar: showAppBar,
         isActive: isActive,
+        desktopBranch: desktopBranch,
       ),
     );
   }
@@ -76,11 +85,13 @@ class _BranchHomeView extends StatefulWidget {
   final Delegate marketingUser;
   final bool showAppBar;
   final bool isActive;
+  final ValueNotifier<String?>? desktopBranch;
 
   const _BranchHomeView({
     required this.marketingUser,
     this.showAppBar = false,
     this.isActive = true,
+    this.desktopBranch,
   });
 
   @override
@@ -90,6 +101,8 @@ class _BranchHomeView extends StatefulWidget {
 class _BranchHomeViewState extends State<_BranchHomeView>
     with WidgetsBindingObserver {
   AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  bool get _isDesktop => widget.desktopBranch != null;
 
   List<String> _favoriteBranches = [];
   bool _prefsLoaded = false;
@@ -568,14 +581,18 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     );
     if (picked != null && picked != _selectedDate) {
       if (!mounted) return;
-      setState(() {
-        _selectedDate = picked;
-        _floorVerifications = _floorService.getLocalVerifications(picked);
-      });
-      _loadAllBranches(context, _favoriteBranches, forceRefresh: true);
-      _syncFloorVerificationsFromCloud();
-      _watchLive();
+      _changeDate(picked);
     }
+  }
+
+  void _changeDate(DateTime date) {
+    setState(() {
+      _selectedDate = date;
+      _floorVerifications = _floorService.getLocalVerifications(date);
+    });
+    _loadAllBranches(context, _favoriteBranches, forceRefresh: true);
+    _syncFloorVerificationsFromCloud();
+    _watchLive();
   }
 
   @override
@@ -724,7 +741,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           );
         }
 
-        return ShellFab(fab: shellHosted ? fab : null, child: content);
+        return ShellFab(
+          fab: shellHosted && !_isDesktop ? fab : null,
+          child: content,
+        );
       },
     );
   }
@@ -810,13 +830,19 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
   // ─── Loading Skeletons ────────────────────────────────────────────────────
   Widget _buildLoadingSkeletons(ColorScheme colorScheme) {
-    return ListView.builder(
+    final list = ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: _favoriteBranches.length,
       itemBuilder: (_, index) => _BranchSectionSkeleton(
         branchName: _favoriteBranches[index],
         colorScheme: colorScheme,
       ),
+    );
+    if (!_isDesktop) return list;
+    return PaneLayout(
+      first: list,
+      placeholder: const SizedBox.shrink(),
+      resizable: false,
     );
   }
 
@@ -849,12 +875,432 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     );
   }
 
+  // ─── Pieces shared by the phone and the desktop layout (TAS-1161) ────────
+  Widget _dateButton() => FilledButton.tonalIcon(
+    key: const Key('branch_home_date'),
+    onPressed: _selectDate,
+    icon: const Icon(Icons.calendar_month_rounded),
+    label: Text(
+      fullDayDate(
+        _selectedDate,
+        Localizations.localeOf(context).languageCode,
+        withYear: false,
+      ),
+    ),
+  );
+
+  Widget _delegateSearchBar() => SearchBar(
+    key: const Key('branch_home_search'),
+    controller: _searchController,
+    hintText: _l10n.mktSearchDelegateOrCompany,
+    leading: const Icon(Icons.search_rounded),
+    elevation: const WidgetStatePropertyAll(0),
+    trailing: [
+      if (_searchQuery.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.close_rounded),
+          tooltip: _l10n.mktClearSearch,
+          onPressed: () {
+            // TAS-403: drop the focus too, or the keyboard comes
+            // back when the next dialog or sheet closes.
+            FocusManager.instance.primaryFocus?.unfocus();
+            _searchController.clear();
+            setState(() => _searchQuery = '');
+          },
+        ),
+    ],
+    // TAS-403: a tap anywhere else (a row button that opens a
+    // dialog, a long press) ends the search focus first.
+    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+    onChanged: (val) => setState(() => _searchQuery = val.trim()),
+  );
+
+  /// Counts of one branch and its rows after the search and the filter.
+  ({
+    int totalCount,
+    int presentCount,
+    int checkedOutCount,
+    int verifiedCount,
+    int missingCount,
+    int remainingCount,
+    String currentFilter,
+    List<Map<String, dynamic>> displayRecords,
+  })
+  _branchView(String branchName, List<Map<String, dynamic>> records) {
+    final query = _searchQuery.toLowerCase();
+    final totalCount = records.length;
+    final presentCount = records.where((r) => r['checkOutTime'] == null).length;
+    final checkedOutCount = totalCount - presentCount;
+
+    // Floor Verification Stats
+    final verifiedCount = records
+        .where((r) => _floorVerifications[r['delegateId']]?.isVerified == true)
+        .length;
+    final missingCount = records
+        .where((r) => _floorVerifications[r['delegateId']]?.isMissing == true)
+        .length;
+    final remainingCount = totalCount - verifiedCount - missingCount;
+
+    // Filter by branch floor status
+    final currentFilter = _branchFilter[branchName] ?? 'all';
+    final searchFilteredRecords = query.isEmpty
+        ? records
+        : records.where((r) {
+            final name = (r['fullName'] as String? ?? '').toLowerCase();
+            final company = (r['companyName'] as String? ?? '').toLowerCase();
+            final phone = (r['phoneNumber'] as String? ?? '').toLowerCase();
+            return name.contains(query) ||
+                company.contains(query) ||
+                phone.contains(query);
+          }).toList();
+
+    final displayRecords = searchFilteredRecords.where((r) {
+      final dId = r['delegateId'] as String? ?? '';
+      final vItem = _floorVerifications[dId];
+      if (currentFilter == 'not_checked_out') {
+        return r['checkOutTime'] == null;
+      } else if (currentFilter == 'checked_out') {
+        return r['checkOutTime'] != null;
+      } else if (currentFilter == 'remaining') {
+        return vItem == null || (!vItem.isVerified && !vItem.isMissing);
+      } else if (currentFilter == 'verified') {
+        return vItem?.isVerified == true;
+      } else if (currentFilter == 'missing') {
+        return vItem?.isMissing == true;
+      }
+      return true;
+    }).toList();
+
+    return (
+      totalCount: totalCount,
+      presentCount: presentCount,
+      checkedOutCount: checkedOutCount,
+      verifiedCount: verifiedCount,
+      missingCount: missingCount,
+      remainingCount: remainingCount,
+      currentFilter: currentFilter,
+      displayRecords: displayRecords,
+    );
+  }
+
+  Widget _branchMenu(
+    String branchName,
+    List<Map<String, dynamic>> records,
+    String currentFilter,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.table_chart_rounded),
+          onPressed: () => _showExportExcelModal(
+            context,
+            preselectedBranch: branchName,
+            branchRecords: {branchName: records},
+            initialOnlyNotCheckedOut: currentFilter == 'not_checked_out',
+          ),
+          child: Text(_l10n.mktExportBranchSheet),
+        ),
+        MenuItemButton(
+          leadingIcon: Icon(
+            Icons.delete_outline_rounded,
+            color: colorScheme.error,
+          ),
+          style: MenuItemButton.styleFrom(foregroundColor: colorScheme.error),
+          onPressed: () => _confirmRemoveBranch(context, branchName),
+          child: Text(_l10n.mktRemoveBranchFromList),
+        ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        key: ValueKey('branch_menu_$branchName'),
+        icon: const Icon(Icons.more_vert_rounded),
+        tooltip: _l10n.mktBranchOptions,
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+
+  List<Widget> _floorFilterChips(
+    String branchName, {
+    required int totalCount,
+    required int presentCount,
+    required int checkedOutCount,
+    required int verifiedCount,
+    required int missingCount,
+    required int remainingCount,
+    required String currentFilter,
+  }) => [
+    for (final (key, label, count, show) in [
+      ('all', _l10n.mktFilterAll, totalCount, true),
+      ('not_checked_out', _l10n.mktFilterNotCheckedOut, presentCount, true),
+      ('remaining', _l10n.mktFilterRemaining, remainingCount, true),
+      ('verified', _l10n.mktFilterChecked, verifiedCount, true),
+      (
+        'missing',
+        _l10n.mktFilterMissing,
+        missingCount,
+        missingCount > 0 || currentFilter == 'missing',
+      ),
+      (
+        'checked_out',
+        _l10n.mktFilterCheckedOut,
+        checkedOutCount,
+        checkedOutCount > 0 || currentFilter == 'checked_out',
+      ),
+    ])
+      if (show)
+        _buildFloorFilterChip(
+          key: ValueKey('floor_filter_${branchName}_$key'),
+          label: label,
+          count: count,
+          isSelected: currentFilter == key,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _branchFilter[branchName] = key);
+          },
+        ),
+  ];
+
+  // ─── Desktop browser: branches beside the open branch (TAS-1161) ─────────
+  Widget _buildDesktopBranches(
+    AllBranchesAttendanceLoaded state,
+    ValueNotifier<String?> selection,
+  ) {
+    return ValueListenableBuilder<String?>(
+      valueListenable: selection,
+      builder: (context, wanted, _) {
+        final branches = state.favoriteBranches;
+        if (branches.isEmpty) return const SizedBox.shrink();
+        final selected = branches.contains(wanted) ? wanted! : branches.first;
+        return PaneLayout(
+          resizable: false,
+          first: BranchDesktopList(
+            selected: selected,
+            status: _desktopStatus(state.isEnriching),
+            onSelect: (name) => selection.value = name,
+            onAdd: () => _showBranchPicker(this.context),
+            onRefresh: () {
+              _loadAllBranches(
+                this.context,
+                _favoriteBranches,
+                forceRefresh: true,
+              );
+              _syncFloorVerificationsFromCloud();
+            },
+            items: [
+              for (final name in branches)
+                () {
+                  final records = state.data[name] ?? const [];
+                  final view = _branchView(name, records);
+                  return BranchDesktopItem(
+                    name: name,
+                    summary: view.totalCount == 0
+                        ? _l10n.mktNoAttendance
+                        : _l10n.mktBranchSummary(
+                            view.presentCount,
+                            view.checkedOutCount,
+                            view.verifiedCount,
+                            view.totalCount,
+                          ),
+                    progress: view.totalCount == 0
+                        ? 0
+                        : view.verifiedCount / view.totalCount,
+                    menu: _branchMenu(name, records, view.currentFilter),
+                  );
+                }(),
+            ],
+          ),
+          second: _buildDesktopBranch(
+            selected,
+            state.data[selected] ?? const [],
+            isLoading: state.isBranchLoading(selected),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget? _desktopStatus(bool isEnriching) {
+    final sync = _lastSyncTime;
+    if (!isEnriching && sync == null) return null;
+    final theme = Theme.of(context);
+    final time = sync == null ? '' : shortTime(context, sync);
+    final text = Text(
+      isEnriching ? _l10n.mktLoadingNamesPhotos : time,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    if (isEnriching) return text;
+    return Tooltip(
+      message: _l10n.mktLastSyncAt(shortTime(context, sync!, seconds: true)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.cloud_done_rounded,
+            size: 16,
+            color: TashilSemanticColors.of(context).success,
+          ),
+          const SizedBox(width: TashilSpacing.xs),
+          Flexible(child: text),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopBranch(
+    String branchName,
+    List<Map<String, dynamic>> records, {
+    required bool isLoading,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final view = _branchView(branchName, records);
+    final rows = view.displayRecords;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        // One line per delegate when the columns fit, else the phone row.
+        final wide = constraints.maxWidth >= 640 * scale;
+        final date = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _dateButton(),
+            if (!DateUtils.isSameDay(_selectedDate, DateTime.now()))
+              TextButton(
+                onPressed: () => _changeDate(DateTime.now()),
+                child: Text(_l10n.today),
+              ),
+          ],
+        );
+        final toolbar = constraints.maxWidth >= 480 * scale
+            ? Row(
+                children: [
+                  Expanded(child: _delegateSearchBar()),
+                  const SizedBox(width: TashilSpacing.md),
+                  date,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _delegateSearchBar(),
+                  const SizedBox(height: TashilSpacing.sm),
+                  date,
+                ],
+              );
+
+        final Widget body;
+        if (records.isEmpty) {
+          body = SingleChildScrollView(
+            child: Card.filled(
+              margin: EdgeInsets.zero,
+              child: isLoading
+                  ? _buildBranchLoadingCard(colorScheme)
+                  : _buildEmptyBranchPlaceholder('', colorScheme),
+            ),
+          );
+        } else if (rows.isEmpty) {
+          body = SingleChildScrollView(
+            child: Card.filled(
+              margin: EdgeInsets.zero,
+              child: _searchQuery.isNotEmpty
+                  ? _buildEmptyBranchPlaceholder(_searchQuery, colorScheme)
+                  : _buildEmptyFilterPlaceholder(
+                      context,
+                      branchName,
+                      view.currentFilter,
+                      view.verifiedCount,
+                      view.missingCount,
+                      view.totalCount,
+                      colorScheme,
+                    ),
+            ),
+          );
+        } else {
+          const corner = Radius.circular(TashilRadius.medium);
+          body = ListView.builder(
+            key: ValueKey('branch_desktop_rows_$branchName'),
+            padding: const EdgeInsets.only(bottom: TashilSpacing.lg),
+            itemCount: rows.length,
+            itemBuilder: (context, i) {
+              final isLast = i == rows.length - 1;
+              return Card.filled(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: i == 0 ? corner : Radius.zero,
+                    bottom: isLast ? corner : Radius.zero,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    _buildDelegateRow(
+                      context,
+                      rows[i],
+                      colorScheme,
+                      branchName,
+                      wide,
+                    ),
+                    if (!isLast)
+                      const Divider(
+                        height: 1,
+                        indent: 72,
+                        endIndent: TashilSpacing.lg,
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: TashilSpacing.sm),
+              child: toolbar,
+            ),
+            if (records.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: TashilSpacing.md),
+                child: Wrap(
+                  spacing: TashilSpacing.sm,
+                  runSpacing: TashilSpacing.sm,
+                  children: _floorFilterChips(
+                    branchName,
+                    totalCount: view.totalCount,
+                    presentCount: view.presentCount,
+                    checkedOutCount: view.checkedOutCount,
+                    verifiedCount: view.verifiedCount,
+                    missingCount: view.missingCount,
+                    remainingCount: view.remainingCount,
+                    currentFilter: view.currentFilter,
+                  ),
+                ),
+              ),
+            Expanded(child: body),
+          ],
+        );
+      },
+    );
+  }
+
   // ─── All Branches Sections ───────────────────────────────────────────────
   Widget _buildAllBranches(
     BuildContext context,
     AllBranchesAttendanceLoaded state,
     ColorScheme colorScheme,
   ) {
+    final desktopBranch = widget.desktopBranch;
+    if (desktopBranch != null) {
+      return _buildDesktopBranches(state, desktopBranch);
+    }
     return PullToRefresh(
       onRefresh: () async {
         _loadAllBranches(context, _favoriteBranches, forceRefresh: true);
@@ -898,18 +1344,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ),
               child: Row(
                 children: [
-                  FilledButton.tonalIcon(
-                    key: const Key('branch_home_date'),
-                    onPressed: _selectDate,
-                    icon: const Icon(Icons.calendar_month_rounded),
-                    label: Text(
-                      fullDayDate(
-                        _selectedDate,
-                        Localizations.localeOf(context).languageCode,
-                        withYear: false,
-                      ),
-                    ),
-                  ),
+                  _dateButton(),
                   if (!DateUtils.isSameDay(_selectedDate, DateTime.now())) ...[
                     const SizedBox(width: TashilSpacing.xs),
                     TextButton(
@@ -961,32 +1396,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 TashilSpacing.lg,
                 TashilSpacing.xs,
               ),
-              child: SearchBar(
-                key: const Key('branch_home_search'),
-                controller: _searchController,
-                hintText: _l10n.mktSearchDelegateOrCompany,
-                leading: const Icon(Icons.search_rounded),
-                elevation: const WidgetStatePropertyAll(0),
-                trailing: [
-                  if (_searchQuery.isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      tooltip: _l10n.mktClearSearch,
-                      onPressed: () {
-                        // TAS-403: drop the focus too, or the keyboard comes
-                        // back when the next dialog or sheet closes.
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        _searchController.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    ),
-                ],
-                // TAS-403: a tap anywhere else (a row button that opens a
-                // dialog, a long press) ends the search focus first.
-                onTapOutside: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                onChanged: (val) => setState(() => _searchQuery = val.trim()),
-              ),
+              child: _delegateSearchBar(),
             ),
           ),
 
@@ -1091,49 +1501,20 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     bool isBranchLoading = false,
   }) {
     final query = _searchQuery.toLowerCase();
-    final totalCount = records.length;
-    final presentCount = records.where((r) => r['checkOutTime'] == null).length;
-    final checkedOutCount = totalCount - presentCount;
     final isExpanded = !_collapsedBranches.contains(branchName);
-
-    // Floor Verification Stats
-    final verifiedCount = records
-        .where((r) => _floorVerifications[r['delegateId']]?.isVerified == true)
-        .length;
-    final missingCount = records
-        .where((r) => _floorVerifications[r['delegateId']]?.isMissing == true)
-        .length;
-    final remainingCount = totalCount - verifiedCount - missingCount;
-
-    // Filter by branch floor status
-    final currentFilter = _branchFilter[branchName] ?? 'all';
-    final searchFilteredRecords = query.isEmpty
-        ? records
-        : records.where((r) {
-            final name = (r['fullName'] as String? ?? '').toLowerCase();
-            final company = (r['companyName'] as String? ?? '').toLowerCase();
-            final phone = (r['phoneNumber'] as String? ?? '').toLowerCase();
-            return name.contains(query) ||
-                company.contains(query) ||
-                phone.contains(query);
-          }).toList();
-
-    final displayRecords = searchFilteredRecords.where((r) {
-      final dId = r['delegateId'] as String? ?? '';
-      final vItem = _floorVerifications[dId];
-      if (currentFilter == 'not_checked_out') {
-        return r['checkOutTime'] == null;
-      } else if (currentFilter == 'checked_out') {
-        return r['checkOutTime'] != null;
-      } else if (currentFilter == 'remaining') {
-        return vItem == null || (!vItem.isVerified && !vItem.isMissing);
-      } else if (currentFilter == 'verified') {
-        return vItem?.isVerified == true;
-      } else if (currentFilter == 'missing') {
-        return vItem?.isMissing == true;
-      }
-      return true;
-    }).toList();
+    final (
+      :totalCount,
+      :presentCount,
+      :checkedOutCount,
+      :verifiedCount,
+      :missingCount,
+      :remainingCount,
+      :currentFilter,
+      :displayRecords,
+    ) = _branchView(
+      branchName,
+      records,
+    );
 
     final slivers = <Widget>[];
 
@@ -1210,41 +1591,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       ],
                     ),
                   ),
-                  MenuAnchor(
-                    menuChildren: [
-                      MenuItemButton(
-                        leadingIcon: const Icon(Icons.table_chart_rounded),
-                        onPressed: () => _showExportExcelModal(
-                          context,
-                          preselectedBranch: branchName,
-                          branchRecords: {branchName: records},
-                          initialOnlyNotCheckedOut:
-                              currentFilter == 'not_checked_out',
-                        ),
-                        child: Text(_l10n.mktExportBranchSheet),
-                      ),
-                      MenuItemButton(
-                        leadingIcon: Icon(
-                          Icons.delete_outline_rounded,
-                          color: colorScheme.error,
-                        ),
-                        style: MenuItemButton.styleFrom(
-                          foregroundColor: colorScheme.error,
-                        ),
-                        onPressed: () =>
-                            _confirmRemoveBranch(context, branchName),
-                        child: Text(_l10n.mktRemoveBranchFromList),
-                      ),
-                    ],
-                    builder: (context, controller, _) => IconButton(
-                      key: ValueKey('branch_menu_$branchName'),
-                      icon: const Icon(Icons.more_vert_rounded),
-                      tooltip: _l10n.mktBranchOptions,
-                      onPressed: () => controller.isOpen
-                          ? controller.close()
-                          : controller.open(),
-                    ),
-                  ),
+                  _branchMenu(branchName, records, currentFilter),
                   AnimatedRotation(
                     turns: isExpanded ? 0.5 : 0.0,
                     duration: AppMotionDurations.short4,
@@ -1392,15 +1739,20 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
   Widget _buildBranchLoadingCard(ColorScheme colorScheme) {
     return Container(
-      margin: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+      // On desktop the card around it draws the surface (TAS-1161).
+      margin: _isDesktop
+          ? EdgeInsets.zero
+          : const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
       padding: const EdgeInsets.symmetric(vertical: 24),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(4),
-          bottom: Radius.circular(16),
-        ),
-      ),
+      decoration: _isDesktop
+          ? null
+          : BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(4),
+                bottom: Radius.circular(16),
+              ),
+            ),
       child: Center(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1429,15 +1781,20 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
   Widget _buildEmptyBranchPlaceholder(String query, ColorScheme colorScheme) {
     return Container(
-      margin: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+      // On desktop the card around it draws the surface (TAS-1161).
+      margin: _isDesktop
+          ? EdgeInsets.zero
+          : const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
       padding: const EdgeInsets.symmetric(vertical: 20),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(4),
-          bottom: Radius.circular(16),
-        ),
-      ),
+      decoration: _isDesktop
+          ? null
+          : BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(4),
+                bottom: Radius.circular(16),
+              ),
+            ),
       child: Column(
         children: [
           Icon(
@@ -1546,60 +1903,22 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        for (final (key, label, count, show) in [
-                          ('all', _l10n.mktFilterAll, totalCount, true),
-                          (
-                            'not_checked_out',
-                            _l10n.mktFilterNotCheckedOut,
-                            presentCount,
-                            true,
-                          ),
-                          (
-                            'remaining',
-                            _l10n.mktFilterRemaining,
-                            remainingCount,
-                            true,
-                          ),
-                          (
-                            'verified',
-                            _l10n.mktFilterChecked,
-                            verifiedCount,
-                            true,
-                          ),
-                          (
-                            'missing',
-                            _l10n.mktFilterMissing,
-                            missingCount,
-                            missingCount > 0 || currentFilter == 'missing',
-                          ),
-                          (
-                            'checked_out',
-                            _l10n.mktFilterCheckedOut,
-                            checkedOutCount,
-                            checkedOutCount > 0 ||
-                                currentFilter == 'checked_out',
-                          ),
-                        ])
-                          if (show)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                end: TashilSpacing.sm,
-                              ),
-                              child: _buildFloorFilterChip(
-                                key: ValueKey(
-                                  'floor_filter_${branchName}_$key',
-                                ),
-                                label: label,
-                                count: count,
-                                isSelected: currentFilter == key,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(
-                                    () => _branchFilter[branchName] = key,
-                                  );
-                                },
-                              ),
+                        for (final chip in _floorFilterChips(
+                          branchName,
+                          totalCount: totalCount,
+                          presentCount: presentCount,
+                          checkedOutCount: checkedOutCount,
+                          verifiedCount: verifiedCount,
+                          missingCount: missingCount,
+                          remainingCount: remainingCount,
+                          currentFilter: currentFilter,
+                        ))
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              end: TashilSpacing.sm,
                             ),
+                            child: chip,
+                          ),
                       ],
                     ),
                   ),
@@ -1768,6 +2087,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     Map<String, dynamic> record,
     ColorScheme colorScheme, [
     String? branchName,
+    bool wide = false,
   ]) {
     final theme = Theme.of(context);
     final semantic = TashilSemanticColors.of(context);
@@ -1811,6 +2131,105 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       ],
     );
 
+    final avatar = GestureDetector(
+      onTap: hasPhoto
+          ? () => _showImagePreview(context, imageUrl, fullName, companyName)
+          : null,
+      child: AppAvatar(
+        imageUrl: hasPhoto ? imageUrl : null,
+        fallbackText: fullName,
+        radius: 22,
+        backgroundColor: hasCheckOut
+            ? colorScheme.surfaceContainerHighest
+            : colorScheme.primaryContainer,
+        foregroundColor: hasCheckOut
+            ? colorScheme.onSurfaceVariant
+            : colorScheme.onPrimaryContainer,
+      ),
+    );
+    final name = Text(
+      fullName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+    );
+    // Status: a compact label, never a tinted row.
+    final status = Text(
+      hasCheckOut ? _l10n.mktFilterCheckedOut : _l10n.mktPresent,
+      style: theme.textTheme.labelMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: hasCheckOut ? colorScheme.onSurfaceVariant : colorScheme.primary,
+      ),
+    );
+    final company = Text(
+      companyName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: colorScheme.onSurfaceVariant,
+      ),
+    );
+    Widget checkedAt(FloorVerificationItem vItem) => Text(
+      isVerified
+          ? _l10n.mktCheckedAt(shortTime(context, vItem.timestamp))
+          : _l10n.mktMissingAt(shortTime(context, vItem.timestamp)),
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: isVerified
+            ? semantic.success
+            : (isMissing ? colorScheme.error : colorScheme.onSurfaceVariant),
+      ),
+    );
+    final checkButton = _buildFloorVerificationButton(
+      context,
+      record,
+      vItem,
+      colorScheme,
+      branchName,
+    );
+
+    if (wide) {
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      Widget column(double width, Widget child) => SizedBox(
+        width: width * scale,
+        child: Align(alignment: AlignmentDirectional.centerStart, child: child),
+      );
+      return InkWell(
+        onTap: () => _openAttendanceHistory(context, record),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: TashilSpacing.lg,
+            vertical: TashilSpacing.md,
+          ),
+          child: Row(
+            children: [
+              avatar,
+              const SizedBox(width: TashilSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    name,
+                    if (companyName.isNotEmpty) company,
+                    if (vItem != null) checkedAt(vItem),
+                  ],
+                ),
+              ),
+              column(88, time(Icons.login_rounded, checkInStr)),
+              column(88, time(Icons.logout_rounded, checkOutStr)),
+              column(72, status),
+              SizedBox(
+                width: 132 * scale,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: checkButton,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return InkWell(
       onTap: () => _openAttendanceHistory(context, record),
       child: Padding(
@@ -1823,27 +2242,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GestureDetector(
-              onTap: hasPhoto
-                  ? () => _showImagePreview(
-                      context,
-                      imageUrl,
-                      fullName,
-                      companyName,
-                    )
-                  : null,
-              child: AppAvatar(
-                imageUrl: hasPhoto ? imageUrl : null,
-                fallbackText: fullName,
-                radius: 22,
-                backgroundColor: hasCheckOut
-                    ? colorScheme.surfaceContainerHighest
-                    : colorScheme.primaryContainer,
-                foregroundColor: hasCheckOut
-                    ? colorScheme.onSurfaceVariant
-                    : colorScheme.onPrimaryContainer,
-              ),
-            ),
+            avatar,
             const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Column(
@@ -1851,40 +2250,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 children: [
                   Row(
                     children: [
-                      Flexible(
-                        child: Text(
-                          fullName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                      Flexible(child: name),
                       const SizedBox(width: TashilSpacing.sm),
-                      // Status: a compact label, never a tinted row.
-                      Text(
-                        hasCheckOut
-                            ? _l10n.mktFilterCheckedOut
-                            : _l10n.mktPresent,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: hasCheckOut
-                              ? colorScheme.onSurfaceVariant
-                              : colorScheme.primary,
-                        ),
-                      ),
+                      status,
                     ],
                   ),
-                  if (companyName.isNotEmpty)
-                    Text(
-                      companyName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                  if (companyName.isNotEmpty) company,
                   const SizedBox(height: TashilSpacing.xs),
                   Row(
                     children: [
@@ -1895,23 +2266,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                           children: [
                             time(Icons.login_rounded, checkInStr),
                             time(Icons.logout_rounded, checkOutStr),
-                            if (vItem != null)
-                              Text(
-                                isVerified
-                                    ? _l10n.mktCheckedAt(
-                                        shortTime(context, vItem.timestamp),
-                                      )
-                                    : _l10n.mktMissingAt(
-                                        shortTime(context, vItem.timestamp),
-                                      ),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: isVerified
-                                      ? semantic.success
-                                      : (isMissing
-                                            ? colorScheme.error
-                                            : colorScheme.onSurfaceVariant),
-                                ),
-                              ),
+                            if (vItem != null) checkedAt(vItem),
                           ],
                         ),
                       ),
@@ -1921,13 +2276,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ),
             ),
             const SizedBox(width: TashilSpacing.sm),
-            _buildFloorVerificationButton(
-              context,
-              record,
-              vItem,
-              colorScheme,
-              branchName,
-            ),
+            checkButton,
           ],
         ),
       ),
@@ -2029,6 +2378,41 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   // ─── Branch Picker ─────────────────────────────────────────────────────────
   void _showBranchPicker(BuildContext context) {
     final bloc = context.read<MarketingBloc>();
+    BranchPickerBottomSheet picker({bool inDialog = false}) =>
+        BranchPickerBottomSheet(
+          userId: widget.marketingUser.uid,
+          organizationId: widget.marketingUser.organizationUID,
+          userRole: widget.marketingUser.role,
+          currentFavorites: _favoriteBranches,
+          inDialog: inDialog,
+          onBranchSelected: (branchName) {
+            setState(() {
+              _collapsedBranches.remove(branchName);
+            });
+            widget.desktopBranch?.value = branchName;
+            bloc.add(
+              AddFavoriteBranch(
+                userId: widget.marketingUser.uid,
+                branchName: branchName,
+              ),
+            );
+          },
+        );
+
+    if (_isDesktop) {
+      showTashilDialog<void>(
+        context: context,
+        builder: (_) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: 480,
+            height: 640,
+            child: picker(inDialog: true),
+          ),
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -2036,23 +2420,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => BranchPickerBottomSheet(
-        userId: widget.marketingUser.uid,
-        organizationId: widget.marketingUser.organizationUID,
-        userRole: widget.marketingUser.role,
-        currentFavorites: _favoriteBranches,
-        onBranchSelected: (branchName) {
-          setState(() {
-            _collapsedBranches.remove(branchName);
-          });
-          bloc.add(
-            AddFavoriteBranch(
-              userId: widget.marketingUser.uid,
-              branchName: branchName,
-            ),
-          );
-        },
-      ),
+      builder: (_) => picker(),
     );
   }
 
@@ -2263,6 +2631,10 @@ class BranchPickerBottomSheet extends StatefulWidget {
   final List<String> currentFavorites;
   final void Function(String branchName) onBranchSelected;
 
+  /// In a dialog on a desktop browser (TAS-1161): the full height and a
+  /// close button instead of a draggable sheet.
+  final bool inDialog;
+
   const BranchPickerBottomSheet({
     super.key,
     required this.userId,
@@ -2270,6 +2642,7 @@ class BranchPickerBottomSheet extends StatefulWidget {
     this.userRole,
     required this.currentFavorites,
     required this.onBranchSelected,
+    this.inDialog = false,
   });
 
   @override
@@ -2598,318 +2971,328 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    if (widget.inDialog) {
+      return Padding(
+        padding: const EdgeInsets.only(top: TashilSpacing.lg),
+        child: _buildContent(context, colorScheme, null),
+      );
+    }
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.70,
       maxChildSize: 0.94,
       minChildSize: 0.45,
-      builder: (context, scrollController) => Column(
-        children: [
-          // TAS-623: one drag handle, from the theme (showDragHandle).
-          // Header Row
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.add_location_alt_rounded,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _l10n.marketingAddBranch,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                if (!isSuperAdminOrTechSupport) ...[
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(TashilRadius.medium),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.business_rounded,
-                          size: 14,
+      builder: (context, scrollController) =>
+          _buildContent(context, colorScheme, scrollController),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    ColorScheme colorScheme,
+    ScrollController? scrollController,
+  ) {
+    return Column(
+      children: [
+        // TAS-623: one drag handle, from the theme (showDragHandle).
+        // Header Row
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              Icon(Icons.add_location_alt_rounded, color: colorScheme.primary),
+              const SizedBox(width: 8),
+              Text(
+                _l10n.marketingAddBranch,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              if (!isSuperAdminOrTechSupport) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(TashilRadius.medium),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.business_rounded,
+                        size: 14,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _lockedOrgName,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.bold,
                           color: colorScheme.onPrimaryContainer,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _lockedOrgName,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onPrimaryContainer,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          // For Super Admin and Technical Support: Dropdown Menu for Organizations
-          if (isSuperAdminOrTechSupport && _organizations.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: DropdownButtonFormField<String>(
-                key: ValueKey('branch_picker_org_$_selectedOrgUID'),
-                initialValue: _selectedOrgUID,
-                isExpanded: true,
-                dropdownColor: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(TashilRadius.large),
-                decoration: InputDecoration(
-                  labelText: _l10n.mktChooseChain,
-                  labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  prefixIcon: Icon(
-                    Icons.corporate_fare_rounded,
-                    color: colorScheme.primary,
-                    size: 20,
-                  ),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(TashilRadius.large),
-                    borderSide: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(TashilRadius.large),
-                    borderSide: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(TashilRadius.large),
-                    borderSide: BorderSide(
-                      color: colorScheme.primary,
-                      width: 1.5,
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                items: _organizations.map((org) {
-                  final isSelected = org['uid'] == _selectedOrgUID;
-                  return DropdownMenuItem<String>(
-                    value: org['uid'],
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.business_rounded,
-                          size: 18,
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          localizeChainName(
-                            org['name']!,
-                            AppLocalizations.of(context),
-                          ),
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: isSelected
-                                    ? colorScheme.primary
-                                    : colorScheme.onSurface,
-                              ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-                onChanged: (uid) {
-                  if (uid != null && uid != _selectedOrgUID) {
-                    setState(() {
-                      _selectedOrgUID = uid;
-                      _applyFilter();
-                    });
-                  }
-                },
-              ),
-            ),
-          ],
+              ],
+              if (widget.inDialog) ...[const Spacer(), const CloseButton()],
+            ],
+          ),
+        ),
 
+        // For Super Admin and Technical Support: Dropdown Menu for Organizations
+        if (isSuperAdminOrTechSupport && _organizations.isNotEmpty) ...[
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _onSearch,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('branch_picker_org_$_selectedOrgUID'),
+              initialValue: _selectedOrgUID,
+              isExpanded: true,
+              dropdownColor: colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(TashilRadius.large),
               decoration: InputDecoration(
-                hintText: _l10n.mktSearchBranch,
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        tooltip: _l10n.mktClearSearch,
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearch('');
-                        },
-                      )
-                    : null,
+                labelText: _l10n.mktChooseChain,
+                labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+                prefixIcon: Icon(
+                  Icons.corporate_fare_rounded,
+                  color: colorScheme.primary,
+                  size: 20,
+                ),
                 filled: true,
                 fillColor: colorScheme.surfaceContainerHighest,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(TashilRadius.large),
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(color: colorScheme.outlineVariant),
                 ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(TashilRadius.large),
+                  borderSide: BorderSide(color: colorScheme.outlineVariant),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(TashilRadius.large),
+                  borderSide: BorderSide(
+                    color: colorScheme.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+              items: _organizations.map((org) {
+                final isSelected = org['uid'] == _selectedOrgUID;
+                return DropdownMenuItem<String>(
+                  value: org['uid'],
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.business_rounded,
+                        size: 18,
+                        color: isSelected
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        localizeChainName(
+                          org['name']!,
+                          AppLocalizations.of(context),
+                        ),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isSelected
+                              ? colorScheme.primary
+                              : colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+              onChanged: (uid) {
+                if (uid != null && uid != _selectedOrgUID) {
+                  setState(() {
+                    _selectedOrgUID = uid;
+                    _applyFilter();
+                  });
+                }
+              },
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _searchController,
+            onChanged: _onSearch,
+            decoration: InputDecoration(
+              hintText: _l10n.mktSearchBranch,
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded),
+                      tooltip: _l10n.mktClearSearch,
+                      onPressed: () {
+                        _searchController.clear();
+                        _onSearch('');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHighest,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(TashilRadius.large),
+                borderSide: BorderSide.none,
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          const Divider(height: 1),
-          Expanded(
-            child: _loading
-                ? const Center(child: TashilLoadingIndicator())
-                : _clientDead || _loadFailed
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: 48,
-                          color: colorScheme.error,
+        ),
+        const SizedBox(height: 8),
+        const Divider(height: 1),
+        Expanded(
+          child: _loading
+              ? const Center(child: TashilLoadingIndicator())
+              : _clientDead || _loadFailed
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 48,
+                        color: colorScheme.error,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _clientDead
+                            ? _l10n.firestoreReloadMessage
+                            : _l10n.mktLoadBranchesFailed,
+                      ),
+                      // TAS-916: a dead web client fails every retry
+                      // until the page reloads, so offer the reload.
+                      if (_clientDead)
+                        TextButton(
+                          onPressed: FirestoreClientHealth.reloadPage,
+                          child: Text(_l10n.firestoreReloadButton),
+                        )
+                      else
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _loading = true;
+                              _loadFailed = false;
+                            });
+                            _loadData();
+                          },
+                          child: Text(_l10n.retry),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _clientDead
-                              ? _l10n.firestoreReloadMessage
-                              : _l10n.mktLoadBranchesFailed,
-                        ),
-                        // TAS-916: a dead web client fails every retry
-                        // until the page reloads, so offer the reload.
-                        if (_clientDead)
-                          TextButton(
-                            onPressed: FirestoreClientHealth.reloadPage,
-                            child: Text(_l10n.firestoreReloadButton),
-                          )
-                        else
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _loading = true;
-                                _loadFailed = false;
-                              });
-                              _loadData();
-                            },
-                            child: Text(_l10n.retry),
-                          ),
-                      ],
-                    ),
-                  )
-                : _filtered.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24.0),
-                      child: Text(
-                        _l10n.mktNoBranchesForChain,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+                    ],
+                  ),
+                )
+              : _filtered.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24.0),
+                    child: Text(
+                      _l10n.mktNoBranchesForChain,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  )
-                : ListView.builder(
-                    controller: scrollController,
-                    itemCount: _filtered.length,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    itemBuilder: (context, index) {
-                      final branch = _filtered[index];
-                      // The raw name is data (favourites compare and store
-                      // it), so its fallback stays the stored Arabic value;
-                      // only the shown label follows the app language.
-                      final rawName = branch['branchName'] as String?;
-                      final name = rawName ?? 'فرع';
-                      final shownName = rawName ?? _l10n.mktBranchFallback;
-                      final isAlreadyAdded = widget.currentFavorites.contains(
-                        name,
-                      );
+                  ),
+                )
+              : ListView.builder(
+                  controller: scrollController,
+                  itemCount: _filtered.length,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  itemBuilder: (context, index) {
+                    final branch = _filtered[index];
+                    // The raw name is data (favourites compare and store
+                    // it), so its fallback stays the stored Arabic value;
+                    // only the shown label follows the app language.
+                    final rawName = branch['branchName'] as String?;
+                    final name = rawName ?? 'فرع';
+                    final shownName = rawName ?? _l10n.mktBranchFallback;
+                    final isAlreadyAdded = widget.currentFavorites.contains(
+                      name,
+                    );
 
-                      return ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isAlreadyAdded
-                                ? colorScheme.primaryContainer
-                                : colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.medium,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.store_rounded,
-                            color: isAlreadyAdded
-                                ? colorScheme.onPrimaryContainer
-                                : colorScheme.onSurfaceVariant,
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          shownName,
-                          style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(
-                                fontWeight: isAlreadyAdded
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                        ),
-                        trailing: isAlreadyAdded
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.check_circle_rounded,
-                                    color: colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _l10n.mktAdded,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(color: colorScheme.primary),
-                                  ),
-                                ],
-                              )
-                            : null,
-                        shape: RoundedRectangleBorder(
+                    return ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: isAlreadyAdded
+                              ? colorScheme.primaryContainer
+                              : colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(
                             TashilRadius.medium,
                           ),
                         ),
-                        onTap: isAlreadyAdded
-                            ? null
-                            : () {
-                                Navigator.pop(context);
-                                widget.onBranchSelected(name);
-                              },
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
+                        child: Icon(
+                          Icons.store_rounded,
+                          color: isAlreadyAdded
+                              ? colorScheme.onPrimaryContainer
+                              : colorScheme.onSurfaceVariant,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        shownName,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontWeight: isAlreadyAdded
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      trailing: isAlreadyAdded
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  color: colorScheme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _l10n.mktAdded,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: colorScheme.primary),
+                                ),
+                              ],
+                            )
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.medium,
+                        ),
+                      ),
+                      onTap: isAlreadyAdded
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              widget.onBranchSelected(name);
+                            },
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
