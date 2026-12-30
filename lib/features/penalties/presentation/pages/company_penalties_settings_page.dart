@@ -1199,8 +1199,13 @@ class _CompanyPenaltiesSettingsPageState
           _currencies.ensure(penalties.map((p) => p.companyId));
           final l10n = AppLocalizations.of(context)!;
           final viewerCurrency = _currencies.of(widget.delegate.companyUID);
+          // TAS-1163: a cancelled fine is not owed, so the summary leaves it
+          // out of the amount like each company's own total does.
+          final owed = penalties.where(
+            (p) => p.status != PenaltyStatus.cancelled,
+          );
           final totalLabel = penaltyTotalLabel(
-            penalties,
+            owed,
             _currencies.of,
             l10n,
             fallback: viewerCurrency,
@@ -1222,7 +1227,7 @@ class _CompanyPenaltiesSettingsPageState
           }
 
           // Recalculate totals for the filtered subset
-          final filteredTotalFines = penalties.fold<double>(
+          final filteredTotalFines = owed.fold<double>(
             0.0,
             (total, p) => total + p.fineAmount,
           );

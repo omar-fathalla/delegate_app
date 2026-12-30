@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:equatable/equatable.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -50,7 +50,7 @@ class LoadOwnPenaltiesEvent extends PenaltyEvent {
 
 class CreatePenaltyRequestedEvent extends PenaltyEvent {
   final PenaltyEntity penalty;
-  final List<File> evidenceFilesToUpload;
+  final List<XFile> evidenceFilesToUpload;
 
   const CreatePenaltyRequestedEvent({
     required this.penalty,
@@ -89,7 +89,7 @@ class DeletePenaltyEvent extends PenaltyEvent {
 
 class UpdatePenaltyRequestedEvent extends PenaltyEvent {
   final PenaltyEntity penalty;
-  final List<File> newEvidenceFilesToUpload;
+  final List<XFile> newEvidenceFilesToUpload;
 
   const UpdatePenaltyRequestedEvent({
     required this.penalty,

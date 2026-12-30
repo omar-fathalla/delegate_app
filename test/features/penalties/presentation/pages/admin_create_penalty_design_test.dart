@@ -24,6 +24,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:delegate_app/features/penalties/presentation/widgets/picked_evidence_image.dart';
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -68,6 +73,20 @@ Delegate _user() => Delegate(
 final _repeatable = officialViolationsSchedule.firstWhere(
   (v) => !v.isConfidential && (v.repeatedFine ?? 0) > 0,
 );
+
+class _NoContext extends Fake implements BuildContext {}
+
+class _Picker extends ImagePickerPlatform with MockPlatformInterfaceMixin {
+  int galleryOpened = 0;
+
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async {
+    galleryOpened++;
+    return [XFile('/nowhere/proof.png')];
+  }
+}
 
 void main() {
   late _PenaltyBloc bloc;
@@ -243,6 +262,35 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('desktop: «add files» opens the file window at once', (t) async {
+    final picker = _Picker();
+    ImagePickerPlatform.instance = picker;
+    await open(t, width: 1440, dialog: true);
+    final add = find.text(
+      AppLocalizations.of(
+        t.element(find.byType(RequiredFieldsNote)),
+      )!.penAddFiles,
+    );
+    await t.ensureVisible(add);
+    await t.pumpAndSettle();
+    await t.tap(add);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(picker.galleryOpened, 1);
+    expect(find.text('proof.png'), findsOneWidget);
+    expect(find.byType(PickedEvidenceImage), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  test('the browser reads a picked picture from its blob link', () {
+    ImageProvider provider(bool isWeb) =>
+        (PickedEvidenceImage(XFile('blob:x'), isWeb: isWeb).build(_NoContext())
+                as Image)
+            .image;
+    expect(provider(true), isA<NetworkImage>());
+    expect(provider(false), isA<FileImage>());
   });
 
   testWidgets('no branch chosen: nothing is recorded', (t) async {

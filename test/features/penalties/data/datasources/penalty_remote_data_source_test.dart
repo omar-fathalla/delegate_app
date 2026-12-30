@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/features/penalties/data/datasources/penalty_remote_data_source.dart';
@@ -7,6 +8,7 @@ import 'package:delegate_app/features/penalties/data/models/penalty_model.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:mocktail/mocktail.dart';
 
 class MockFirebaseFirestore extends Mock implements FirebaseFirestore {}
@@ -30,8 +32,6 @@ class MockQuery extends Mock implements Query<Map<String, dynamic>> {}
 class MockReference extends Mock implements Reference {}
 
 class MockTaskSnapshot extends Mock implements TaskSnapshot {}
-
-class MockFile extends Mock implements File {}
 
 class FakeUploadTask extends Fake implements UploadTask {
   @override
@@ -91,6 +91,8 @@ void main() {
       ),
     );
     registerFallbackValue(File('test.jpg'));
+    registerFallbackValue(Uint8List(0));
+    registerFallbackValue(SettableMetadata());
   });
 
   setUp(() {
@@ -347,7 +349,7 @@ void main() {
     late MockReference mockIdReference;
     late MockReference mockFileReference;
     late MockTaskSnapshot mockTaskSnapshot;
-    late MockFile mockFile;
+    late XFile mockFile;
 
     setUp(() {
       mockRootReference = MockReference();
@@ -357,7 +359,7 @@ void main() {
       mockIdReference = MockReference();
       mockFileReference = MockReference();
       mockTaskSnapshot = MockTaskSnapshot();
-      mockFile = MockFile();
+      mockFile = XFile('/path/to/my_image.jpg');
 
       when(() => mockStorage.ref()).thenReturn(mockRootReference);
       when(
@@ -373,8 +375,6 @@ void main() {
         () => mockEvidenceReference.child(any()),
       ).thenReturn(mockIdReference);
       when(() => mockIdReference.child(any())).thenReturn(mockFileReference);
-
-      when(() => mockFile.path).thenReturn('/path/to/my_image.jpg');
     });
 
     test('should return EvidenceFile on success', () async {
@@ -404,6 +404,41 @@ void main() {
       expect(result.toJson()['filePath'], result.fileUrl);
       expect(result.fileName, equals('my_image.jpg'));
       expect(result.fileType, equals('IMAGE'));
+    });
+
+    test('TAS-1164: the browser uploads the bytes with their type', () async {
+      when(
+        () => mockFileReference.putData(any(), any()),
+      ).thenAnswer((_) => FakeUploadTask(mockTaskSnapshot));
+      when(() => mockTaskSnapshot.ref).thenReturn(mockFileReference);
+      when(
+        () => mockFileReference.getDownloadURL(),
+      ).thenAnswer((_) async => 'http://test.com/x.png');
+      when(
+        () => mockFileReference.fullPath,
+      ).thenReturn('penalties/coA/evidence/test_id/1_x.png');
+      final picked = File('${Directory.systemTemp.createTempSync().path}/x.png')
+        ..writeAsBytesSync([1, 2, 3]);
+      addTearDown(() => picked.parent.deleteSync(recursive: true));
+
+      final result =
+          await PenaltyRemoteDataSourceImpl(
+            firestore: mockFirestore,
+            storage: mockStorage,
+            isWeb: true,
+          ).uploadEvidenceFile(
+            file: XFile(picked.path),
+            penaltyId: 'test_id',
+            companyId: 'coA',
+          );
+
+      final sent = verify(
+        () => mockFileReference.putData(captureAny(), captureAny()),
+      ).captured;
+      expect(sent.first, [1, 2, 3]);
+      expect((sent.last as SettableMetadata).contentType, 'image/png');
+      verifyNever(() => mockFileReference.putFile(any()));
+      expect(result.fileName, 'x.png');
     });
 
     test('should throw ServerException on failure', () async {

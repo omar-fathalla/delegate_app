@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -11,8 +11,6 @@ import 'package:mocktail/mocktail.dart';
 
 class MockPenaltyRemoteDataSource extends Mock
     implements PenaltyRemoteDataSource {}
-
-class MockFile extends Mock implements File {}
 
 void main() {
   late PenaltyRepositoryImpl repository;
@@ -34,7 +32,7 @@ void main() {
         updatedAt: DateTime.now(),
       ),
     );
-    registerFallbackValue(MockFile());
+    registerFallbackValue(XFile('file.jpg'));
     registerFallbackValue(PenaltyStatus.issued);
   });
 
@@ -203,7 +201,7 @@ void main() {
   });
 
   group('uploadEvidenceFile', () {
-    final tFile = MockFile();
+    final tFile = XFile('file.jpg');
     const tEvidenceFile = EvidenceFile(
       fileUrl: 'http://test.com/img.jpg',
       fileType: 'IMAGE',

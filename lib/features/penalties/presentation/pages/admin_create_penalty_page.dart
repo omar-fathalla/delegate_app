@@ -6,7 +6,7 @@ import 'package:delegate_app/core/design/widgets/menus.dart';
 import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
-import 'dart:io';
+import 'package:delegate_app/features/penalties/presentation/widgets/picked_evidence_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -101,7 +101,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   bool _isLoadingCompanies = true;
 
   List<EvidenceFile> _existingEvidenceFiles = [];
-  final List<File> _attachedFiles = [];
+  final List<XFile> _attachedFiles = [];
 
   bool _isRepeated = false;
 
@@ -738,7 +738,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     // under the violation (scheduleActionFor).
   }
 
+  Future<void> _pickFromGallery() async {
+    final images = await _picker.pickMultiImage();
+    if (images.isEmpty || !mounted) return;
+    setState(() => _attachedFiles.addAll(images));
+  }
+
   Future<void> _pickFiles() async {
+    // TAS-1164: on the desktop both choices open the same file window, so
+    // the sheet (and «take a photo») is for the phone only.
+    if (desktopDialogClose(context) != null) return _pickFromGallery();
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -781,7 +790,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     );
                     if (photo != null && mounted) {
                       setState(() {
-                        _attachedFiles.add(File(photo.path));
+                        _attachedFiles.add(photo);
                       });
                     }
                   },
@@ -795,16 +804,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   subtitle: Text(
                     AppLocalizations.of(context)!.penGallerySubtitle,
                   ),
-                  onTap: () async {
+                  onTap: () {
                     Navigator.pop(ctx);
-                    final images = await _picker.pickMultiImage();
-                    if (images.isNotEmpty && mounted) {
-                      setState(() {
-                        for (var img in images) {
-                          _attachedFiles.add(File(img.path));
-                        }
-                      });
-                    }
+                    _pickFromGallery();
                   },
                 ),
               ],
@@ -1591,7 +1593,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       spacing: 10,
                       runSpacing: 10,
                       children: _attachedFiles.map((f) {
-                        final name = f.path.split('/').last.split('\\').last;
+                        final name = f.name;
                         final isImg =
                             name.toLowerCase().endsWith('.jpg') ||
                             name.toLowerCase().endsWith('.jpeg') ||
@@ -1626,7 +1628,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     borderRadius: BorderRadius.circular(
                                       TashilRadius.small,
                                     ),
-                                    child: Image.file(
+                                    child: PickedEvidenceImage(
                                       f,
                                       width: 28,
                                       height: 28,

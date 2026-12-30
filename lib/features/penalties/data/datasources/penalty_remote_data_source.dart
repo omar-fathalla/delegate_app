@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_model.dart';
@@ -61,7 +62,7 @@ abstract class PenaltyRemoteDataSource {
   });
   Future<void> updatePenalty(PenaltyModel penalty);
   Future<EvidenceFile> uploadEvidenceFile({
-    required File file,
+    required XFile file,
     required String penaltyId,
     required String companyId,
   });
@@ -87,7 +88,11 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     required this.storage,
     String? Function()? currentUid,
     this.respondCallable,
+    this.isWeb = kIsWeb,
   }) : currentUid = currentUid ?? _authUid;
+
+  /// The browser has no file paths, so there the bytes are uploaded.
+  final bool isWeb;
 
   /// TAS-365: test seam for the respondToPenalty callable.
   final Future<Object?> Function(Map<String, dynamic> payload)? respondCallable;
@@ -737,9 +742,20 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     }
   }
 
+  static String? _evidenceContentType(XFile file, String ext) {
+    final given = file.mimeType;
+    if (given != null && given.isNotEmpty) return given;
+    return switch (ext) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' || 'webp' || 'gif' || 'heic' || 'heif' => 'image/$ext',
+      'pdf' => 'application/pdf',
+      _ => null,
+    };
+  }
+
   @override
   Future<EvidenceFile> uploadEvidenceFile({
-    required File file,
+    required XFile file,
     required String penaltyId,
     required String companyId,
   }) async {
@@ -748,7 +764,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
       if (companyUID.isEmpty) {
         throw ServerException('تعذر تحديد الشركة لرفع مستند الإثبات.');
       }
-      final fileName = file.path.split('/').last.split('\\').last;
+      final fileName = file.name.split('/').last.split('\\').last;
       final ext = fileName.split('.').last.toLowerCase();
       final fileType = (ext == 'pdf')
           ? 'PDF'
@@ -764,7 +780,14 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           .child(penaltyId.isNotEmpty ? penaltyId : 'temp')
           .child('${DateTime.now().millisecondsSinceEpoch}_$fileName');
 
-      final uploadTask = await ref.putFile(file);
+      final uploadTask = isWeb
+          // TAS-1164: `putFile` needs a dart:io file; in the browser the path
+          // is a blob link.
+          ? await ref.putData(
+              await file.readAsBytes(),
+              SettableMetadata(contentType: _evidenceContentType(file, ext)),
+            )
+          : await ref.putFile(File(file.path));
       // TAS-42: keep the object path; the URL only for old app versions.
       return EvidenceFile(
         fileUrl: uploadTask.ref.fullPath,

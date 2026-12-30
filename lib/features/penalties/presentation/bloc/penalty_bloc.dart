@@ -212,6 +212,13 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     });
   }
 
+  /// The penalty is saved even when an attachment fails, so the message says
+  /// it: a plain success hid the missing evidence (TAS-1164).
+  static String _withFailedUploads(String done, int failed) => failed == 0
+      ? done
+      : 'اتحفظت المخالفة، لكن تعذر رفع المرفقات ($failed). '
+            'افتح المخالفة وعدّلها لإضافتها.';
+
   Future<void> _onCreatePenaltyRequested(
     CreatePenaltyRequestedEvent event,
     Emitter<PenaltyState> emit,
@@ -223,6 +230,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         ...event.penalty.evidenceFiles,
       ];
 
+      var failedUploads = 0;
       for (var file in event.evidenceFilesToUpload) {
         final uploadRes = await repository.uploadEvidenceFile(
           file: file,
@@ -230,40 +238,24 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
           companyId: event.penalty.companyId,
         );
         uploadRes.fold(
-          (_) {}, // ignore error or continue
+          (_) => failedUploads++,
           (ev) => uploadedEvidences.add(ev),
         );
       }
 
-      final penaltyWithFiles = PenaltyEntity(
-        penaltyId: event.penalty.penaltyId,
-        companyId: event.penalty.companyId,
-        companyName: event.penalty.companyName,
-        organizationId: event.penalty.organizationId,
-        branchId: event.penalty.branchId,
-        branchName: event.penalty.branchName,
-        createdById: event.penalty.createdById,
-        createdByName: event.penalty.createdByName,
-        title: event.penalty.title,
-        category: event.penalty.category,
-        incidentDescription: event.penalty.incidentDescription,
-        fineAmount: event.penalty.fineAmount,
-        currency: event.penalty.currency,
-        status: event.penalty.status,
-        evidenceFiles: uploadedEvidences,
-        targetDelegateId: event.penalty.targetDelegateId,
-        targetDelegateName: event.penalty.targetDelegateName,
-        isRepeated: event.penalty.isRepeated,
-        createdAt: event.penalty.createdAt,
-        updatedAt: event.penalty.updatedAt,
-      );
+      final penaltyWithFiles = event.penalty.withEvidence(uploadedEvidences);
 
       final result = await createPenaltyUseCase(penaltyWithFiles);
 
       result.fold(
         (failure) => emit(PenaltyErrorState(failure.message)),
         (_) => emit(
-          const PenaltyActionSuccessState('تم تسجيل الغرامة والمخالفة بنجاح.'),
+          PenaltyActionSuccessState(
+            _withFailedUploads(
+              'تم تسجيل الغرامة والمخالفة بنجاح.',
+              failedUploads,
+            ),
+          ),
         ),
       );
     } catch (e) {
@@ -282,42 +274,21 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         ...event.penalty.evidenceFiles,
       ];
 
+      var failedUploads = 0;
       for (var file in event.newEvidenceFilesToUpload) {
         final uploadRes = await repository.uploadEvidenceFile(
           file: file,
           penaltyId: event.penalty.penaltyId,
           companyId: event.penalty.companyId,
         );
-        uploadRes.fold((_) {}, (ev) => updatedEvidences.add(ev));
+        uploadRes.fold(
+          (_) => failedUploads++,
+          (ev) => updatedEvidences.add(ev),
+        );
       }
 
-      final penaltyWithFiles = PenaltyEntity(
-        penaltyId: event.penalty.penaltyId,
-        companyId: event.penalty.companyId,
-        companyName: event.penalty.companyName,
-        organizationId: event.penalty.organizationId,
-        branchId: event.penalty.branchId,
-        branchName: event.penalty.branchName,
-        createdById: event.penalty.createdById,
-        createdByName: event.penalty.createdByName,
-        createdByPhone: event.penalty.createdByPhone,
-        title: event.penalty.title,
-        category: event.penalty.category,
-        categoryRaw: event.penalty.categoryRaw,
-        incidentDescription: event.penalty.incidentDescription,
-        fineAmount: event.penalty.fineAmount,
-        currency: event.penalty.currency,
-        status: event.penalty.status,
-        evidenceFiles: updatedEvidences,
-        branchesMarketingApprovedBy: event.penalty.branchesMarketingApprovedBy,
-        branchesMarketingApprovedAt: event.penalty.branchesMarketingApprovedAt,
-        generalManagerApprovedBy: event.penalty.generalManagerApprovedBy,
-        generalManagerApprovedAt: event.penalty.generalManagerApprovedAt,
-        rejectionReason: event.penalty.rejectionReason,
-        targetDelegateId: event.penalty.targetDelegateId,
-        targetDelegateName: event.penalty.targetDelegateName,
-        isRepeated: event.penalty.isRepeated,
-        createdAt: event.penalty.createdAt,
+      final penaltyWithFiles = event.penalty.withEvidence(
+        updatedEvidences,
         updatedAt: DateTime.now(),
       );
 
@@ -328,8 +299,11 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
       result.fold(
         (failure) => emit(PenaltyErrorState(failure.message)),
         (_) => emit(
-          const PenaltyActionSuccessState(
-            'تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.',
+          PenaltyActionSuccessState(
+            _withFailedUploads(
+              'تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.',
+              failedUploads,
+            ),
           ),
         ),
       );
