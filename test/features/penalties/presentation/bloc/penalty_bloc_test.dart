@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -30,8 +30,6 @@ class MockPenaltyRepository extends Mock implements PenaltyRepository {}
 
 class FakePenaltyEntity extends Fake implements PenaltyEntity {}
 
-class MockFile extends Mock implements File {}
-
 void main() {
   late PenaltyBloc bloc;
   late MockCreatePenaltyUseCase mockCreatePenaltyUseCase;
@@ -42,7 +40,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(FakePenaltyEntity());
-    registerFallbackValue(MockFile());
+    registerFallbackValue(XFile('file.jpg'));
     registerFallbackValue(PenaltyStatus.issued);
   });
 
@@ -241,7 +239,7 @@ void main() {
       },
     );
 
-    final mockFile = MockFile();
+    final mockFile = XFile('file.jpg');
     const tEvidenceFile = EvidenceFile(
       fileUrl: 'http://test.com/file.jpg',
       fileType: 'IMAGE',
@@ -283,6 +281,94 @@ void main() {
         ).called(1);
         verify(() => mockCreatePenaltyUseCase(any())).called(1);
       },
+    );
+  });
+
+  group('TAS-1164', () {
+    final secret = PenaltyEntity(
+      penaltyId: 'p1',
+      companyId: 'comp1',
+      companyName: 'شركة',
+      createdById: 'u1',
+      createdByName: 'مدير',
+      title: 'مخالفة سرية',
+      category: ViolationCategory.dataMissing,
+      incidentDescription: 'تفاصيل',
+      fineAmount: 100,
+      isConfidential: true,
+      createdAt: DateTime(2026, 12, 30),
+      updatedAt: DateTime(2026, 12, 30),
+    );
+
+    test('withEvidence keeps every other field', () {
+      expect(secret.withEvidence(const []), secret);
+    });
+
+    blocTest<PenaltyBloc, PenaltyState>(
+      'recording keeps a confidential penalty confidential',
+      build: () {
+        when(
+          () => mockCreatePenaltyUseCase(any()),
+        ).thenAnswer((_) async => const Right(unit));
+        return bloc;
+      },
+      act: (bloc) => bloc.add(CreatePenaltyRequestedEvent(penalty: secret)),
+      verify: (_) {
+        final saved =
+            verify(() => mockCreatePenaltyUseCase(captureAny())).captured.single
+                as PenaltyEntity;
+        expect(saved.isConfidential, isTrue);
+      },
+    );
+
+    blocTest<PenaltyBloc, PenaltyState>(
+      'editing keeps a confidential penalty confidential',
+      build: () {
+        when(
+          () => mockPenaltyRepository.updatePenalty(any()),
+        ).thenAnswer((_) async => const Right(unit));
+        return bloc;
+      },
+      act: (bloc) => bloc.add(UpdatePenaltyRequestedEvent(penalty: secret)),
+      verify: (_) {
+        final saved =
+            verify(
+                  () => mockPenaltyRepository.updatePenalty(captureAny()),
+                ).captured.single
+                as PenaltyEntity;
+        expect(saved.isConfidential, isTrue);
+      },
+    );
+
+    blocTest<PenaltyBloc, PenaltyState>(
+      'a failed attachment is told, not hidden behind a plain success',
+      build: () {
+        when(
+          () => mockPenaltyRepository.uploadEvidenceFile(
+            file: any(named: 'file'),
+            penaltyId: any(named: 'penaltyId'),
+            companyId: any(named: 'companyId'),
+          ),
+        ).thenAnswer((_) async => const Left(ServerFailure('x')));
+        when(
+          () => mockCreatePenaltyUseCase(any()),
+        ).thenAnswer((_) async => const Right(unit));
+        return bloc;
+      },
+      act: (bloc) => bloc.add(
+        CreatePenaltyRequestedEvent(
+          penalty: secret,
+          evidenceFilesToUpload: [XFile('a.jpg')],
+        ),
+      ),
+      expect: () => [
+        isA<PenaltyLoadingState>(),
+        isA<PenaltyActionSuccessState>().having(
+          (s) => s.message,
+          'message',
+          contains('تعذر رفع المرفقات (1)'),
+        ),
+      ],
     );
   });
 

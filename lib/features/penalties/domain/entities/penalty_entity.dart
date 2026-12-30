@@ -304,6 +304,48 @@ class PenaltyEntity extends Equatable {
     this.deductionMonth,
   });
 
+  /// The same penalty with these evidence files. Every other field is kept:
+  /// listing them by hand at the call site once dropped [isConfidential]
+  /// (TAS-1164).
+  PenaltyEntity withEvidence(List<EvidenceFile> files, {DateTime? updatedAt}) =>
+      PenaltyEntity(
+        penaltyId: penaltyId,
+        companyId: companyId,
+        companyName: companyName,
+        organizationId: organizationId,
+        branchId: branchId,
+        branchName: branchName,
+        createdById: createdById,
+        createdByName: createdByName,
+        createdByPhone: createdByPhone,
+        title: title,
+        category: category,
+        categoryRaw: categoryRaw,
+        incidentDescription: incidentDescription,
+        fineAmount: fineAmount,
+        currency: currency,
+        status: status,
+        evidenceFiles: files,
+        branchesMarketingApprovedBy: branchesMarketingApprovedBy,
+        branchesMarketingApprovedAt: branchesMarketingApprovedAt,
+        generalManagerApprovedBy: generalManagerApprovedBy,
+        generalManagerApprovedAt: generalManagerApprovedAt,
+        rejectionReason: rejectionReason,
+        targetDelegateId: targetDelegateId,
+        targetDelegateName: targetDelegateName,
+        isRepeated: isRepeated,
+        isConfidential: isConfidential,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        issuedAt: issuedAt,
+        disputeReason: disputeReason,
+        disputedAt: disputedAt,
+        disputeResolution: disputeResolution,
+        disputeResolutionReason: disputeResolutionReason,
+        disputeResolvedByName: disputeResolvedByName,
+        deductionMonth: deductionMonth,
+      );
+
   /// TAS-365 (user decision 2026-11-27): the delegate may dispute within 3
   /// days of issue. Same number as DISPUTE_WINDOW_DAYS in the functions.
   static const int disputeWindowDays = 3;

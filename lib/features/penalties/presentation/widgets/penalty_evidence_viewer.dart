@@ -4,7 +4,8 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
-import 'dart:io';
+import 'package:delegate_app/features/penalties/presentation/widgets/picked_evidence_image.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
@@ -209,9 +210,9 @@ class PenaltyEvidenceViewer {
   /// عارض الصور المحلية أثناء الرفع في شاشة تسجيل المخالفة
   static void showLocalImageLightbox(
     BuildContext context, {
-    required File file,
+    required XFile file,
   }) {
-    final fileName = file.path.split('/').last.split('\\').last;
+    final fileName = file.name;
     showDialog<void>(
       context: context,
       barrierColor: _overlay.scrim.withValues(alpha: 0.87),
@@ -273,7 +274,7 @@ class PenaltyEvidenceViewer {
                     child: InteractiveViewer(
                       minScale: 0.8,
                       maxScale: 5.0,
-                      child: Image.file(file, fit: BoxFit.contain),
+                      child: PickedEvidenceImage(file),
                     ),
                   ),
                 ),

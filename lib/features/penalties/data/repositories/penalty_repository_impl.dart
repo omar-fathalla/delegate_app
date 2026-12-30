@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/exceptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -172,7 +172,7 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
 
   @override
   Future<Either<Failure, EvidenceFile>> uploadEvidenceFile({
-    required File file,
+    required XFile file,
     required String penaltyId,
     required String companyId,
   }) async {
