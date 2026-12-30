@@ -2,6 +2,7 @@ import 'package:delegate_app/features/admin/presentation/pages/admin_main_screen
 // TAS-1162: on a desktop browser every branch marketing page opens beside the
 // rail, not over it. The phone still pushes them as routes. Run with
 // SHOTS=<dir> to also write PNGs of each page.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -473,6 +474,25 @@ void main() {
     clearInteractions(notifications);
     await goTo(tester, 0);
     verify(() => notifications.add(any())).called(1);
+  });
+
+  testWidgets('the bell follows the open notifications page (TAS-1166)', (
+    tester,
+  ) async {
+    final page = StreamController<NotificationState>.broadcast();
+    addTearDown(page.close);
+    final read = NotificationLoaded(
+      notifications: [for (var i = 1; i <= 5; i++) _notice(i)],
+      unreadCount: 0,
+    );
+    whenListen(notifications, page.stream, initialState: notifications.state);
+    await pump(tester, const Size(1440, 900));
+    await openNotifications(tester);
+    clearInteractions(notifications);
+    // «تعليم الكل كمقروء» in the page: the bell hears it at once.
+    page.add(read);
+    await settle(tester);
+    verify(() => notifications.add(const UnreadCountUpdated(0))).called(1);
   });
 
   testWidgets('a narrow window shows the tab, a wide one the page again', (

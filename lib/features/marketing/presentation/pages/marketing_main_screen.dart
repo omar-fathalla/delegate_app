@@ -78,6 +78,10 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
   /// Completes when [_desktopPage] closes, as a pushed route's future does.
   Completer<void>? _desktopPageClosed;
 
+  /// The bell stays on screen beside the open notifications page, so the page
+  /// passes it the new count at once, not when the page closes (TAS-1166).
+  NotificationBloc? _badgeBloc;
+
   Future<void> _openDesktopPage(_DesktopPage page) {
     if (page == _desktopPage) return _desktopPageClosed!.future;
     _desktopPageClosed?.complete();
@@ -212,6 +216,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             onPressed: () async {
               final bloc = context.read<NotificationBloc>();
               if (desktop) {
+                _badgeBloc = bloc;
                 await _openDesktopPage(_DesktopPage.notifications);
               } else {
                 await context.push('/notifications', extra: delegate);
@@ -384,6 +389,11 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       _DesktopPage.notifications => NotificationsPage(
         delegate: delegate,
         desktop: true,
+        onUnreadCount: (count) {
+          final bloc = _badgeBloc;
+          if (bloc != null && !bloc.isClosed)
+            bloc.add(UnreadCountUpdated(count));
+        },
       ),
       _DesktopPage.profile => UserProfileScreen(
         delegate: delegate,
