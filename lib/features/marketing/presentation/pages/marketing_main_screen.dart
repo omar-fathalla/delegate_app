@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/layout.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/navigation.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/branch_home_screen.dart';
+import 'package:delegate_app/features/marketing/presentation/widgets/branch_desktop_list.dart';
 import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
@@ -49,8 +54,16 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     (_) => ShellFabSlot(),
   );
 
+  /// Keeps the tabs mounted when a browser window crosses the desktop width
+  /// and the shell around them changes (TAS-1161).
+  final _tabsKey = GlobalKey();
+
+  /// The branch open beside the list on a desktop browser (TAS-1161).
+  final _desktopBranch = DesktopBranchSelection();
+
   @override
   void dispose() {
+    _desktopBranch.dispose();
     for (final slot in _fabSlots) {
       slot.dispose();
     }
@@ -133,6 +146,181 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     AppLogoutModal.show(context, delegate: widget.delegate);
   }
 
+  Widget _notificationsButton(
+    AppLocalizations l10n, {
+    bool badgeOnIcon = false,
+  }) {
+    final delegate = widget.delegate;
+    return BlocProvider(
+      create: (_) => di.sl<NotificationBloc>()
+        ..add(
+          SubscribeToUnreadCount(
+            delegateUid: delegate.uid,
+            organizationId: delegate.organizationUID,
+            phoneNumber: delegate.phoneNumber,
+            userRole: delegate.role.name,
+            accountCreatedAt: delegate.createdAt,
+          ),
+        ),
+      child: BlocBuilder<NotificationBloc, NotificationState>(
+        builder: (context, state) {
+          final unreadCount = state is NotificationLoaded
+              ? state.unreadCount
+              : 0;
+
+          Widget badge(Widget child) => Badge(
+            label: Text('$unreadCount'),
+            isLabelVisible: unreadCount > 0,
+            child: child,
+          );
+          const icon = Icon(Icons.notifications_rounded);
+          final button = IconButton(
+            icon: badgeOnIcon ? badge(icon) : icon,
+            tooltip: l10n.notifications,
+            // TAS-825: read the count again when the page closes.
+            onPressed: () async {
+              final bloc = context.read<NotificationBloc>();
+              await context.push('/notifications', extra: delegate);
+              if (bloc.isClosed) return;
+              bloc.add(
+                SubscribeToUnreadCount(
+                  delegateUid: delegate.uid,
+                  organizationId: delegate.organizationUID,
+                  phoneNumber: delegate.phoneNumber,
+                  userRole: delegate.role.name,
+                  accountCreatedAt: delegate.createdAt,
+                ),
+              );
+            },
+          );
+          return badgeOnIcon ? button : badge(button);
+        },
+      ),
+    );
+  }
+
+  /// Desktop browser shell (TAS-1161): the kit's navigation rail instead of
+  /// the bottom bar. The menu entries of the phone header are in the rail;
+  /// the account menu keeps the rest, with the settings last.
+  Widget _buildDesktop(BuildContext context, Widget tabs) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final delegate = widget.delegate;
+    final name = delegate.fullName.trim().isEmpty
+        ? l10n.roleMarketing
+        : delegate.fullName.trim();
+    const pushed = ['search', 'tasks', 'penalties'];
+
+    MenuItemButton item(
+      String value,
+      IconData icon,
+      String title, {
+      Color? color,
+    }) => MenuItemButton(
+      key: ValueKey('marketing_account_$value'),
+      leadingIcon: Icon(icon, color: color),
+      style: color == null
+          ? null
+          : MenuItemButton.styleFrom(foregroundColor: color),
+      onPressed: () => _onMenuSelected(value),
+      child: Text(title),
+    );
+
+    return Theme(
+      data: theme.copyWith(
+        navigationRailTheme: theme.navigationRailTheme.copyWith(
+          backgroundColor: colorScheme.surfaceContainer,
+        ),
+      ),
+      child: AdaptiveNavigationScaffold(
+        title: [
+          l10n.home,
+          l10n.branches,
+          l10n.marketingPhotoPermissionsTab,
+        ][_currentIndex],
+        primary: [
+          TashilDestination(
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home_rounded,
+            label: l10n.home,
+          ),
+          TashilDestination(
+            icon: Icons.store_outlined,
+            selectedIcon: Icons.store_rounded,
+            label: l10n.branches,
+          ),
+          TashilDestination(
+            icon: Icons.photo_library_outlined,
+            selectedIcon: Icons.photo_library_rounded,
+            label: l10n.marketingPhotoPermissionsNavLabel,
+          ),
+        ],
+        secondary: [
+          TashilDestination(
+            icon: Icons.person_search_outlined,
+            selectedIcon: Icons.person_search_rounded,
+            label: l10n.search,
+          ),
+          TashilDestination(
+            icon: Icons.task_alt_outlined,
+            selectedIcon: Icons.task_alt_rounded,
+            label: l10n.tasks,
+          ),
+          TashilDestination(
+            icon: Icons.gavel_outlined,
+            selectedIcon: Icons.gavel_rounded,
+            label: l10n.adminPenaltiesTitle,
+          ),
+        ],
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) {
+          if (index < _tabCount) {
+            setState(() => _currentIndex = index);
+          } else {
+            _onMenuSelected(pushed[index - _tabCount]);
+          }
+        },
+        actions: [
+          _notificationsButton(l10n, badgeOnIcon: true),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: TashilSpacing.sm,
+              end: TashilSpacing.lg,
+            ),
+            child: MenuAnchor(
+              menuChildren: [
+                item('profile', Icons.person_rounded, l10n.profile),
+                item(
+                  'logout',
+                  Icons.logout_rounded,
+                  l10n.logout,
+                  color: colorScheme.error,
+                ),
+                const Divider(height: 1),
+                item('settings', Icons.settings_rounded, l10n.settings),
+              ],
+              builder: (context, controller, _) => IconButton(
+                key: const Key('marketing_account_menu'),
+                tooltip: name,
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                icon: AppAvatar(
+                  imageUrl: delegate.personalPhotoUrl,
+                  fallbackText: name,
+                  radius: 18,
+                  backgroundColor: colorScheme.primaryContainer,
+                  foregroundColor: colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+        ],
+        body: tabs,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -140,6 +328,16 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     final isPromotionOnly = delegate.role == UserRole.marketingPromotion;
+
+    // TAS-1161: branch marketing gets the desktop layout in a browser from
+    // 840dp. The app and narrow browser windows keep the phone layout, and so
+    // does large text in a window where two panes would be too tight for it.
+    final desktop =
+        !isPromotionOnly &&
+        WebRuntimePolicy.isWeb &&
+        TashilBreakpoint.of(context) >= TashilBreakpoint.expanded &&
+        MediaQuery.sizeOf(context).width >=
+            MediaQuery.textScalerOf(context).scale(600);
 
     final screens = isPromotionOnly
         ? [
@@ -163,12 +361,19 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
               onNavigateTab: (tabIndex) {
                 setState(() => _currentIndex = tabIndex);
               },
+              onOpenBranchDesktop: desktop
+                  ? (branch) {
+                      _desktopBranch.openToday(branch);
+                      setState(() => _currentIndex = 1);
+                    }
+                  : null,
             ),
             // Index 1 of this list; its live listener runs only while the
             // tab is selected (TAS-231).
             BranchHomeScreen(
               marketingUser: delegate,
               isActive: _currentIndex == 1,
+              desktopBranch: desktop ? _desktopBranch : null,
             ),
             BlocProvider(
               create: (_) => di.sl<PhotoPermissionBloc>(),
@@ -180,6 +385,17 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       screens.length == _fabSlots.length,
       'TAS-820: one FAB slot per tab; update _tabCount with the tabs',
     );
+
+    final tabs = M3FadeThroughIndexedStack(
+      key: _tabsKey,
+      index: _currentIndex,
+      lazy: true,
+      children: [
+        for (var i = 0; i < screens.length; i++)
+          ShellFabHost(slot: _fabSlots[i], child: screens[i]),
+      ],
+    );
+    if (desktop) return _buildDesktop(context, tabs);
 
     PopupMenuItem<String> buildPopupItem({
       required String value,
@@ -214,49 +430,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         delegate: delegate,
         extraActions: [
           // 1. زر الإشعارات
-          BlocProvider(
-            create: (_) => di.sl<NotificationBloc>()
-              ..add(
-                SubscribeToUnreadCount(
-                  delegateUid: delegate.uid,
-                  organizationId: delegate.organizationUID,
-                  phoneNumber: delegate.phoneNumber,
-                  userRole: delegate.role.name,
-                  accountCreatedAt: delegate.createdAt,
-                ),
-              ),
-            child: BlocBuilder<NotificationBloc, NotificationState>(
-              builder: (context, state) {
-                final unreadCount = state is NotificationLoaded
-                    ? state.unreadCount
-                    : 0;
-
-                return Badge(
-                  label: Text('$unreadCount'),
-                  isLabelVisible: unreadCount > 0,
-                  child: IconButton(
-                    icon: const Icon(Icons.notifications_rounded),
-                    tooltip: l10n.notifications,
-                    // TAS-825: read the count again when the page closes.
-                    onPressed: () async {
-                      final bloc = context.read<NotificationBloc>();
-                      await context.push('/notifications', extra: delegate);
-                      if (bloc.isClosed) return;
-                      bloc.add(
-                        SubscribeToUnreadCount(
-                          delegateUid: delegate.uid,
-                          organizationId: delegate.organizationUID,
-                          phoneNumber: delegate.phoneNumber,
-                          userRole: delegate.role.name,
-                          accountCreatedAt: delegate.createdAt,
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
+          _notificationsButton(l10n),
         ],
         onMenuSelected: _onMenuSelected,
         menuItems: [
@@ -305,14 +479,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           ),
         ],
       ),
-      body: M3FadeThroughIndexedStack(
-        index: _currentIndex,
-        lazy: true,
-        children: [
-          for (var i = 0; i < screens.length; i++)
-            ShellFabHost(slot: _fabSlots[i], child: screens[i]),
-        ],
-      ),
+      body: tabs,
       // Keyed by tab so the Scaffold runs its FAB switch transition and never
       // keeps the old tab's FAB (same as AdminMainScreen, TAS-627).
       floatingActionButton: ShellFabOutlet(
