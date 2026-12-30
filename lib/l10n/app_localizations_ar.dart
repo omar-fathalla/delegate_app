@@ -7705,11 +7705,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get penBranchPinnedOne =>
-      '📌 تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات';
+      'تم تثبيت الفرع المختار كفرع افتراضي لسجل المخالفات';
 
   @override
   String penBranchPinnedMany(int count) {
-    return '📌 تم تثبيت ($count فروع) كقطاع افتراضي لسجل المخالفات';
+    return 'تم تثبيت ($count فروع) كقطاع افتراضي لسجل المخالفات';
   }
 
   @override
@@ -7721,7 +7721,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String penViolationPinned(String title) {
-    return '📌 تم تثبيت \"$title\" كبند افتراضي لسجل المخالفات';
+    return 'تم تثبيت \"$title\" كبند افتراضي لسجل المخالفات';
   }
 
   @override
@@ -7749,7 +7749,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penNoMatchingItems => 'لا توجد بنود مخالفات مطابقة للبحث';
 
   @override
-  String get penPinned => 'المثبت 📌';
+  String get penPinned => 'المثبت';
 
   @override
   String penRecordedCount(int count) {
@@ -7766,7 +7766,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penSearchBranchHint => 'بحث باسم الفرع...';
 
   @override
-  String get penInDefault => 'ضمن الافتراضي 📌';
+  String get penInDefault => 'ضمن الافتراضي';
 
   @override
   String get penConfirmDeleteTitle => 'تأكيد حذف المخالفة';
@@ -7789,7 +7789,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penNewPenalty => 'تسجيل غرامة جديدة';
 
   @override
-  String get penPinnedDefaultBranches => 'القطاع الافتراضي المثبت 📌';
+  String get penPinnedDefaultBranches => 'القطاع الافتراضي المثبت';
 
   @override
   String get penPinBranchesTooltip =>
@@ -7807,7 +7807,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get penPinnedDefaultItem => 'البند الافتراضي المثبت 📌';
+  String get penPinnedDefaultItem => 'البند الافتراضي المثبت';
 
   @override
   String get penUnpinDefaultItem => 'إلغاء تثبيت البند الافتراضي';
@@ -7926,7 +7926,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penIncidentBranch => 'الفرع الذي حدثت به الواقعة';
 
   @override
-  String get penYourPinnedBranches => 'قطاعك المثبت 📌';
+  String get penYourPinnedBranches => 'قطاعك المثبت';
 
   @override
   String get penChooseBranchHint => 'اختر الفرع...';
