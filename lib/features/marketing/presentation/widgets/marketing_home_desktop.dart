@@ -130,21 +130,35 @@ class MarketingHomeDesktop extends StatelessWidget {
             ),
           ],
         ),
-        FilledButton.icon(
-          key: const Key('marketing_home_floor_cta'),
-          onPressed: () => onOpenBranch(null),
-          icon: Icon(
-            branches.isEmpty
-                ? Icons.add_location_alt_rounded
-                : Icons.directions_walk_rounded,
-          ),
-          label: Text(
-            branches.isEmpty
-                ? l10n.marketingAddBranch
-                : started
-                ? (isArabic ? 'كمّل المرور' : 'Continue the check')
-                : (isArabic ? 'ابدأ المرور' : 'Start the check'),
-          ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: TashilSpacing.sm,
+          children: [
+            // No pull to refresh with a mouse.
+            if (branches.isNotEmpty)
+              IconButton(
+                key: const Key('marketing_home_refresh'),
+                tooltip: l10n.mktRefresh,
+                onPressed: loading ? null : onRetry,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            FilledButton.icon(
+              key: const Key('marketing_home_floor_cta'),
+              onPressed: () => onOpenBranch(null),
+              icon: Icon(
+                branches.isEmpty
+                    ? Icons.add_location_alt_rounded
+                    : Icons.directions_walk_rounded,
+              ),
+              label: Text(
+                branches.isEmpty
+                    ? l10n.marketingAddBranch
+                    : started
+                    ? (isArabic ? 'كمّل المرور' : 'Continue the check')
+                    : (isArabic ? 'ابدأ المرور' : 'Start the check'),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -233,27 +247,14 @@ class MarketingHomeDesktop extends StatelessWidget {
                 : (isArabic
                       ? '${branches.length} فروع مفضلة'
                       : '${branches.length} favourite branches'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // No pull to refresh with a mouse.
-                IconButton(
-                  key: const Key('marketing_home_refresh'),
-                  tooltip: AppLocalizations.of(context)!.mktRefresh,
-                  onPressed: loading ? null : onRetry,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-                const SizedBox(width: TashilSpacing.sm),
-                Text(
-                  Bidi.ltr('${(percent * 100).toInt()}%'),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: complete
-                        ? semantic.success
-                        : tone(verified, scheme.primary),
-                  ),
-                ),
-              ],
+            trailing: Text(
+              Bidi.ltr('${(percent * 100).toInt()}%'),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: complete
+                    ? semantic.success
+                    : tone(verified, scheme.primary),
+              ),
             ),
           ),
           const SizedBox(height: TashilSpacing.lg),
