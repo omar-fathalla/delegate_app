@@ -640,6 +640,17 @@ void main() {
       );
     });
 
+    testWidgets('the branches link is a 48dp target', (tester) async {
+      await pump(tester, const Size(1440, 900));
+      await goTo(tester, 2);
+      final link = find.ancestor(
+        of: find.text('2 فروع'),
+        matching: find.byType(InkWell),
+      );
+      expect(link, findsWidgets);
+      expect(tester.getSize(link.first).height, greaterThanOrEqualTo(48));
+    });
+
     testWidgets('departments: apply filters the list', (tester) async {
       await pump(tester, const Size(1440, 900));
       await goTo(tester, 2);

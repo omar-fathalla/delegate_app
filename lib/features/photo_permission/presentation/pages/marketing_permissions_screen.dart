@@ -2864,16 +2864,28 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       permission.companyName,
                       permission.branchNames,
                     ),
-                    child: Text(
-                      permission.branchNames.length == 1
-                          ? permission.branchNames.first
-                          : l10n.mppBranchesCount(
-                              permission.branchNames.length,
-                            ),
-                      style: factStyle?.copyWith(
-                        color: colorScheme.primary,
-                        decoration: TextDecoration.underline,
-                        decorationColor: colorScheme.primary,
+                    // F-19: a 48dp target, the text alone is 21dp high.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
+                        minWidth: kMinInteractiveDimension,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          permission.branchNames.length == 1
+                              ? permission.branchNames.first
+                              : l10n.mppBranchesCount(
+                                  permission.branchNames.length,
+                                ),
+                          style: factStyle?.copyWith(
+                            color: colorScheme.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: colorScheme.primary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
