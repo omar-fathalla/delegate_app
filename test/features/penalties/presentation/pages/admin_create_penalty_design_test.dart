@@ -11,6 +11,7 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/menus.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
@@ -215,6 +216,25 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.byType(Dialog), findsNWidgets(2));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('required fields are marked and explained', (t) async {
+    await open(t, width: 412);
+    expect(find.byType(RequiredFieldsNote), findsOneWidget);
+    // Company, branch, violation and details.
+    expect(find.byType(RequiredLabel), findsNWidgets(4));
+  });
+
+  testWidgets('a required heading wraps with large text', (t) async {
+    await open(t, width: 360, scale: 2);
+    for (final p in t.renderObjectList<RenderParagraph>(
+      find.descendant(
+        of: find.byType(RequiredLabel),
+        matching: find.byType(RichText),
+      ),
+    )) {
+      expect(p.didExceedMaxLines, isFalse);
+    }
   });
 
   testWidgets('phone: the company list stays a bottom sheet', (t) async {

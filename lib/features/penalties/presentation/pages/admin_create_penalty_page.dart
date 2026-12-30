@@ -3,6 +3,7 @@ import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/menus.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'dart:io';
@@ -1016,12 +1017,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const RequiredFieldsNote(),
+                  const SizedBox(height: TashilSpacing.lg),
                   // 1. Target Company Selector with Search
-                  Text(
+                  _RequiredHeading(
                     AppLocalizations.of(context)!.penTargetCompany,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
                   ),
                   const SizedBox(height: TashilSpacing.sm),
                   _isLoadingCompanies
@@ -1127,11 +1127,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: TashilSpacing.sm,
                       children: [
-                        Text(
+                        _RequiredHeading(
                           AppLocalizations.of(context)!.penIncidentBranch,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
                         ),
                         if (_pinnedBranchIds.isNotEmpty) ...[
                           Text(
@@ -1208,11 +1205,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   const SizedBox(height: 20),
 
                   // 2. Official Violations Schedule Dropdown (لائحة المخالفات الرسمية)
-                  Text(
+                  _RequiredHeading(
                     AppLocalizations.of(context)!.penChooseViolation,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
                   ),
                   const SizedBox(height: TashilSpacing.sm),
                   MenuSelectField<int>(
@@ -1410,11 +1404,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   const SizedBox(height: 20),
 
                   // 5. Incident Description
-                  Text(
+                  _RequiredHeading(
                     AppLocalizations.of(context)!.penIncidentDetails,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
                   ),
                   const SizedBox(height: TashilSpacing.sm),
                   TextFormField(
@@ -1963,4 +1954,19 @@ class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
       ),
     );
   }
+}
+
+/// The heading above a field that must be filled: the text and `*` (C-08).
+class _RequiredHeading extends StatelessWidget {
+  const _RequiredHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+    style: Theme.of(
+      context,
+    ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+    child: RequiredLabel(text, maxLines: null),
+  );
 }
