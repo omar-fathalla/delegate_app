@@ -388,7 +388,6 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
-        border: Border.all(color: colorScheme.primary, width: 1),
       ),
       child: Row(
         children: [
@@ -413,14 +412,14 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   AppLocalizations.of(context)!.violationsPolicy,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                    color: colorScheme.onPrimaryContainer,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   AppLocalizations.of(context)!.penPolicyCardBody,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                    color: colorScheme.onPrimaryContainer,
                     height: 1.35,
                   ),
                 ),
@@ -477,7 +476,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
           final icon = cat == null ? Icons.apps_rounded : _getCategoryIcon(cat);
 
           return Padding(
-            padding: const EdgeInsets.only(left: 8.0),
+            padding: const EdgeInsetsDirectional.only(end: TashilSpacing.sm),
             child: FilterChip(
               avatar: Icon(
                 icon,
@@ -651,14 +650,13 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(TashilRadius.medium),
-                      border: Border.all(color: colorScheme.primary),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.payments_outlined,
                           size: 18,
-                          color: colorScheme.primary,
+                          color: colorScheme.onPrimaryContainer,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -668,7 +666,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                               Text(
                                 AppLocalizations.of(context)!.firstTime,
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
+                                  color: colorScheme.onPrimaryContainer,
                                 ),
                               ),
                               Text(
@@ -679,7 +677,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                                 ),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: colorScheme.primary,
+                                  color: colorScheme.onPrimaryContainer,
                                 ),
                               ),
                             ],

@@ -101,6 +101,7 @@ class MenuOption extends StatelessWidget {
     this.icon,
     this.supportingText,
     this.trailingText,
+    this.trailing,
     this.selected = false,
     this.style = MenuColorStyle.standard,
     this.closeOnActivate = true,
@@ -111,6 +112,9 @@ class MenuOption extends StatelessWidget {
   final IconData? icon;
   final String? supportingText;
   final String? trailingText;
+
+  /// An icon at the end, when there is no [trailingText].
+  final IconData? trailing;
   final bool selected;
   final MenuColorStyle style;
   final bool closeOnActivate;
@@ -134,7 +138,7 @@ class MenuOption extends StatelessWidget {
               ? null
               : Icon(icon),
           trailingIcon: trailingText == null
-              ? null
+              ? (trailing == null ? null : Icon(trailing))
               : Text(trailingText!, style: text.labelLarge),
           style: ButtonStyle(
             minimumSize: const WidgetStatePropertyAll(
@@ -259,6 +263,143 @@ class _ContextMenuRegionState extends State<ContextMenuRegion> {
         onLongPressStart: (d) => _open(d.localPosition),
         onSecondaryTapDown: (d) => _open(d.localPosition),
         child: widget.child,
+      ),
+    );
+  }
+}
+
+/// One choice of a [MenuSelectField].
+class MenuSelectOption<T> {
+  const MenuSelectOption({
+    required this.value,
+    required this.label,
+    this.trailingIcon,
+  });
+
+  final T value;
+  final String label;
+
+  /// A second cue on the row (pinned, restricted).
+  final IconData? trailingIcon;
+}
+
+/// One value in a form, from a menu, when the values can be long (branch
+/// names, the violations schedule). The official [DropdownMenu] keeps the
+/// chosen value on one scrolling line, which hides its start on a phone or
+/// with large text; here it wraps, so it is always readable in full
+/// (TAS-1162). Built from the official [MenuAnchor], [MenuItemButton] and
+/// [InputDecorator].
+///
+/// The value is owned by the parent, like a [Checkbox]. Put the label above
+/// the field.
+class MenuSelectField<T extends Object> extends StatefulWidget {
+  const MenuSelectField({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    required this.hintText,
+    this.leadingIcon,
+    this.validator,
+  });
+
+  final T? value;
+  final List<MenuSelectOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final String hintText;
+  final IconData? leadingIcon;
+  final FormFieldValidator<T>? validator;
+
+  @override
+  State<MenuSelectField<T>> createState() => _MenuSelectFieldState<T>();
+}
+
+class _MenuSelectFieldState<T extends Object>
+    extends State<MenuSelectField<T>> {
+  final _field = GlobalKey<FormFieldState<T>>();
+
+  @override
+  void didUpdateWidget(MenuSelectField<T> old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) {
+      // Not during build: the form listens to its fields.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final field = _field.currentState;
+        if (field != null && field.value != widget.value) {
+          field.didChange(widget.value);
+          // A choice clears «choose a branch» at once.
+          if (field.hasError) field.validate();
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final selected = widget.options
+        .where((o) => o.value == widget.value)
+        .firstOrNull;
+    return FormField<T>(
+      key: _field,
+      initialValue: widget.value,
+      validator: (_) => widget.validator?.call(widget.value),
+      builder: (field) => LayoutBuilder(
+        builder: (context, constraints) => MenuAnchor(
+          style: MenuStyle(
+            minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
+            maximumSize: WidgetStatePropertyAll(
+              Size(
+                constraints.maxWidth,
+                MediaQuery.sizeOf(context).height * 0.5,
+              ),
+            ),
+          ),
+          menuChildren: [
+            for (final o in widget.options)
+              // A fixed width, so a long label wraps instead of being cut.
+              SizedBox(
+                width: constraints.maxWidth,
+                child: MenuOption(
+                  label: o.label,
+                  selected: o.value == widget.value,
+                  trailing: o.trailingIcon,
+                  onPressed: () => widget.onChanged(o.value),
+                ),
+              ),
+          ],
+          builder: (context, controller, _) => Semantics(
+            button: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(TashilRadius.extraSmall),
+              onTap: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              child: InputDecorator(
+                isFocused: controller.isOpen,
+                decoration: InputDecoration(
+                  prefixIcon: widget.leadingIcon == null
+                      ? null
+                      : Icon(widget.leadingIcon),
+                  suffixIcon: Icon(
+                    controller.isOpen
+                        ? Icons.arrow_drop_up
+                        : Icons.arrow_drop_down,
+                  ),
+                  errorText: field.errorText,
+                ),
+                child: Text(
+                  selected?.label ?? widget.hintText,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: selected == null
+                        ? scheme.onSurfaceVariant
+                        : scheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
