@@ -6368,5 +6368,12 @@
   "msrCode": "الكود: {code}",
   "@msrCode": {"placeholders": {"code": {"type": "String"}}},
   "msrDelegatesCount": "{count} مندوب",
-  "@msrDelegatesCount": {"placeholders": {"count": {"type": "int"}}}
+  "@msrDelegatesCount": {"placeholders": {"count": {"type": "int"}}},
+  "tableViolation": "المخالفة",
+  "tableAmount": "المبلغ",
+  "tableRecordedBy": "المحرر",
+  "tableTask": "المهمة",
+  "tableApprovedBy": "وافق عليه",
+  "tableDateRange": "{start} ← {end}",
+  "@tableDateRange": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
 }

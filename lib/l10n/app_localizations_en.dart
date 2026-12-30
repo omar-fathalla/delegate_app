@@ -13374,4 +13374,24 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get tableViolation => 'Violation';
+
+  @override
+  String get tableAmount => 'Amount';
+
+  @override
+  String get tableRecordedBy => 'Recorded by';
+
+  @override
+  String get tableTask => 'Task';
+
+  @override
+  String get tableApprovedBy => 'Approved by';
+
+  @override
+  String tableDateRange(String start, String end) {
+    return '$start → $end';
+  }
 }

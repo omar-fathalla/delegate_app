@@ -18,6 +18,9 @@ class DesktopContent extends StatelessWidget {
   /// Lists and card grids.
   static const listWidth = 1200.0;
 
+  /// Tables: one record per line needs the room.
+  static const tableWidth = 1600.0;
+
   /// One column to read or fill in (settings, profile, notifications).
   static const readingWidth = 720.0;
 

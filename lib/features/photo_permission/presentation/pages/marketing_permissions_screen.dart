@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/desktop_table.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
@@ -2192,7 +2193,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     List<PhotoPermission> permissions,
     String emptyText,
   ) => DesktopContent(
+    maxWidth: DesktopContent.tableWidth,
     builder: (context, margin, width) {
+      final table = !_canApproveOrReject && DesktopTable.fits(context, width);
+      final tableColumns = _tableColumns(AppLocalizations.of(context)!);
       final columns = desktopCardColumns(context, width);
       final rows = permissions.slices(columns).toList();
       return Column(
@@ -2213,11 +2217,19 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       margin,
                       TashilSpacing.xl,
                     ),
-                    itemCount: rows.length,
-                    itemBuilder: (context, i) => desktopCardRow([
-                      for (final p in rows[i])
-                        _buildOngoingCard(context, p, theme),
-                    ], columns: columns),
+                    itemCount: table ? permissions.length + 1 : rows.length,
+                    itemBuilder: (context, i) => !table
+                        ? desktopCardRow([
+                            for (final p in rows[i])
+                              _buildOngoingCard(context, p, theme),
+                          ], columns: columns)
+                        : i == 0
+                        ? DesktopTableHeader(columns: tableColumns)
+                        : _permissionRow(
+                            permissions[i - 1],
+                            tableColumns,
+                            last: i == permissions.length,
+                          ),
                   ),
           ),
         ],
@@ -2852,44 +2864,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 // TAS-552: ids (dev only) on the buttons of each permission, so
                 // Maestro taps the journey's permission, not the newest one;
                 // label = the visible text.
-                child: tashilMaestroDevSemantics(
-                  identifier: 'permission_branches_${permission.uid}',
-                  label: permission.branchNames.length == 1
-                      ? permission.branchNames.first
-                      : l10n.mppBranchesCount(permission.branchNames.length),
-                  button: true,
-                  child: InkWell(
-                    onTap: () => _showBranchesDialog(
-                      context,
-                      permission.companyName,
-                      permission.branchNames,
-                    ),
-                    // F-19: a 48dp target, the text alone is 21dp high.
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: kMinInteractiveDimension,
-                        minWidth: kMinInteractiveDimension,
-                      ),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: Text(
-                          permission.branchNames.length == 1
-                              ? permission.branchNames.first
-                              : l10n.mppBranchesCount(
-                                  permission.branchNames.length,
-                                ),
-                          style: factStyle?.copyWith(
-                            color: colorScheme.primary,
-                            decoration: TextDecoration.underline,
-                            decorationColor: colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: _branchesLink(permission),
               ),
             ),
             if (permission.department != null &&
@@ -2988,114 +2963,262 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   ),
                 ] else if (!_isPending(permission))
                   // TAS-595: a pending request has no field photos yet.
-                  tashilMaestroDevSemantics(
-                    identifier: 'permission_photos_${permission.uid}',
-                    label: l10n.mppFieldPhotos,
-                    button: true,
-                    child: FilledButton.tonalIcon(
-                      key: ValueKey('permission_photos_${permission.uid}'),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (routeContext) => BlocProvider(
-                              create: (_) => di.sl<PhotoPermissionBloc>(),
-                              child: CapturedPhotosViewScreen(
-                                photoPermission: permission,
-                                // TAS-402: branch marketing may not delete field photos.
-                                canDeletePhotos:
-                                    widget.marketingDelegate.role !=
-                                    UserRole.marketing,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.collections_rounded),
-                      label: Text(l10n.mppFieldPhotos),
-                    ),
-                  ),
+                  _photosButton(permission),
                 const Spacer(),
-                if (_canContactSupervisor)
-                  tashilMaestroDevSemantics(
-                    identifier: 'permission_call_${permission.uid}',
-                    label: l10n.mppContactSupervisor,
-                    button: true,
-                    child: IconButton.filled(
-                      key: ValueKey('permission_call_${permission.uid}'),
-                      onPressed: () =>
-                          _showSupervisorDialog(context, permission),
-                      icon: const Icon(Icons.phone_in_talk_rounded),
-                      tooltip: l10n.mppContactSupervisor,
-                    ),
-                  ),
+                if (_canContactSupervisor) _callSupervisorButton(permission),
                 if (canEditDates || canDelete || isPendingReview)
-                  MenuAnchor(
-                    menuChildren: [
-                      if (isPendingReview)
-                        MenuItemButton(
-                          leadingIcon: const Icon(Icons.collections_rounded),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (routeContext) => BlocProvider(
-                                  create: (_) => di.sl<PhotoPermissionBloc>(),
-                                  child: CapturedPhotosViewScreen(
-                                    photoPermission: permission,
-                                    // TAS-402: branch marketing may not delete field photos.
-                                    canDeletePhotos:
-                                        widget.marketingDelegate.role !=
-                                        UserRole.marketing,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                          child: Text(l10n.mppFieldPhotos),
-                        ),
-                      if (canEditDates)
-                        MenuItemButton(
-                          leadingIcon: const Icon(Icons.edit_calendar_rounded),
-                          onPressed: () =>
-                              _showEditDatesDialog(context, permission),
-                          child: Text(l10n.mppEditDuration),
-                        ),
-                      if (canDelete)
-                        MenuItemButton(
-                          leadingIcon: Icon(
-                            Icons.delete_outline_rounded,
-                            color: colorScheme.error,
-                          ),
-                          onPressed: () =>
-                              _confirmDeletePermission(context, permission),
-                          child: Text(
-                            l10n.mppDeletePermission,
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: colorScheme.error),
-                          ),
-                        ),
-                    ],
-                    builder: (context, controller, _) =>
-                        tashilMaestroDevSemantics(
-                          identifier: 'permission_menu_${permission.uid}',
-                          label: l10n.mppPermissionOptions,
-                          button: true,
-                          child: IconButton(
-                            key: ValueKey('permission_menu_${permission.uid}'),
-                            icon: const Icon(Icons.more_vert_rounded),
-                            tooltip: l10n.mppPermissionOptions,
-                            onPressed: () => controller.isOpen
-                                ? controller.close()
-                                : controller.open(),
-                          ),
-                        ),
-                  ),
+                  _permissionMenu(permission),
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _branchesLink(PhotoPermission permission) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return tashilMaestroDevSemantics(
+      identifier: 'permission_branches_${permission.uid}',
+      label: permission.branchNames.length == 1
+          ? permission.branchNames.first
+          : l10n.mppBranchesCount(permission.branchNames.length),
+      button: true,
+      child: InkWell(
+        onTap: () => _showBranchesDialog(
+          context,
+          permission.companyName,
+          permission.branchNames,
+        ),
+        // F-19: a 48dp target, the text alone is 21dp high.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+            minWidth: kMinInteractiveDimension,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              permission.branchNames.length == 1
+                  ? permission.branchNames.first
+                  : l10n.mppBranchesCount(permission.branchNames.length),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.primary,
+                decoration: TextDecoration.underline,
+                decorationColor: colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _photosButton(PhotoPermission permission) {
+    final l10n = AppLocalizations.of(context)!;
+    return tashilMaestroDevSemantics(
+      identifier: 'permission_photos_${permission.uid}',
+      label: l10n.mppFieldPhotos,
+      button: true,
+      child: FilledButton.tonalIcon(
+        key: ValueKey('permission_photos_${permission.uid}'),
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (routeContext) => BlocProvider(
+                create: (_) => di.sl<PhotoPermissionBloc>(),
+                child: CapturedPhotosViewScreen(
+                  photoPermission: permission,
+                  // TAS-402: branch marketing may not delete field photos.
+                  canDeletePhotos:
+                      widget.marketingDelegate.role != UserRole.marketing,
+                ),
+              ),
+            ),
+          );
+        },
+        icon: const Icon(Icons.collections_rounded),
+        label: Text(l10n.mppFieldPhotos),
+      ),
+    );
+  }
+
+  Widget _callSupervisorButton(PhotoPermission permission) {
+    final l10n = AppLocalizations.of(context)!;
+    return tashilMaestroDevSemantics(
+      identifier: 'permission_call_${permission.uid}',
+      label: l10n.mppContactSupervisor,
+      button: true,
+      child: IconButton.filled(
+        key: ValueKey('permission_call_${permission.uid}'),
+        onPressed: () => _showSupervisorDialog(context, permission),
+        icon: const Icon(Icons.phone_in_talk_rounded),
+        tooltip: l10n.mppContactSupervisor,
+      ),
+    );
+  }
+
+  bool _hasMenu(PhotoPermission permission) =>
+      _canEditDatesNow(permission) ||
+      _canDeleteFor(permission) ||
+      (_isPending(permission) && _canReview(permission));
+
+  Widget _permissionMenu(PhotoPermission permission) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final canEditDates = _canEditDatesNow(permission);
+    final canDelete = _canDeleteFor(permission);
+    final isPendingReview = _isPending(permission) && _canReview(permission);
+    return MenuAnchor(
+      menuChildren: [
+        if (isPendingReview)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.collections_rounded),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (routeContext) => BlocProvider(
+                    create: (_) => di.sl<PhotoPermissionBloc>(),
+                    child: CapturedPhotosViewScreen(
+                      photoPermission: permission,
+                      // TAS-402: branch marketing may not delete field photos.
+                      canDeletePhotos:
+                          widget.marketingDelegate.role != UserRole.marketing,
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: Text(l10n.mppFieldPhotos),
+          ),
+        if (canEditDates)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.edit_calendar_rounded),
+            onPressed: () => _showEditDatesDialog(context, permission),
+            child: Text(l10n.mppEditDuration),
+          ),
+        if (canDelete)
+          MenuItemButton(
+            leadingIcon: Icon(
+              Icons.delete_outline_rounded,
+              color: colorScheme.error,
+            ),
+            onPressed: () => _confirmDeletePermission(context, permission),
+            child: Text(
+              l10n.mppDeletePermission,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: colorScheme.error),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) => tashilMaestroDevSemantics(
+        identifier: 'permission_menu_${permission.uid}',
+        label: l10n.mppPermissionOptions,
+        button: true,
+        child: IconButton(
+          key: ValueKey('permission_menu_${permission.uid}'),
+          icon: const Icon(Icons.more_vert_rounded),
+          tooltip: l10n.mppPermissionOptions,
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
+    );
+  }
+
+  /// TAS-1166: the permissions as a table on a wide desktop page. The
+  /// reviewers' decisions and the supervisor switch are not in it: nobody
+  /// with them has this page (see [_buildDesktopList]).
+  List<DesktopTableColumn> _tableColumns(AppLocalizations l10n) => [
+    DesktopTableColumn(l10n.companyLabel, flex: 5),
+    DesktopTableColumn(l10n.hrTabsColStatus, flex: 3),
+    DesktopTableColumn(l10n.attDurationLabel, flex: 5),
+    DesktopTableColumn(l10n.branches, flex: 3),
+    DesktopTableColumn(l10n.sapDepartmentColumn, flex: 3),
+    DesktopTableColumn(l10n.tableApprovedBy, flex: 4, showFrom: 1000),
+    DesktopTableColumn(
+      l10n.ltColActions,
+      width: _canContactSupervisor ? 300 : 248,
+    ),
+  ];
+
+  Widget _permissionRow(
+    PhotoPermission permission,
+    List<DesktopTableColumn> columns, {
+    required bool last,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final dates = DateFormat(
+      'd MMMM',
+      Localizations.localeOf(context).toString(),
+    );
+    final orgUid = permission.organizationUID.isNotEmpty
+        ? permission.organizationUID
+        : widget.marketingDelegate.organizationUID;
+    final department = permission.department ?? '';
+    final approver = permission.approvedBy?.trim() ?? '';
+    return DesktopTableRow(
+      key: ValueKey('permission_row_${permission.uid}'),
+      columns: columns,
+      last: last,
+      selected: permission.uid == _focusId,
+      cells: [
+        CompanyNameWithCode(
+          organizationUID: orgUid,
+          companyUID: permission.companyUID,
+          companyName: permission.companyName,
+          companyCode: permission.companyCode,
+          style: theme.textTheme.titleSmall,
+          codeStyle: theme.textTheme.bodySmall?.copyWith(color: muted),
+        ),
+        _buildStatusBadge(permission),
+        DesktopTableText(
+          l10n.tableDateRange(
+            dates.format(permission.startDate),
+            dates.format(permission.endDate),
+          ),
+          detail: l10n.mppDaysCount(
+            permission.endDate.difference(permission.startDate).inDays,
+          ),
+        ),
+        _branchesLink(permission),
+        if (department.isEmpty)
+          DesktopTableText('—', color: muted)
+        else
+          DesktopTableText(photoDepartmentLabel(l10n, department)),
+        if (approver.isEmpty)
+          DesktopTableText('—', color: muted)
+        else
+          ApproverNameText(
+            approvedBy: approver,
+            organizationUID: orgUid,
+            companyUID: permission.companyUID,
+            currentUserUid: widget.marketingDelegate.uid,
+            currentUserName: widget.marketingDelegate.fullName,
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: theme.textTheme.bodyMedium,
+          ),
+        Row(
+          spacing: TashilSpacing.xs,
+          children: [
+            // TAS-595: a pending request has no field photos yet.
+            if (!_isPending(permission))
+              Flexible(child: _photosButton(permission)),
+            if (_canContactSupervisor) _callSupervisorButton(permission),
+            if (_hasMenu(permission)) _permissionMenu(permission),
+          ],
+        ),
+      ],
     );
   }
 

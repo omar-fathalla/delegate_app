@@ -127,7 +127,8 @@ class ContainmentSection extends StatelessWidget {
         spec: 'components/lists',
         rule:
             'M3 مالوش DataTable رسمي. نستخدمه في التقارير بس، '
-            'وعلى الموبايل جوه scroll أفقي.',
+            'وعلى الموبايل جوه scroll أفقي. وقوائم السجلات على الكمبيوتر '
+            'بـ DesktopTable.',
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,

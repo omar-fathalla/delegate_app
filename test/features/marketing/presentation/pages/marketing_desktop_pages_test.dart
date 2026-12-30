@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/admin/presentation/pages/admin_main_screen.dart';
 // TAS-1162: on a desktop browser every branch marketing page opens beside the
 // rail, not over it. The phone still pushes them as routes. Run with
 // SHOTS=<dir> to also write PNGs of each page.
@@ -149,7 +150,12 @@ NotificationEntity _notice(int i) => NotificationEntity(
   createdAt: _now.subtract(Duration(hours: i)),
 );
 
-PenaltyEntity _penalty(int i, String company) => PenaltyEntity(
+PenaltyEntity _penalty(
+  int i,
+  String company, {
+  PenaltyStatus? status,
+  double? fine,
+}) => PenaltyEntity(
   penaltyId: 'p$i',
   companyId: company,
   companyName: company,
@@ -158,9 +164,9 @@ PenaltyEntity _penalty(int i, String company) => PenaltyEntity(
   title: 'التأخر عن موعد الحضور في الفرع $i',
   category: ViolationCategory.dataMissing,
   incidentDescription: 'تأخر ساعة كاملة',
-  fineAmount: 100.0 * i,
+  fineAmount: fine ?? 100.0 * i,
   currency: 'EGP',
-  status: i == 1 ? PenaltyStatus.deducted : PenaltyStatus.issued,
+  status: status ?? (i == 1 ? PenaltyStatus.deducted : PenaltyStatus.issued),
   evidenceFiles: const [],
   organizationId: 'org1',
   targetDelegateName: 'أحمد سمير',
@@ -341,6 +347,7 @@ void main() {
     Locale locale = const Locale('ar'),
     double textScale = 1,
     bool dark = false,
+    Widget? home,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -365,7 +372,9 @@ void main() {
             ],
             supportedLocales: const [Locale('ar'), Locale('en')],
             locale: locale,
-            home: MarketingMainScreen(delegate: _user(UserRole.marketing)),
+            home:
+                home ??
+                MarketingMainScreen(delegate: _user(UserRole.marketing)),
           ),
         ),
       ),
@@ -411,6 +420,14 @@ void main() {
     // The shell's app bar is the only one.
     expect(find.byType(AppBar), findsOneWidget);
     expect(tester.takeException(), isNull);
+  }
+
+  /// Table lines: same width, one directly under the other.
+  void expectStacked(WidgetTester tester, Finder a, Finder b) {
+    final (first, second) = (tester.getRect(a), tester.getRect(b));
+    expect(second.left, first.left);
+    expect(second.width, first.width);
+    expect(second.top, closeTo(first.bottom, 1));
   }
 
   bool sameRow(WidgetTester tester, Finder a, Finder b) =>
@@ -547,9 +564,13 @@ void main() {
         find.byKey(const Key('penalties_desktop_summary')),
         findsOneWidget,
       );
-      // One company: its penalties are open, two beside each other.
-      final first = find.byKey(const ValueKey('p1'));
-      expect(sameRow(tester, first, find.byKey(const ValueKey('p2'))), isTrue);
+      // One company: its penalties are open, one line each (TAS-1166).
+      final first = find.byKey(const ValueKey('penalty_row_p1'));
+      expectStacked(
+        tester,
+        first,
+        find.byKey(const ValueKey('penalty_row_p2')),
+      );
       await tester.tap(
         find.byKey(const ValueKey('penalties_company_شركة ألفا')),
       );
@@ -557,6 +578,133 @@ void main() {
       expect(first, findsNothing);
     },
   );
+
+  testWidgets('penalties: a line opens every detail', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 5);
+    expect(find.text('تأخر ساعة كاملة'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('penalty_row_p1')));
+    await settle(tester);
+    final dialog = find.byKey(const Key('penalty_details_dialog'));
+    expect(dialog, findsOneWidget);
+    expect(find.text('تأخر ساعة كاملة'), findsOneWidget);
+    await capture(tester, 'penalty-details-1440');
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.byType(TextButton)).last,
+    );
+    await settle(tester);
+    expect(dialog, findsNothing);
+  });
+
+  group('penalties: the branches marketing manager decides on the line', () {
+    // The tab as AdminMainScreen, the manager's shell, shows it.
+    Widget managerTab() => Scaffold(
+      body: BlocProvider<PenaltyBloc>.value(
+        value: penalties,
+        child: ManagerPenaltiesTab(
+          delegate: _user(UserRole.branchesMarketingManager),
+        ),
+      ),
+    );
+
+    void pending(List<PenaltyEntity> list) => whenListen(
+      penalties,
+      const Stream<PenaltyState>.empty(),
+      initialState: PenaltyLoadedState(
+        penalties: list,
+        totalFineAmount: 0,
+        deductedAmount: 0,
+      ),
+    );
+
+    // Up to 1000 is final, more goes on to the general manager.
+    for (final (fine, next) in const [
+      (1000.0, PenaltyStatus.issued),
+      (1000.5, PenaltyStatus.pendingGeneralManager),
+    ]) {
+      testWidgets('approve $fine gives ${next.name}', (tester) async {
+        pending([
+          _penalty(
+            1,
+            'شركة ألفا',
+            status: PenaltyStatus.pendingBranchesMarketing,
+            fine: fine,
+          ),
+          _penalty(2, 'شركة ألفا'),
+        ]);
+        await pump(tester, const Size(1440, 900), home: managerTab());
+        await capture(tester, 'penalties-manager-1440');
+        expect(find.byKey(const ValueKey('penalty_approve_p2')), findsNothing);
+        clearInteractions(penalties);
+        await tester.tap(find.byKey(const ValueKey('penalty_approve_p1')));
+        await settle(tester);
+        final sent =
+            verify(() => penalties.add(captureAny())).captured.single
+                as UpdatePenaltyStatusEvent;
+        expect(sent.penaltyId, 'p1');
+        expect(sent.status, next);
+        // The button did not open the line's details too.
+        expect(find.byKey(const Key('penalty_details_dialog')), findsNothing);
+      });
+    }
+
+    testWidgets('reject asks for the reason first', (tester) async {
+      pending([
+        _penalty(
+          1,
+          'شركة ألفا',
+          status: PenaltyStatus.pendingBranchesMarketing,
+        ),
+      ]);
+      await pump(tester, const Size(1440, 900), home: managerTab());
+      clearInteractions(penalties);
+      await tester.tap(find.byKey(const ValueKey('penalty_reject_p1')));
+      await settle(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      verifyNever(() => penalties.add(any()));
+    });
+
+    for (final (width, web) in const [(1440.0, false), (800.0, true)]) {
+      testWidgets('the cards stay at $width, browser: $web', (tester) async {
+        WebRuntimePolicy.debugIsWebOverride = web;
+        pending([
+          _penalty(
+            1,
+            'شركة ألفا',
+            status: PenaltyStatus.pendingBranchesMarketing,
+          ),
+        ]);
+        await pump(tester, Size(width, 900), home: managerTab());
+        expect(find.byType(CompanyPenaltiesSettingsPage), findsOneWidget);
+        expect(find.byKey(const ValueKey('penalty_row_p1')), findsNothing);
+      });
+    }
+  });
+
+  testWidgets('tasks: lines with the action on them', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 4);
+    final row = find.byKey(const ValueKey('task_row_t1'));
+    final start = find.byKey(const ValueKey('task_quick_inProgress_t1'));
+    expect(find.descendant(of: row, matching: start), findsOneWidget);
+    clearInteractions(tasks);
+    await tester.tap(start);
+    await settle(tester);
+    verify(() => tasks.add(any())).called(1);
+  });
+
+  testWidgets('a window too narrow for the tables keeps the cards', (
+    tester,
+  ) async {
+    await pump(tester, const Size(860, 900));
+    await goTo(tester, 2);
+    expect(find.byKey(const ValueKey('permission_card_pp1')), findsOneWidget);
+    await goTo(tester, 4);
+    expect(find.byKey(const ValueKey('task_card_t1')), findsOneWidget);
+    await goTo(tester, 5);
+    expect(find.byKey(const ValueKey('p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('penalty_row_p1')), findsNothing);
+  });
 
   testWidgets('penalties: recording opens in a dialog a stray click keeps', (
     tester,
@@ -619,7 +767,7 @@ void main() {
   });
 
   group('photos', () {
-    testWidgets('toolbar on one row, cards beside each other', (tester) async {
+    testWidgets('toolbar on one row, a table under it', (tester) async {
       await pump(tester, const Size(1440, 900));
       await goTo(tester, 2);
       final search = tester.getCenter(find.byType(SearchBar)).dy;
@@ -630,14 +778,19 @@ void main() {
       ]) {
         expect(tester.getCenter(find.byKey(Key(key))).dy, closeTo(search, 4));
       }
-      expect(
-        sameRow(
-          tester,
-          find.byKey(const ValueKey('permission_card_pp1')),
-          find.byKey(const ValueKey('permission_card_pp2')),
-        ),
-        isTrue,
+      final row = find.byKey(const ValueKey('permission_row_pp1'));
+      expectStacked(
+        tester,
+        row,
+        find.byKey(const ValueKey('permission_row_pp2')),
       );
+      // Every option is on the line.
+      for (final key in ['permission_photos_pp1', 'permission_menu_pp1']) {
+        expect(
+          find.descendant(of: row, matching: find.byKey(ValueKey(key))),
+          findsOneWidget,
+        );
+      }
     });
 
     testWidgets('the branches link is a 48dp target', (tester) async {
