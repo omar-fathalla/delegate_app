@@ -17,6 +17,8 @@ import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.d
 /// |---|---|
 /// | [kSubmitDuplicateSameCompany] | the ID or phone is already a delegate here |
 /// | [kSubmitDuplicateOtherCompany] | registered in another company ({company}) |
+/// | [kSubmitDuplicatePhoneSameCompany] | the mobile is another delegate's here (TAS-1143) |
+/// | [kSubmitDuplicatePhoneOtherCompany] | the mobile is used in another company ({company}) |
 /// | [kSubmitOrgAdminNoCompany] | a chain admin tried to register directly |
 /// | [kSubmitNationalIdFormat] | the server refused the national ID format |
 /// | [kSubmitNoCompany] | no company (empty companyUID) |
@@ -35,6 +37,8 @@ import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.d
 /// | [kSubmitUnknown] | anything else: a problem number, never `$e` |
 const kSubmitDuplicateSameCompany = 'duplicate_same_company';
 const kSubmitDuplicateOtherCompany = 'duplicate_other_company';
+const kSubmitDuplicatePhoneSameCompany = 'duplicate_phone_same_company';
+const kSubmitDuplicatePhoneOtherCompany = 'duplicate_phone_other_company';
 const kSubmitOrgAdminNoCompany = 'org_admin_no_company';
 const kSubmitNationalIdFormat = 'national_id_format';
 const kSubmitNoCompany = 'no_company';
@@ -87,7 +91,12 @@ SubscriptionSubmitFailure? duplicateFailure(DelegateDuplicateResult result) {
   final name = (result.companyName ?? '').trim();
   return SubscriptionSubmitFailure(
     message,
-    reason: other ? kSubmitDuplicateOtherCompany : kSubmitDuplicateSameCompany,
+    reason: switch ((other, result.isPhone)) {
+      (true, true) => kSubmitDuplicatePhoneOtherCompany,
+      (true, false) => kSubmitDuplicateOtherCompany,
+      (false, true) => kSubmitDuplicatePhoneSameCompany,
+      (false, false) => kSubmitDuplicateSameCompany,
+    },
     companyName: other && name.isNotEmpty ? name : null,
   );
 }
@@ -109,7 +118,7 @@ SubscriptionSubmitFailure duplicateCheckFailure(FirebaseFunctionsException e) {
   if (code == 'invalid-argument' && message.contains('nationalid-format')) {
     return submitFailure(
       kSubmitNationalIdFormat,
-      'الرقم القومي يجب أن يكون 14 رقماً.',
+      'الرقم القومي مش صحيح. راجعه من البطاقة.',
     );
   }
   if (code == 'invalid-argument' && message.contains('companyuid')) {

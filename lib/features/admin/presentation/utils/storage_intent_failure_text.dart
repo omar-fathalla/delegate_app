@@ -71,6 +71,13 @@ String subscriptionSubmitFailureText(
       return name.isEmpty
           ? l10n.subFailDuplicateOtherCompany
           : l10n.subFailDuplicateOtherNamedCompany(name);
+    case kSubmitDuplicatePhoneSameCompany:
+      return l10n.subFailDuplicatePhoneSameCompany;
+    case kSubmitDuplicatePhoneOtherCompany:
+      final name = (f.companyName ?? '').trim();
+      return name.isEmpty
+          ? l10n.subFailDuplicatePhoneOtherCompany
+          : l10n.subFailDuplicatePhoneOtherNamedCompany(name);
     case kSubmitOrgAdminNoCompany:
       return l10n.subFailOrgAdminNoCompany;
     case kSubmitNationalIdFormat:

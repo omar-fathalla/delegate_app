@@ -5,6 +5,40 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('TAS-1143: a new ID must be able to exist, login stays lenient', () {
+    final now = DateTime.utc(2026, 12, 31, 12);
+    bool ok(String id) => isPlausibleNewDelegateId(id, now: now);
+    for (final id in [
+      '29001010100011',
+      '29602290100011',
+      '30512310100011',
+      '784-1990-1234567-1',
+    ]) {
+      expect(ok(id), isTrue, reason: id);
+    }
+    const reversed = '11000101010092';
+    for (final id in [
+      reversed,
+      '49001010100011',
+      '29002300100011',
+      '29502290100011',
+      '29004310100011',
+      '29000010100011',
+      '29013010100011',
+      '29001000100011',
+      '32701010100011',
+      '2900101010001',
+      '785199012345671',
+    ]) {
+      expect(ok(id), isFalse, reason: id);
+    }
+    expect(isValidDelegateId(reversed), isTrue);
+    expect(
+      validateLoginSecret(reversed, emptyMessage: 'e', invalidMessage: 'i'),
+      isNull,
+    );
+  });
+
   group('normalizeEgyptianPhone', () {
     test('accepts the formats already stored for delegates', () {
       expect(normalizeEgyptianPhone('+20 123 456 7890'), '01234567890');

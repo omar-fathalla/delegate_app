@@ -150,7 +150,9 @@ Each phase ends with a check that proves it works. Do not start the next phase u
   - [x] `scripts/ci/merge_guard.sh <pr> [--merge]`: refuses unless every CI job is green on the PR head, from GitHub checks **or** `local-ci/<job>` statuses. Agents and the `pr-gate` skill merge only through it.
 - [x] `scripts/ci/mac_agent.sh`, installed with `bash scripts/ci/install_mac_agent.sh` (LaunchAgent, every 10 min, no sudo):
   - runner health: notification when a `delegate-app` runner is offline > 15 min, and when it is back;
+  - runs from its own detached worktree (`worktrees/ci-agent`) and moves it to `origin/dev` before every pass (TAS-1142); never install it from a working branch by hand;
   - after each merge: new `origin/dev` SHA → `local_ci.sh --jobs mac-gate --post-status`;
+  - while `mac-gate` is red, `merge_guard.sh` prints a notice with the count and the first bad SHA (it does not block);
   - nightly (first pass after 00:30 Cairo): full `local_ci.sh --no-apk --post-status` on `dev`, then cleanup.
   - Why local, not a GitHub `schedule`: scheduled workflows run from the default branch (`main`), and they would need the runner user to own simulators and secrets.
 - [x] `scripts/ci/cleanup.sh [--dry-run]`: only CI-owned leftovers (old `/tmp/local-ci.noindex`, slot tmp, stale leases, unleased `Tashil-CI-*` sims). Never DerivedData or personal devices.

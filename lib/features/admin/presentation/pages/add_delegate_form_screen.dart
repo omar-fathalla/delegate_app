@@ -882,6 +882,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         if (!isValidDelegateId(v)) {
           return AppLocalizations.of(context)!.adfInvalidNationalId;
         }
+        if (!isPlausibleNewDelegateId(v)) {
+          return AppLocalizations.of(context)!.adfImpossibleNationalId;
+        }
         return null;
       },
     );

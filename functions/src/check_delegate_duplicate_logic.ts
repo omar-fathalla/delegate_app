@@ -38,6 +38,27 @@ export function isValidDelegateNationalId(id: string): boolean {
 }
 
 /**
+ * TAS-1143: a delegate ID that can exist, for a NEW registration or a changed
+ * national ID only. An Egyptian ID starts with the century (2 = 19xx, 3 = 20xx)
+ * and a real birth date that has passed, so an ID typed backwards is refused.
+ * Delegates already stored with an impossible ID still log in and keep working:
+ * never use this on login or on a stored value. Emirates IDs are as before.
+ */
+export function isPlausibleNewNationalId(id: string, now: Date = new Date()): boolean {
+  if (isValidEmiratesId(id)) return true;
+  if (!isValidEgyptianNationalId(id)) return false;
+  const century = id[0] === "2" ? 1900 : id[0] === "3" ? 2000 : 0;
+  if (!century) return false;
+  const year = century + Number(id.slice(1, 3));
+  const month = Number(id.slice(3, 5));
+  const day = Number(id.slice(5, 7));
+  const born = new Date(Date.UTC(year, month - 1, day));
+  // Date rolls 30 February over to March: the parts must come back unchanged.
+  return born.getUTCFullYear() === year && born.getUTCMonth() === month - 1 &&
+    born.getUTCDate() === day && born.getTime() <= now.getTime();
+}
+
+/**
  * TAS-818: characters people type or paste inside an ID: whitespace, the ASCII
  * hyphen (as printed on the Emirates ID card, 784-YYYY-NNNNNNN-C), the Unicode
  * dashes U+2010..U+2015, the minus sign U+2212, and invisible marks a copy from
@@ -250,26 +271,38 @@ export function decideDuplicate(
   };
 }
 
-/** Public payload: boolean, reason, and the other company NAME only. */
+/** Public payload: boolean, reason, which value matched, and the other company NAME only. */
 export function publicDuplicateResult(decision: DuplicateDecision): {
   duplicate: boolean;
   reason?: DuplicateReason;
   companyName?: string;
+  /** TAS-1143: the matched value, so the client marks the right field. */
+  field?: DuplicateField;
 } {
+  const field = decision.field ? {field: decision.field} : {};
   if (!decision.duplicate) return {duplicate: false};
   if (decision.reason === "another_company") {
     return {
       duplicate: true,
       reason: "another_company",
       ...(decision.companyName ? {companyName: decision.companyName} : {}),
+      ...field,
     };
   }
-  return {duplicate: true, reason: "same_company"};
+  return {duplicate: true, reason: "same_company", ...field};
 }
 
-/** Strip separators and fold +20 / 0020 / 20 prefixes to 01xxxxxxxxx. */
+/** UAE mobile 05xxxxxxxx from its +971 / 00971 / 971 / 5xxxxxxxx forms, else "" (TAS-1143). */
+function normalizeUaeMobile(digits: string): string {
+  const m = /^(?:00971|971|0)?0?(5\d{8})$/.exec(digits);
+  return m ? "0" + m[1] : "";
+}
+
+/** Strip separators and fold +20 / 0020 / 20 prefixes to 01xxxxxxxxx (and +971 to 05xxxxxxxx). */
 export function normalizeEgyptianPhone(raw: string): string {
   let s = normalizeIdDigits(raw).replace(/[^\d]/g, "");
+  const uae = normalizeUaeMobile(s);
+  if (uae) return uae;
   if (s.startsWith("0020")) s = s.slice(4);
   else if (s.startsWith("20") && s.length >= 12) s = s.slice(2);
   if (s.startsWith("1") && s.length === 10) s = "0" + s;
@@ -303,6 +336,10 @@ export function phoneQueryVariants(raw: string): string[] {
       // +20 10x xxx xxxx when rest is 10 digits starting with 1
       out.add("+20 " + nat.slice(0, 3) + " " + nat.slice(3, 6) + " " + nat.slice(6));
     }
+  }
+  if (/^05\d{8}$/.test(local)) {
+    const rest = local.slice(1); // 5xxxxxxxx
+    for (const v of [rest, "971" + rest, "+971" + rest, "00971" + rest]) out.add(v);
   }
   out.add(normalizeIdDigits(raw).replace(/[^\d+]/g, ""));
   return [...out].filter(Boolean);

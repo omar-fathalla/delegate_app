@@ -11351,6 +11351,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adfEnterNationalId => 'يرجى إدخال الرقم القومي';
 
   @override
+  String get adfImpossibleNationalId =>
+      'الرقم القومي مش صحيح. راجعه من البطاقة، ممكن يكون مكتوب بالعكس';
+
+  @override
   String get adfInvalidNationalId =>
       'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784';
 
@@ -11417,7 +11421,21 @@ class AppLocalizationsAr extends AppLocalizations {
       'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.';
 
   @override
-  String get subFailNationalIdFormat => 'الرقم القومي يجب أن يكون 14 رقماً.';
+  String get subFailDuplicatePhoneSameCompany =>
+      'رقم الموبايل مسجل بالفعل لمندوب آخر في هذه الشركة.';
+
+  @override
+  String get subFailDuplicatePhoneOtherCompany =>
+      'رقم الموبايل مسجل بالفعل في شركة أخرى.';
+
+  @override
+  String subFailDuplicatePhoneOtherNamedCompany(String company) {
+    return 'رقم الموبايل مسجل بالفعل في شركة: $company.';
+  }
+
+  @override
+  String get subFailNationalIdFormat =>
+      'الرقم القومي مش صحيح. راجعه من البطاقة.';
 
   @override
   String get subFailNoCompany => 'اختر الشركة أولاً ثم أعد المحاولة.';
