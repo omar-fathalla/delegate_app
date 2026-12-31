@@ -134,6 +134,7 @@ seed_local_properties() {
   local cand
   for cand in \
     "$REPO_ROOT/android/local.properties" \
+    "$HOME/.tashil-ci-files/android-local.properties" \
     "$HOME/Development/SwitchPoint/delegate_app/android/local.properties" \
     /tmp/build-ce97cb3/android/local.properties \
     /tmp/build-f7dbcf37/android/local.properties \
@@ -153,7 +154,8 @@ seed_local_properties
 # Gitignored iOS dev Firebase config (tashil-dev), needed by iOS dev builds (mac-gate).
 seed_ios_dev_firebase() {
   local rel="ios/config/dev/GoogleService-Info.plist" cand
-  for cand in "$REPO_ROOT/$rel" "${TASHIL_CI_IOS_DEV_PLIST:-}"; do
+  for cand in "$REPO_ROOT/$rel" "${TASHIL_CI_IOS_DEV_PLIST:-}" \
+    "$HOME/.tashil-ci-files/ios-dev-GoogleService-Info.plist"; do
     if [[ -n "$cand" && -f "$cand" ]]; then
       mkdir -p "$SRC/$(dirname "$rel")"
       cp "$cand" "$SRC/$rel"
