@@ -76,14 +76,14 @@ test("company staff learn a chain duplicate without reading it; scope and rate l
     // Sister company in the same chain: found, and only the name comes back.
     for (const uid of ["hrA", "adminA", "supA"]) {
       const r = await call({nationalId: NID_B, companyUID: CO_A}, uid);
-      assert.deepEqual(r, {duplicate: true, reason: "another_company", companyName: "Fake B"}, uid);
+      assert.deepEqual(r, {duplicate: true, reason: "another_company", companyName: "Fake B", field: "nationalId"}, uid);
     }
     // Own company.
     assert.deepEqual(await call({nationalId: NID_A, companyUID: CO_A}, "hrA"),
-      {duplicate: true, reason: "same_company"});
+      {duplicate: true, reason: "same_company", field: "nationalId"});
     // Another chain is also a duplicate (TAS-70: a delegate belongs to one company only).
     assert.deepEqual(await call({nationalId: NID_X, companyUID: CO_A}, "hrA"),
-      {duplicate: true, reason: "another_company", companyName: "Fake X"});
+      {duplicate: true, reason: "another_company", companyName: "Fake X", field: "nationalId"});
     // Free and inactive IDs.
     assert.deepEqual(await call({nationalId: NID_FREE, companyUID: CO_A}, "hrA"), {duplicate: false});
     assert.deepEqual(await call({nationalId: NID_OLD, companyUID: CO_A}, "hrA"), {duplicate: false});
@@ -99,15 +99,15 @@ test("company staff learn a chain duplicate without reading it; scope and rate l
     // TAS-818: the Emirates ID as printed on the card (with dashes) matches
     // the stored digits-only copy, before it was rejected as nationalId-format.
     assert.deepEqual(await call({nationalId: "784-1990-0008180-1", companyUID: CO_A}, "hrA"),
-      {duplicate: true, reason: "another_company", companyName: "Fake B"});
+      {duplicate: true, reason: "another_company", companyName: "Fake B", field: "nationalId"});
     assert.deepEqual(await call({nationalId: "784\u20131990\u20130008180\u20131", companyUID: CO_A}, "hrA"),
-      {duplicate: true, reason: "another_company", companyName: "Fake B"});
+      {duplicate: true, reason: "another_company", companyName: "Fake B", field: "nationalId"});
     assert.deepEqual(await call({nationalId: "784-1990-0008180-9", companyUID: CO_A}, "hrA"),
       {duplicate: false});
 
     // No delegate fields leak: the payload keys are fixed.
     const r = await call({nationalId: NID_B, companyUID: CO_A}, "adminA");
-    assert.deepEqual(Object.keys(r).sort(), ["companyName", "duplicate", "reason"]);
+    assert.deepEqual(Object.keys(r).sort(), ["companyName", "duplicate", "field", "reason"]);
 
     // Scope: a company caller cannot check as the sister company.
     assert.match(await codeOf(call({nationalId: NID_B, companyUID: CO_B}, "hrA")), /^permission-denied/);
@@ -117,6 +117,14 @@ test("company staff learn a chain duplicate without reading it; scope and rate l
       /^failed-precondition:org-admin-no-company/);
     assert.match(await codeOf(checkDelegateDuplicate.run({nationalId: NID_B, companyUID: CO_A}, {})),
       /^unauthenticated/);
+    // TAS-1143: a shared phone is a duplicate and says so; a free ID with it does not hide it.
+    await del(ORG, CO_B, "d-ph", {nationalityID: "29001010100055", phoneNumber: "+971501110143", companyName: "Fake B"});
+    assert.deepEqual(await call({nationalId: NID_FREE, phoneNumber: "0501110143", companyUID: CO_A}, "hrA"),
+      {duplicate: true, reason: "another_company", companyName: "Fake B", field: "phoneNumber"});
+    // An ID typed backwards is refused with the reason old clients already know.
+    assert.match(await codeOf(call({nationalId: "11000101010092", companyUID: CO_A}, "hrA")),
+      /^invalid-argument:nationalId-format/);
+
     // Bad input.
     assert.match(await codeOf(call({nationalId: "123", companyUID: CO_A}, "hrA")), /^invalid-argument/);
     assert.match(await codeOf(call({nationalId: NID_B}, "hrA")), /^invalid-argument/);

@@ -48,7 +48,8 @@ test("a hit in the caller's company is same_company and never returns a company 
     {companyUID: "c1", companyName: "Acme", field: "nationalId"},
   ]);
   assert.deepStrictEqual(d, {duplicate: true, reason: "same_company", field: "nationalId"});
-  assert.deepStrictEqual(L.publicDuplicateResult(d), {duplicate: true, reason: "same_company"});
+  assert.deepStrictEqual(L.publicDuplicateResult(d),
+    {duplicate: true, reason: "same_company", field: "nationalId"});
 });
 
 test("a hit in another company returns only that company's name", () => {
@@ -62,6 +63,7 @@ test("a hit in another company returns only that company's name", () => {
     duplicate: true,
     reason: "another_company",
     companyName: "شركة النور",
+    field: "phoneNumber",
   });
 });
 
@@ -201,4 +203,52 @@ test("planRequestOnDelegateDeleted: cancel unpaid open, mark paid open and appro
   assert.strictEqual(P({status: "action_required", requestType: "delete_delegate", paymentStatus: "paid"}), "cancel");
   assert.strictEqual(P({status: "rejected", requestType: "new_delegate"}), "skip");
   assert.strictEqual(P({status: "pending", requestType: "new_delegate", delegateDeletedAt: {seconds: 1}}), "skip");
+});
+
+// TAS-1143
+test("isPlausibleNewNationalId refuses an ID typed backwards and impossible dates", () => {
+  const now = new Date("2026-12-31T12:00:00Z");
+  const ok = (id) => L.isPlausibleNewNationalId(id, now);
+  for (const id of ["29001010100011", "30002290100011", "29602290100011", "30512310100011", "784199012345671"]) {
+    assert.ok(ok(id), id);
+  }
+  const reversed = [..."29001010100011"].reverse().join("");
+  for (const id of [
+    reversed,
+    "19001010100011", // century digit
+    "49001010100011",
+    "29002300100011", // 30 February
+    "29502290100011", // 29 February, not a leap year
+    "29004310100011", // 31 April
+    "29000100100011", // month 0
+    "29013100100011", // month 13
+    "29001000100011", // day 0
+    "32701010100011", // future
+    "2900101010001",
+    "785199012345671",
+  ]) assert.ok(!ok(id), id);
+  // Stored IDs keep the old, format-only check.
+  assert.ok(L.isValidDelegateNationalId(reversed));
+});
+
+test("publicDuplicateResult says which value matched", () => {
+  for (const field of ["nationalId", "phoneNumber"]) {
+    const same = L.decideDuplicate("c1", [{companyUID: "c1", companyName: "One", field}]);
+    assert.deepStrictEqual(L.publicDuplicateResult(same), {duplicate: true, reason: "same_company", field});
+    const other = L.decideDuplicate("c1", [{companyUID: "c2", companyName: "Two", field}]);
+    assert.deepStrictEqual(L.publicDuplicateResult(other),
+      {duplicate: true, reason: "another_company", companyName: "Two", field});
+  }
+});
+
+test("UAE mobiles match in every stored form, Egyptian ones are unchanged", () => {
+  for (const raw of ["0501234567", "+971501234567", "00971501234567", "971 50 123 4567", "501234567"]) {
+    assert.equal(L.normalizeEgyptianPhone(raw), "0501234567", raw);
+    const v = L.phoneQueryVariants(raw);
+    for (const form of ["0501234567", "501234567", "971501234567", "+971501234567", "00971501234567"]) {
+      assert.ok(v.includes(form), `${raw} -> ${form}`);
+    }
+  }
+  assert.equal(L.normalizeEgyptianPhone("+201012345678"), "01012345678");
+  assert.ok(!L.isValidEgyptianPhone("0501234567"));
 });

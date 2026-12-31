@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Supervisor submits a national-ID change for super-admin / tech approval.
 class UpdateNationalIdRequestSheet extends StatefulWidget {
@@ -165,6 +166,11 @@ class _UpdateNationalIdRequestSheetState
                   final t = v?.trim() ?? '';
                   if (!isValidDelegateId(t)) {
                     return 'الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784';
+                  }
+                  if (!isPlausibleNewDelegateId(t)) {
+                    return AppLocalizations.of(
+                      context,
+                    )!.adfImpossibleNationalId;
                   }
                   if (t == widget.currentNationalId.trim()) {
                     return 'أدخل رقماً مختلفاً عن الرقم الحالي';

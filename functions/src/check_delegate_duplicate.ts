@@ -2,7 +2,7 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   normalizeIdDigits,
-  isValidDelegateNationalId,
+  isPlausibleNewNationalId,
 } from "./check_delegate_duplicate_logic";
 import {findDuplicatePublic} from "./check_delegate_duplicate_query";
 import {claimBackedCaller} from "./staff_claims";
@@ -34,7 +34,8 @@ function isOrgAdmin(role: string): boolean {
 /**
  * checkDelegateDuplicate (staff-only)
  * Input: { nationalId: string, phoneNumber: string, companyUID: string }
- * Output: { duplicate: boolean, reason?: "same_company" | "another_company", companyName?: string }
+ * Output: { duplicate: boolean, reason?: "same_company" | "another_company", companyName?: string,
+ *   field?: "nationalId" | "phoneNumber" }
  * companyName is returned only for another_company, and is the other company's
  * display name only — no IDs or delegate details.
  *
@@ -88,7 +89,8 @@ export const checkDelegateDuplicate = functions
     if (!nationalId && !phoneNumber) {
       throw new functions.https.HttpsError("invalid-argument", "nationalId or phoneNumber is required.");
     }
-    if (nationalId && !isValidDelegateNationalId(nationalId)) {
+    // TAS-1143: clients send the ID for a new registration or a changed ID only.
+    if (nationalId && !isPlausibleNewNationalId(nationalId)) {
       throw new functions.https.HttpsError("invalid-argument", "nationalId-format");
     }
     if (!companyUID) {

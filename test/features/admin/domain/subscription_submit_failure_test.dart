@@ -52,13 +52,41 @@ final Map<String, (SubscriptionSubmitFailure, String)> _cases = {
     )!,
     'مسجل بالفعل في شركة أخرى. يرجى حذفه منها أولاً.',
   ),
+  // TAS-1143: the server says the mobile is the taken value.
+  'phone, same company': (
+    duplicateFailure(
+      const DelegateDuplicateResult(duplicate: true, field: 'phoneNumber'),
+    )!,
+    'رقم الموبايل مسجل بالفعل لمندوب آخر في هذه الشركة.',
+  ),
+  'phone, other company, named': (
+    duplicateFailure(
+      DelegateDuplicateResult.fromMap(const {
+        'duplicate': true,
+        'reason': 'another_company',
+        'companyName': 'Fake Beta Co',
+        'field': 'phoneNumber',
+      }),
+    )!,
+    'رقم الموبايل مسجل بالفعل في شركة: Fake Beta Co.',
+  ),
+  'phone, other company, no name': (
+    duplicateFailure(
+      const DelegateDuplicateResult(
+        duplicate: true,
+        reason: 'another_company',
+        field: 'phoneNumber',
+      ),
+    )!,
+    'رقم الموبايل مسجل بالفعل في شركة أخرى.',
+  ),
   'org admin': (
     duplicateCheckFailure(_fx('failed-precondition', 'org-admin-no-company')),
     'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.',
   ),
   'national id format': (
     duplicateCheckFailure(_fx('invalid-argument', 'nationalId-format')),
-    'الرقم القومي يجب أن يكون 14 رقماً.',
+    'الرقم القومي مش صحيح. راجعه من البطاقة.',
   ),
   'no company (callable)': (
     duplicateCheckFailure(_fx('invalid-argument', 'companyUID required')),

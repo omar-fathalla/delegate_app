@@ -1,6 +1,7 @@
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
+  isPlausibleNewNationalId,
   isValidDelegateNationalId,
   isValidEgyptianPhone,
   normalizeEgyptianPhone,
@@ -392,8 +393,8 @@ export const submitNationalIdUpdate = functions
     if (!companyUID || !newNationalId) {
       throw new functions.https.HttpsError("invalid-argument", "companyUID والرقم القومي الجديد مطلوبان.");
     }
-    if (!isValidDelegateNationalId(newNationalId)) {
-      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784.");
+    if (!isPlausibleNewNationalId(newNationalId)) {
+      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي مش صحيح. لازم يكون 14 رقمًا زي المكتوب في البطاقة، أو هوية إماراتية 15 رقمًا تبدأ بـ 784.");
     }
     if (profileEditCompanyScope(caller.role, caller.companyUID, companyUID) !== "ok") {
       throw new functions.https.HttpsError("permission-denied", "غير مسموح.");
@@ -555,8 +556,9 @@ export const reviewNationalIdUpdate = functions
     if (!companyUID || !delegateUid) {
       throw new functions.https.HttpsError("failed-precondition", "بيانات الطلب غير مكتملة.");
     }
-    if (!isValidDelegateNationalId(newId)) {
-      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي 14 رقمًا، أو الهوية الإماراتية 15 رقمًا تبدأ بـ 784.");
+    // TAS-1143: an impossible ID can still be rejected, never approved.
+    if (approve ? !isPlausibleNewNationalId(newId) : !isValidDelegateNationalId(newId)) {
+      throw new functions.https.HttpsError("invalid-argument", "الرقم القومي مش صحيح. لازم يكون 14 رقمًا زي المكتوب في البطاقة، أو هوية إماراتية 15 رقمًا تبدأ بـ 784.");
     }
 
     let collected: Awaited<ReturnType<typeof collectTargets>> | undefined;

@@ -19169,6 +19169,12 @@ abstract class AppLocalizations {
   /// **'Enter the national ID'**
   String get adfEnterNationalId;
 
+  /// TAS-1143 a new national ID with no real birth date
+  ///
+  /// In en, this message translates to:
+  /// **'This national ID is not valid. Check it against the card, it may be typed backwards'**
+  String get adfImpossibleNationalId;
+
   /// TAS-925 add delegate form
   ///
   /// In en, this message translates to:
@@ -19283,10 +19289,28 @@ abstract class AppLocalizations {
   /// **'A chain admin doesn\'t register delegates directly. Register the delegate from a supervisor or company admin account.'**
   String get subFailOrgAdminNoCompany;
 
+  /// TAS-1143 the mobile is taken
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number is already registered to another delegate in this company.'**
+  String get subFailDuplicatePhoneSameCompany;
+
+  /// TAS-1143 the mobile is taken
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number is already registered in another company.'**
+  String get subFailDuplicatePhoneOtherCompany;
+
+  /// TAS-1143 the mobile is taken
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number is already registered in company: {company}.'**
+  String subFailDuplicatePhoneOtherNamedCompany(String company);
+
   /// TAS-917 subscription request failure reasons
   ///
   /// In en, this message translates to:
-  /// **'The national ID must be 14 digits.'**
+  /// **'This national ID is not valid. Check it against the card.'**
   String get subFailNationalIdFormat;
 
   /// TAS-917 subscription request failure reasons

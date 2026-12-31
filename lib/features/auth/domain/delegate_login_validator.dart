@@ -119,6 +119,26 @@ bool isValidDelegateId(String value) {
       _emiratesId.hasMatch(normalized);
 }
 
+/// TAS-1143: an ID that can exist, for a new delegate or a changed ID only
+/// (the same rule as the server's `isPlausibleNewNationalId`): an Egyptian ID
+/// starts with the century (2 = 19xx, 3 = 20xx) and a real birth date that
+/// has passed, so an ID typed backwards is refused. Login never uses this:
+/// delegates already stored with such an ID must still get in.
+bool isPlausibleNewDelegateId(String value, {DateTime? now}) {
+  final id = normalizeNationalId(value);
+  if (_emiratesId.hasMatch(id)) return true;
+  if (!RegExp(r'^[23]\d{13}$').hasMatch(id)) return false;
+  final year = (id[0] == '2' ? 1900 : 2000) + int.parse(id.substring(1, 3));
+  final month = int.parse(id.substring(3, 5));
+  final day = int.parse(id.substring(5, 7));
+  final born = DateTime.utc(year, month, day);
+  // DateTime rolls 30 February over to March: the parts must stay the same.
+  return born.year == year &&
+      born.month == month &&
+      born.day == day &&
+      !born.isAfter((now ?? DateTime.now()).toUtc());
+}
+
 String? validateLoginPhone(
   String? value, {
   required String emptyMessage,

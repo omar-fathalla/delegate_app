@@ -11430,6 +11430,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adfEnterNationalId => 'Enter the national ID';
 
   @override
+  String get adfImpossibleNationalId =>
+      'This national ID is not valid. Check it against the card, it may be typed backwards';
+
+  @override
   String get adfInvalidNationalId =>
       'The national ID is 14 digits, or an Emirates ID is 15 digits starting with 784';
 
@@ -11497,7 +11501,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'A chain admin doesn\'t register delegates directly. Register the delegate from a supervisor or company admin account.';
 
   @override
-  String get subFailNationalIdFormat => 'The national ID must be 14 digits.';
+  String get subFailDuplicatePhoneSameCompany =>
+      'This mobile number is already registered to another delegate in this company.';
+
+  @override
+  String get subFailDuplicatePhoneOtherCompany =>
+      'This mobile number is already registered in another company.';
+
+  @override
+  String subFailDuplicatePhoneOtherNamedCompany(String company) {
+    return 'This mobile number is already registered in company: $company.';
+  }
+
+  @override
+  String get subFailNationalIdFormat =>
+      'This national ID is not valid. Check it against the card.';
 
   @override
   String get subFailNoCompany => 'Choose the company first, then try again.';
