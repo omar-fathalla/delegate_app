@@ -4,6 +4,7 @@ import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/features/admin/data/add_delegate_chains.dart';
 import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_request_form_screen.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -87,6 +88,20 @@ class _AddDelegateChoiceScreenState extends State<AddDelegateChoiceScreen> {
     if (sent == true && mounted) Navigator.of(context).pop(true);
   }
 
+  /// TAS-1190: the base chain's papers, the same steps as its website.
+  Future<void> _openFathalla(AddDelegateChains chains) async {
+    final sent = await pushHrInnerPage<bool>(
+      context,
+      title: AppLocalizations.of(context)!.fatTitle,
+      builder: (_, inShell) => FathallaRequestFormScreen(
+        supervisor: widget.supervisor,
+        chain: chains.base,
+        inShell: inShell,
+      ),
+    );
+    if (sent == true && mounted) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -159,10 +174,10 @@ class _AddDelegateChoiceScreenState extends State<AddDelegateChoiceScreen> {
                 (Icons.how_to_reg_outlined, l10n.addChoiceFathallaReview),
                 (Icons.qr_code_rounded, l10n.addChoiceFathallaAttendance),
               ],
-              // TAS-1190 replaces this reason with the in-app papers form.
               lockedReason: chains.inBase
-                  ? l10n.addChoiceFathallaFromWebsite
+                  ? null
                   : l10n.addChoiceFathallaNotRegistered,
+              onTap: () => _openFathalla(chains),
             ),
             const SizedBox(height: TashilSpacing.md),
             _ChoiceCard(

@@ -106,9 +106,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('المندوب هيشتغل فين؟'), findsOneWidget);
     expect(_enabled(t, _general), isTrue);
-    // Until TAS-1190 the papers are sent from the website.
-    expect(_enabled(t, _fathalla), isFalse);
-    expect(find.text('تقديم ورق فتح الله لسه من الموقع.'), findsOneWidget);
+    // TAS-1190: the papers form is in the app.
+    expect(_enabled(t, _fathalla), isTrue);
 
     await t.tap(find.byKey(_general));
     await t.pump();

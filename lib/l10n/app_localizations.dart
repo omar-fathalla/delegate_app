@@ -23132,12 +23132,6 @@ abstract class AppLocalizations {
   /// TAS-1189 add delegate choice
   ///
   /// In en, this message translates to:
-  /// **'Fathalla papers are still submitted on the website.'**
-  String get addChoiceFathallaFromWebsite;
-
-  /// TAS-1189 add delegate choice
-  ///
-  /// In en, this message translates to:
   /// **'Other chains'**
   String get addChoiceGeneralTitle;
 
@@ -23182,6 +23176,498 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check your connection and try again.'**
   String get addChoiceLoadFailedHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla Market papers'**
+  String get fatTitle;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate details'**
+  String get fatStepInfo;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Papers'**
+  String get fatStepPapers;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get fatStepReview;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of 3'**
+  String fatStepOf(int step);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get fatFirstName;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Middle name'**
+  String get fatMiddleName;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Last name'**
+  String get fatLastName;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Mother\'s name'**
+  String get fatMotherName;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'National ID or Emirates ID'**
+  String get fatNationalId;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'With an Emirates ID the middle name, mother\'s name and city are optional'**
+  String get fatNationalIdHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get fatPhone;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Used to sign in to the app'**
+  String get fatPhoneHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an 11-digit Egyptian number starting with 01, or a UAE number starting with 05'**
+  String get fatPhoneInvalid;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Gender'**
+  String get fatGender;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get fatCity;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the city'**
+  String get fatCityHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required'**
+  String get fatFieldRequired;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'At least 2 letters'**
+  String get fatNameShort;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Your draft is saved on this phone as you go'**
+  String get fatDraftNote;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'We restored your unfinished draft'**
+  String get fatDraftRestored;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Clear draft'**
+  String get fatDraftDiscard;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the draft?'**
+  String get fatDraftDiscardTitle;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The details and papers you added will be removed from this phone.'**
+  String get fatDraftDiscardBody;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Next: papers'**
+  String get fatNextPapers;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Next: review'**
+  String get fatNextReview;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get fatPrevious;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get fatSend;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'{ready} of 7 papers ready'**
+  String fatPapersReady(int ready);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Images or PDF'**
+  String get fatPapersTypes;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Personal photo'**
+  String get fatPaperPhoto;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'White background, clear face'**
+  String get fatPaperPhotoHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'ID card'**
+  String get fatPaperId;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Front and back in one file'**
+  String get fatPaperIdHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization letter'**
+  String get fatPaperAuth;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'A signed authorization'**
+  String get fatPaperAuthHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance'**
+  String get fatPaperInsurance;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one paper'**
+  String get fatPaperOneOf;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance letter'**
+  String get fatInsuranceLetter;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'S1'**
+  String get fatInsuranceS1;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Health certificate'**
+  String get fatPaperHealth;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate'**
+  String get fatHealthCertificate;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Its receipt'**
+  String get fatHealthReceipt;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt'**
+  String get fatPaperReceipt;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Who pays?'**
+  String get fatPaperReceiptHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate'**
+  String get fatPaysDelegate;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The company'**
+  String get fatPaysCompany;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The amount is deducted from the company\'s account. No receipt or number is needed.'**
+  String get fatPaysCompanyNote;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Electronic payment receipt'**
+  String get fatPaperElectronic;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'For every new delegate'**
+  String get fatPaperElectronicHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Amount: {amount}'**
+  String fatAmount(String amount);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt number'**
+  String get fatReceiptNumber;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Digits only'**
+  String get fatReceiptNumberHint;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The two receipt numbers must be different'**
+  String get fatCodeSame;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get fatOptional;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Attach file'**
+  String get fatAttach;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Attach {paper}'**
+  String fatAttachFor(String paper);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get fatReplace;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {paper}'**
+  String fatRemoveFor(String paper);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get fatFromCamera;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Photo from the gallery'**
+  String get fatFromGallery;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'PDF or image file'**
+  String get fatFromFiles;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'This paper is required'**
+  String get fatPaperMissing;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The file must be an image (JPG, PNG or WEBP) or a PDF'**
+  String get fatFileType;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The file is larger than {mb} MB'**
+  String fatFileSize(int mb);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The file is empty or cannot be read'**
+  String get fatFileEmpty;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t open the file. Check the camera or photos permission.'**
+  String get fatPickFailed;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the missing papers first'**
+  String get fatFixPapers;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get fatReviewInfo;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get fatReviewName;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Papers: {count} of 7'**
+  String fatReviewPapers(int count);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get fatEdit;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Not attached'**
+  String get fatNotAttached;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'No. {code}'**
+  String fatNumber(String code);
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts total'**
+  String get fatTotalReceipts;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The request goes to the Fathalla admin for review.'**
+  String get fatReviewNote;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading the papers and sending the request…'**
+  String get fatSending;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The request was sent to the Fathalla admin'**
+  String get fatSent;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla is paused for maintenance. Your draft is saved, try again later.'**
+  String get fatMaintenance;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Your company is not registered with Fathalla yet. The Fathalla admin must register it first.'**
+  String get fatCompanyMissing;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The upload did not finish. Check your connection and try again.'**
+  String get fatUploadFailed;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'The connection dropped while sending. Press Send request again; it will not be sent twice.'**
+  String get fatUnconfirmed;
 }
 
 class _AppLocalizationsDelegate
