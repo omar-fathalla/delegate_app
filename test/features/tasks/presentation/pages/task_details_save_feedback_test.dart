@@ -187,4 +187,27 @@ void main() {
     }
     verify(() => update(any(), any())).called(2);
   });
+
+  // TAS-1182: Finish takes the place of Start at once.
+  testWidgets('a double press on start saves once and does not finish', (
+    tester,
+  ) async {
+    succeed();
+    await pump(tester, task());
+    await tester.ensureVisible(start);
+    final at = tester.getCenter(start);
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(at);
+    await tester.pumpAndSettle();
+    final sent = verify(() => update(any(), captureAny())).captured;
+    expect(sent, hasLength(1));
+    expect((sent.single as TaskEntity).status, TaskStatus.inProgress);
+    expect(finish, findsOneWidget);
+
+    // A deliberate press later still finishes.
+    await tester.pump(const Duration(seconds: 2));
+    await tapAndSettle(tester, finish);
+    verify(() => update(any(), any())).called(1);
+  });
 }

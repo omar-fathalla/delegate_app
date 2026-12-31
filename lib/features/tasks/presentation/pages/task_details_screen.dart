@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/core/services/analytics_events.dart';
@@ -306,6 +308,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
   @override
   void dispose() {
+    _statusPressed?.cancel();
     // Cancel / abandon must leave already-saved images intact. Only drop
     // uncommitted new uploads from this edit session.
     _discardUncommittedUploads();
@@ -423,7 +426,35 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     _isEditing = true;
   }
 
+  /// TAS-1182: a press while a save is still preparing (proof photos first)
+  /// must not save a second time.
+  bool _savePending = false;
+
+  /// Start turns into Finish in the same place at once, so the second tap of
+  /// a double press used to finish a task that had only just started. Time
+  /// based, not until the save answers: without network that never comes, and
+  /// the delegate must still be able to finish.
+  static const _doublePress = Duration(seconds: 1);
+  Timer? _statusPressed;
+
+  void _pressStatus(BuildContext context, TaskStatus next) {
+    if (_savePending || (_statusPressed?.isActive ?? false)) return;
+    _statusPressed = Timer(_doublePress, () {});
+    setState(() => _currentStatus = next);
+    _saveChanges(context);
+  }
+
   Future<void> _saveChanges(BuildContext context) async {
+    if (_savePending) return;
+    _savePending = true;
+    try {
+      await _save(context);
+    } finally {
+      _savePending = false;
+    }
+  }
+
+  Future<void> _save(BuildContext context) async {
     if (_canEditOwnProofs && _proofsChanged) {
       final ok = await _saveProofs();
       if (!ok) {
@@ -577,6 +608,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         AppLocalizations.of(context)!.taskUpdatedSuccessfully,
       );
     } else if (state is DelegateTasksError) {
+      // Not saved: the next press is a new try, not a double one.
+      _statusPressed?.cancel();
       final back = _revertTo;
       _revertTo = null;
       if (back != null) {
@@ -789,7 +822,13 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       fact(
         Symbols.group_rounded,
         l10n.taskAssignedToLabel,
-        _task.assignedTo == 'all' ? l10n.taskAssignedAll : _task.assignedToName,
+        _task.assignedTo == 'all'
+            ? l10n.taskAssignedAll
+            : taskAssigneeLabel(
+                assignedTo: _task.assignedTo,
+                assignedToName: _task.assignedToName,
+                l10n: l10n,
+              ),
       ),
       fact(
         Symbols.schedule_send_rounded,
@@ -1025,8 +1064,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                             );
                             return;
                           }
-                          setState(() => _currentStatus = next);
-                          _saveChanges(context);
+                          _pressStatus(context, next);
                         },
                   icon: Icon(
                     next == TaskStatus.completed
@@ -1350,10 +1388,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                   child: FilledButton.icon(
                     key: const Key('taskCompleteButton'),
                     onPressed: () {
-                      setState(() {
-                        _currentStatus = TaskStatus.completed;
-                      });
-                      _saveChanges(context);
+                      _pressStatus(context, TaskStatus.completed);
                     },
                     icon: const Icon(Icons.check_circle_outline_rounded),
                     label: Text(l10n.complete),

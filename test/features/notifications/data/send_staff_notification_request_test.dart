@@ -1,3 +1,6 @@
+import 'dart:ui' show Locale;
+
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/notifications/data/send_staff_notification_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,6 +18,8 @@ Map<String, dynamic> _build({
   organizationUid: org,
   phone: phone,
 );
+
+final _ar = lookupAppLocalizations(const Locale('ar'));
 
 void main() {
   group('buildSendStaffNotificationPayload (TAS-216)', () {
@@ -70,23 +75,32 @@ void main() {
     test('maps scope reasons to Arabic', () {
       expect(
         sendStaffNotificationErrorMessage(
+          _ar,
           'permission-denied',
           'broadcast_global_only',
         ),
         contains('البث العام'),
       );
       expect(
-        sendStaffNotificationErrorMessage('permission-denied', 'out_of_scope'),
+        sendStaffNotificationErrorMessage(
+          _ar,
+          'permission-denied',
+          'out_of_scope',
+        ),
         contains('نطاق'),
       );
       expect(
         sendStaffNotificationErrorMessage(
+          _ar,
           'permission-denied',
           'type_not_allowed',
         ),
         contains('تحديث التطبيق'),
       );
-      expect(sendStaffNotificationErrorMessage('internal', null), isNotEmpty);
+      expect(
+        sendStaffNotificationErrorMessage(_ar, 'internal', null),
+        isNotEmpty,
+      );
     });
   });
 }

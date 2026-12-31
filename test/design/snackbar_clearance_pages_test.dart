@@ -269,7 +269,7 @@ const _pages = {
   'lib/features/admin/presentation/pages/edit_delegate_profile_screen.dart': 1,
   'lib/features/feedback/presentation/pages/submit_feedback_screen.dart': 1,
   'lib/features/settings/presentation/pages/settings_screen.dart': 1,
-  'lib/features/tasks/presentation/pages/create_task_screen.dart': 1,
+  'lib/features/tasks/presentation/pages/create_task_screen.dart': 2,
   'lib/features/tasks/presentation/pages/task_details_screen.dart': 2,
 };
 

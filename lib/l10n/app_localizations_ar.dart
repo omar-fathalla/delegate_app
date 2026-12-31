@@ -13376,4 +13376,244 @@ class AppLocalizationsAr extends AppLocalizations {
   String penSavedUploadsFailed(int count) {
     return 'اتحفظت المخالفة، لكن تعذر رفع المرفقات ($count). افتح المخالفة وعدّلها لإضافتها.';
   }
+
+  @override
+  String get sndTitle => 'إرسال إشعار';
+
+  @override
+  String get sndTabNew => 'إشعار جديد';
+
+  @override
+  String get sndTabSent => 'المرسلة';
+
+  @override
+  String get sndTemplates => 'قوالب سريعة';
+
+  @override
+  String get sndTplUpdate => 'تحديث إلزامي';
+
+  @override
+  String get sndTplRelease => 'إصدار جديد';
+
+  @override
+  String get sndTplMaintenance => 'صيانة مجدولة';
+
+  @override
+  String get sndTplNotice => 'تعميم إداري';
+
+  @override
+  String get sndType => 'نوع الإشعار';
+
+  @override
+  String get sndTypeUpdate => 'تحديث';
+
+  @override
+  String get sndTypeAnnouncement => 'إعلان';
+
+  @override
+  String get sndTypeAlert => 'تنبيه';
+
+  @override
+  String get sndFieldTitle => 'عنوان الإشعار';
+
+  @override
+  String get sndFieldBody => 'نص الإشعار';
+
+  @override
+  String get sndTitleRequired => 'اكتب عنوان الإشعار';
+
+  @override
+  String get sndBodyRequired => 'اكتب نص الإشعار';
+
+  @override
+  String get sndAudience => 'يوصل لمين';
+
+  @override
+  String get sndAllApp => 'كل مستخدمي التطبيق';
+
+  @override
+  String get sndAllCompany => 'كل مستخدمي شركتك';
+
+  @override
+  String get sndAllOrg => 'كل مستخدمي منظمتك';
+
+  @override
+  String get sndByRole => 'وظيفة محددة';
+
+  @override
+  String get sndByOrg => 'منظمة محددة';
+
+  @override
+  String get sndByUser => 'شخص واحد برقم موبايله';
+
+  @override
+  String get sndRole => 'الوظيفة';
+
+  @override
+  String get sndRoleDelegates => 'المناديب والمروجين';
+
+  @override
+  String get sndRoleSupervisors => 'المشرفين';
+
+  @override
+  String get sndRoleMarketing => 'تسويق الفروع';
+
+  @override
+  String get sndRoleAdmins => 'مسؤولي الشركات';
+
+  @override
+  String get sndPhoneRequired => 'اكتب رقم الموبايل';
+
+  @override
+  String get sndSendingNow => 'جاري الإرسال…';
+
+  @override
+  String get sndConfirmTitle => 'ترسل الإشعار؟';
+
+  @override
+  String sndConfirmBody(String audience) {
+    return 'هيوصل إلى: $audience. ومش هينفع ترجع فيه.';
+  }
+
+  @override
+  String get sndNobody => 'مفيش حد مطابق للاختيار ده في نطاقك.';
+
+  @override
+  String sndSentTo(String audience) {
+    return 'اتبعت الإشعار إلى $audience';
+  }
+
+  @override
+  String get sndPreview => 'المعاينة';
+
+  @override
+  String get sndPreviewHint => 'شكله على الموبايل';
+
+  @override
+  String get sndPreviewTitle => 'العنوان هيظهر هنا';
+
+  @override
+  String get sndPreviewBody => 'النص هيظهر هنا';
+
+  @override
+  String get sndAppName => 'تساهيل';
+
+  @override
+  String get sndNow => 'الآن';
+
+  @override
+  String get sndUpdateNow => 'حدّث الآن';
+
+  @override
+  String get sndLoadError => 'تعذر تحميل الإشعارات المرسلة';
+
+  @override
+  String get sndEmpty => 'لسه مفيش إشعارات مرسلة';
+
+  @override
+  String get sndEmptyHint => 'أي إشعار هتبعته هيظهر هنا، وتقدر تبعته تاني.';
+
+  @override
+  String get sndUntitled => 'بدون عنوان';
+
+  @override
+  String get sndTo => 'المستهدف';
+
+  @override
+  String get sndBy => 'المرسل';
+
+  @override
+  String get sndDate => 'تاريخ الإرسال';
+
+  @override
+  String get sndResend => 'إرسال تاني';
+
+  @override
+  String get sndDetails => 'تفاصيل الإشعار';
+
+  @override
+  String get sndErrGlobalOnly =>
+      'البث العام لجميع المستخدمين متاح للإدارة العليا والدعم الفني فقط.';
+
+  @override
+  String get sndErrType =>
+      'إشعارات تحديث التطبيق متاحة للإدارة العليا والدعم الفني فقط.';
+
+  @override
+  String get sndErrScope => 'لا يمكنك الإرسال خارج نطاق شركتك أو منظمتك.';
+
+  @override
+  String get sndErrRole => 'ليست لديك صلاحية إرسال الإشعارات.';
+
+  @override
+  String get sndErrNotFound =>
+      'لم يتم العثور على مستخدم بهذا الرقم داخل نطاقك.';
+
+  @override
+  String get sndErrPhone => 'رقم الهاتف غير صحيح.';
+
+  @override
+  String get sndErrTooMany =>
+      'عدد المستلمين كبير جداً لإرسال واحد. اختر فئة أو نطاقاً أصغر.';
+
+  @override
+  String get sndErrTooLong => 'العنوان أو نص الإشعار طويل جداً.';
+
+  @override
+  String get sndErrDenied => 'ليست لديك صلاحية لهذا الإرسال.';
+
+  @override
+  String get sndErrSignIn => 'يرجى تسجيل الدخول مرة أخرى.';
+
+  @override
+  String get sndErrNetwork =>
+      'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.';
+
+  @override
+  String get sndErrFailed => 'تعذر إرسال الإشعار. حاول مرة أخرى.';
+
+  @override
+  String get ctAssigneeTitle => 'اختر جهة تعيين المهمة';
+
+  @override
+  String get ctAssigneeSearch => 'ابحث بالاسم';
+
+  @override
+  String get ctAssigneeEmpty => 'مفيش نتايج مطابقة';
+
+  @override
+  String get ctTeams => 'القطاعات';
+
+  @override
+  String get ctBranchMarketing => 'تسويق الفروع';
+
+  @override
+  String get ctPromotionMarketing => 'تسويق العروض';
+
+  @override
+  String get ctDelegates => 'المناديب';
+
+  @override
+  String get ctTeamBranchMarketing => 'قطاع تسويق الفروع';
+
+  @override
+  String get ctTeamPromotion => 'قطاع تسويق العروض';
+
+  @override
+  String get ctAllSupervisors => 'جميع مشرفي الشركة';
+
+  @override
+  String get ctAllDelegatesHint => 'كل مناديب الشركة';
+
+  @override
+  String get ctAllStaffHint => 'كل موظفي القطاع';
+
+  @override
+  String get ctFieldDelegate => 'مندوب ميداني';
+
+  @override
+  String get ctBranchMarketer => 'موظف تسويق الفروع';
+
+  @override
+  String get ctPromotionMarketer => 'موظف تسويق العروض';
 }

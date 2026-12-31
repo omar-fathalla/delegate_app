@@ -842,6 +842,7 @@ String _assignee(AppLocalizations l10n, TaskEntity task) =>
     : taskAssigneeLabel(
         assignedTo: task.assignedTo,
         assignedToName: task.assignedToName,
+        l10n: l10n,
       );
 
 String taskStatusName(AppLocalizations l10n, TaskStatus status) =>

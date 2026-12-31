@@ -22510,6 +22510,468 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Violation saved, but some attachments did not upload ({count}). Open it and edit it to add them.'**
   String penSavedUploadsFailed(int count);
+
+  /// No description provided for @sndTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send notification'**
+  String get sndTitle;
+
+  /// No description provided for @sndTabNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New notification'**
+  String get sndTabNew;
+
+  /// No description provided for @sndTabSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get sndTabSent;
+
+  /// No description provided for @sndTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick templates'**
+  String get sndTemplates;
+
+  /// No description provided for @sndTplUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Required update'**
+  String get sndTplUpdate;
+
+  /// No description provided for @sndTplRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'New version'**
+  String get sndTplRelease;
+
+  /// No description provided for @sndTplMaintenance.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled maintenance'**
+  String get sndTplMaintenance;
+
+  /// No description provided for @sndTplNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff notice'**
+  String get sndTplNotice;
+
+  /// No description provided for @sndType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get sndType;
+
+  /// No description provided for @sndTypeUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get sndTypeUpdate;
+
+  /// No description provided for @sndTypeAnnouncement.
+  ///
+  /// In en, this message translates to:
+  /// **'Notice'**
+  String get sndTypeAnnouncement;
+
+  /// No description provided for @sndTypeAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert'**
+  String get sndTypeAlert;
+
+  /// No description provided for @sndFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification title'**
+  String get sndFieldTitle;
+
+  /// No description provided for @sndFieldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification text'**
+  String get sndFieldBody;
+
+  /// No description provided for @sndTitleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the notification title'**
+  String get sndTitleRequired;
+
+  /// No description provided for @sndBodyRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the notification text'**
+  String get sndBodyRequired;
+
+  /// No description provided for @sndAudience.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to'**
+  String get sndAudience;
+
+  /// No description provided for @sndAllApp.
+  ///
+  /// In en, this message translates to:
+  /// **'All app users'**
+  String get sndAllApp;
+
+  /// No description provided for @sndAllCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in your company'**
+  String get sndAllCompany;
+
+  /// No description provided for @sndAllOrg.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in your organization'**
+  String get sndAllOrg;
+
+  /// No description provided for @sndByRole.
+  ///
+  /// In en, this message translates to:
+  /// **'One job role'**
+  String get sndByRole;
+
+  /// No description provided for @sndByOrg.
+  ///
+  /// In en, this message translates to:
+  /// **'One organization'**
+  String get sndByOrg;
+
+  /// No description provided for @sndByUser.
+  ///
+  /// In en, this message translates to:
+  /// **'One person, by phone number'**
+  String get sndByUser;
+
+  /// No description provided for @sndRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Job role'**
+  String get sndRole;
+
+  /// No description provided for @sndRoleDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates and promoters'**
+  String get sndRoleDelegates;
+
+  /// No description provided for @sndRoleSupervisors.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisors'**
+  String get sndRoleSupervisors;
+
+  /// No description provided for @sndRoleMarketing.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch marketing'**
+  String get sndRoleMarketing;
+
+  /// No description provided for @sndRoleAdmins.
+  ///
+  /// In en, this message translates to:
+  /// **'Company admins'**
+  String get sndRoleAdmins;
+
+  /// No description provided for @sndPhoneRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the phone number'**
+  String get sndPhoneRequired;
+
+  /// No description provided for @sndSendingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get sndSendingNow;
+
+  /// No description provided for @sndConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this notification?'**
+  String get sndConfirmTitle;
+
+  /// No description provided for @sndConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes to: {audience}. It cannot be undone.'**
+  String sndConfirmBody(String audience);
+
+  /// No description provided for @sndNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'No one matches this choice within your scope.'**
+  String get sndNobody;
+
+  /// No description provided for @sndSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification sent to {audience}'**
+  String sndSentTo(String audience);
+
+  /// No description provided for @sndPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get sndPreview;
+
+  /// No description provided for @sndPreviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How it looks on a phone'**
+  String get sndPreviewHint;
+
+  /// No description provided for @sndPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The title shows here'**
+  String get sndPreviewTitle;
+
+  /// No description provided for @sndPreviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The text shows here'**
+  String get sndPreviewBody;
+
+  /// No description provided for @sndAppName.
+  ///
+  /// In en, this message translates to:
+  /// **'Tashil'**
+  String get sndAppName;
+
+  /// No description provided for @sndNow.
+  ///
+  /// In en, this message translates to:
+  /// **'now'**
+  String get sndNow;
+
+  /// No description provided for @sndUpdateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update now'**
+  String get sndUpdateNow;
+
+  /// No description provided for @sndLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the sent notifications'**
+  String get sndLoadError;
+
+  /// No description provided for @sndEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent yet'**
+  String get sndEmpty;
+
+  /// No description provided for @sndEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications you send show here, ready to send again.'**
+  String get sndEmptyHint;
+
+  /// No description provided for @sndUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'No title'**
+  String get sndUntitled;
+
+  /// No description provided for @sndTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get sndTo;
+
+  /// No description provided for @sndBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by'**
+  String get sndBy;
+
+  /// No description provided for @sndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent on'**
+  String get sndDate;
+
+  /// No description provided for @sndResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get sndResend;
+
+  /// No description provided for @sndDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification details'**
+  String get sndDetails;
+
+  /// No description provided for @sndErrGlobalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only top management and technical support can send to all users.'**
+  String get sndErrGlobalOnly;
+
+  /// No description provided for @sndErrType.
+  ///
+  /// In en, this message translates to:
+  /// **'Only top management and technical support can send app update notifications.'**
+  String get sndErrType;
+
+  /// No description provided for @sndErrScope.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t send outside your company or organization.'**
+  String get sndErrScope;
+
+  /// No description provided for @sndErrRole.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to send notifications.'**
+  String get sndErrRole;
+
+  /// No description provided for @sndErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No user with this number in your scope.'**
+  String get sndErrNotFound;
+
+  /// No description provided for @sndErrPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone number is not valid.'**
+  String get sndErrPhone;
+
+  /// No description provided for @sndErrTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many recipients for one send. Choose a smaller group.'**
+  String get sndErrTooMany;
+
+  /// No description provided for @sndErrTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The title or the text is too long.'**
+  String get sndErrTooLong;
+
+  /// No description provided for @sndErrDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission for this send.'**
+  String get sndErrDenied;
+
+  /// No description provided for @sndErrSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again.'**
+  String get sndErrSignIn;
+
+  /// No description provided for @sndErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server. Check your connection and try again.'**
+  String get sndErrNetwork;
+
+  /// No description provided for @sndErrFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the notification. Try again.'**
+  String get sndErrFailed;
+
+  /// No description provided for @ctAssigneeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who gets the task'**
+  String get ctAssigneeTitle;
+
+  /// No description provided for @ctAssigneeSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name'**
+  String get ctAssigneeSearch;
+
+  /// No description provided for @ctAssigneeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching people or teams'**
+  String get ctAssigneeEmpty;
+
+  /// No description provided for @ctTeams.
+  ///
+  /// In en, this message translates to:
+  /// **'Teams'**
+  String get ctTeams;
+
+  /// No description provided for @ctBranchMarketing.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch marketing'**
+  String get ctBranchMarketing;
+
+  /// No description provided for @ctPromotionMarketing.
+  ///
+  /// In en, this message translates to:
+  /// **'Promotion marketing'**
+  String get ctPromotionMarketing;
+
+  /// No description provided for @ctDelegates.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates'**
+  String get ctDelegates;
+
+  /// No description provided for @ctTeamBranchMarketing.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch marketing team'**
+  String get ctTeamBranchMarketing;
+
+  /// No description provided for @ctTeamPromotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Promotion marketing team'**
+  String get ctTeamPromotion;
+
+  /// No description provided for @ctAllSupervisors.
+  ///
+  /// In en, this message translates to:
+  /// **'All company supervisors'**
+  String get ctAllSupervisors;
+
+  /// No description provided for @ctAllDelegatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Every delegate in the company'**
+  String get ctAllDelegatesHint;
+
+  /// No description provided for @ctAllStaffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in this team'**
+  String get ctAllStaffHint;
+
+  /// No description provided for @ctFieldDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Field delegate'**
+  String get ctFieldDelegate;
+
+  /// No description provided for @ctBranchMarketer.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch marketing staff'**
+  String get ctBranchMarketer;
+
+  /// No description provided for @ctPromotionMarketer.
+  ///
+  /// In en, this message translates to:
+  /// **'Promotion marketing staff'**
+  String get ctPromotionMarketer;
 }
 
 class _AppLocalizationsDelegate
