@@ -32,7 +32,7 @@ before(async () => {
 beforeEach(async () => {
   await env.clearFirestore();
   await seed(async (d) => {
-    await setDoc(doc(d, "config/subscriptions"), {freeChainOrgUids: ["base"]});
+    await setDoc(doc(d, "config/subscriptions"), {freeChainOrgUids: ["base", "other"], portalAdminOrgUids: ["base"]});
     await setDoc(doc(d, "users/sa"), {role: "super-admin"});
     await setDoc(doc(d, "users/baseAdmin"), {role: "organization-admin", organizationUID: "base"});
     await setDoc(doc(d, "users/otherAdmin"), {role: "organization-admin", organizationUID: "other"});
@@ -53,11 +53,20 @@ describe("system_config/web_portal", () => {
     await assertFails(getDocs(collection(out, "system_config")));
     await assertFails(getDoc(doc(out, "system_config/session_control")));
   });
-  test("a super admin and the base chain's admin turn it on and off", async () => {
+  test("a super admin and a listed chain's admin turn it on and off", async () => {
     for (const uid of ["sa", "baseAdmin"]) {
       await assertSucceeds(setDoc(doc(db(uid), PATH), notice()));
       await assertSucceeds(setDoc(doc(db(uid), PATH), notice({maintenance: false, reopenDate: ""})));
     }
+  });
+  test("TAS-1156: a free chain that is not listed cannot, and with no list only a super admin can", async () => {
+    await assertFails(setDoc(doc(db("otherAdmin"), PATH), notice()));
+    await seed((d) => setDoc(doc(d, "config/subscriptions"), {freeChainOrgUids: ["base", "other"]}));
+    await assertFails(setDoc(doc(db("baseAdmin"), PATH), notice()));
+    await assertSucceeds(setDoc(doc(db("sa"), PATH), notice()));
+    await seed((d) => deleteDoc(doc(d, "config/subscriptions")));
+    await assertFails(setDoc(doc(db("baseAdmin"), PATH), notice()));
+    await assertSucceeds(setDoc(doc(db("sa"), PATH), notice()));
   });
   test("nobody else does, and nobody deletes it", async () => {
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), PATH), notice()));
