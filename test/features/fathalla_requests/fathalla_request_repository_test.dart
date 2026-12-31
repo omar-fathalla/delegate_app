@@ -45,7 +45,7 @@ void main() {
         },
       );
 
-  Future<void> send(FathallaRequestRepository r, {FathallaPapers? papers}) =>
+  Future<bool> send(FathallaRequestRepository r, {FathallaPapers? papers}) =>
       r.submit(
         ctx: fakeContext,
         info: fakeInfo,
@@ -241,10 +241,21 @@ void main() {
       // The queued save lands later; sending again writes nothing new.
       await db.doc(_request).set({'status': 'pending'});
       duplicate = const {'duplicate': true, 'reason': 'same_company'};
-      await send(repo());
+      expect(await send(repo()), isTrue, reason: 'says it was sent earlier');
       expect(files.stored, isEmpty);
     },
   );
+
+  test('a save still queued on the phone is not a sent request', () async {
+    await db.doc(_request).set({'status': 'pending'});
+    final r = FathallaRequestRepository(
+      firestore: _RefusingFirestore(db, queued: _request),
+      files: files = FakeFileStore(),
+      duplicateCheck: (_) async => const {'duplicate': false},
+    );
+    await expectLater(send(r), _fails(kFathallaUnconfirmed));
+    expect(files.stored, isEmpty);
+  });
 
   test('the price follows the company record, not the screen', () async {
     await db.doc(_co).update({'type': 'Advertising'});
@@ -271,13 +282,19 @@ void main() {
 /// Everything goes to [_db]; a batch is refused like the rules do, or hangs
 /// like a phone that lost its connection.
 class _RefusingFirestore extends Fake implements FirebaseFirestore {
-  _RefusingFirestore(this._db, {this.hang = false});
+  _RefusingFirestore(this._db, {this.hang = false, this.queued});
 
   final FakeFirebaseFirestore _db;
   final bool hang;
 
+  /// The path of a document that only this phone has so far.
+  final String? queued;
+
   @override
-  DocumentReference<Map<String, dynamic>> doc(String path) => _db.doc(path);
+  DocumentReference<Map<String, dynamic>> doc(String path) =>
+      queued != null && queued!.startsWith(path)
+      ? _QueuedRef(_db.doc(path), queued!)
+      : _db.doc(path);
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
@@ -308,4 +325,53 @@ class _RefusingBatch extends Fake implements WriteBatch {
       : Future.error(
           FirebaseException(plugin: 'firestore', code: 'permission-denied'),
         );
+}
+
+// ignore: subtype_of_sealed_class
+class _QueuedRef extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  _QueuedRef(this._ref, this._queued);
+
+  final DocumentReference<Map<String, dynamic>> _ref;
+  final String _queued;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _QueuedCollection(_ref.collection(path), _queued);
+
+  @override
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([
+    GetOptions? options,
+  ]) async {
+    final snap = await _ref.get();
+    return _ref.path == _queued ? _QueuedSnapshot() : snap;
+  }
+}
+
+// ignore: subtype_of_sealed_class
+class _QueuedCollection extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  _QueuedCollection(this._collection, this._queued);
+
+  final CollectionReference<Map<String, dynamic>> _collection;
+  final String _queued;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _QueuedRef(_collection.doc(path), _queued);
+}
+
+// ignore: subtype_of_sealed_class
+class _QueuedSnapshot extends Fake
+    implements DocumentSnapshot<Map<String, dynamic>> {
+  @override
+  bool get exists => true;
+
+  @override
+  SnapshotMetadata get metadata => _QueuedMetadata();
+}
+
+class _QueuedMetadata extends Fake implements SnapshotMetadata {
+  @override
+  bool get hasPendingWrites => true;
 }

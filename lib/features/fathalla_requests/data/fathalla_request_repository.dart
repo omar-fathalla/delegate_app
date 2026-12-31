@@ -43,16 +43,27 @@ class FirebaseFathallaFileStore implements FathallaFileStore {
 
   final FirebaseStorage _storage;
 
+  /// Per file; the largest paper is 15 MB.
+  static const uploadTimeout = Duration(minutes: 3);
+
   @override
   Future<String> upload(
     String path,
     Uint8List bytes,
     String contentType,
   ) async {
-    final snap = await _storage
+    final task = _storage
         .ref(path)
         .putData(bytes, SettableMetadata(contentType: contentType));
-    return snap.ref.getDownloadURL();
+    // Storage keeps retrying for ten minutes on its own, with the form locked.
+    final snap = await task.timeout(
+      uploadTimeout,
+      onTimeout: () {
+        unawaited(task.cancel().catchError((_) => false));
+        throw TimeoutException('upload', uploadTimeout);
+      },
+    );
+    return snap.ref.getDownloadURL().timeout(const Duration(seconds: 30));
   }
 
   @override
@@ -147,14 +158,16 @@ class FathallaRequestRepository {
     if (taken != null) throw receiptCodeUsedFailure;
   }
 
-  Future<void> submit({
+  /// Returns true when an earlier try had already saved this request: what was
+  /// changed on the form since then is not in it.
+  Future<bool> submit({
     required FathallaRequestContext ctx,
     required FathallaPersonalInfo info,
     required FathallaPapers papers,
     required FathallaRequestIds ids,
   }) async {
     try {
-      await _submit(ctx: ctx, info: info, papers: papers, ids: ids);
+      return await _submit(ctx: ctx, info: info, papers: papers, ids: ids);
     } on SubscriptionSubmitFailure {
       rethrow;
     } catch (e, st) {
@@ -162,7 +175,7 @@ class FathallaRequestRepository {
     }
   }
 
-  Future<void> _submit({
+  Future<bool> _submit({
     required FathallaRequestContext ctx,
     required FathallaPersonalInfo info,
     required FathallaPapers papers,
@@ -171,7 +184,7 @@ class FathallaRequestRepository {
     final company = _company(ctx.organizationUID, ctx.companyUID);
     final requestRef = company.collection('requests').doc(ids.request);
     // An earlier try whose answer was lost.
-    if ((await requestRef.get(_server)).exists) return;
+    if (await _saved(requestRef)) return true;
     await _refuseInMaintenance();
     await checkDuplicate(info, ctx.companyUID);
     final companyData = (await company.get(_server)).data();
@@ -243,13 +256,11 @@ class FathallaRequestRepository {
       debugPrint('TAS-1190 request batch failed: $e');
       final bool saved;
       try {
-        saved =
-            (await requestRef.get(_server).timeout(const Duration(seconds: 15)))
-                .exists;
+        saved = await _saved(requestRef).timeout(const Duration(seconds: 15));
       } catch (_) {
         throw _unconfirmed;
       }
-      if (saved) return;
+      if (saved) return false;
       // Timed out: the write is still queued on the phone and may land later,
       // so its codes and files must stay.
       if (e is TimeoutException) throw _unconfirmed;
@@ -257,6 +268,17 @@ class FathallaRequestRepository {
       await _refuseInMaintenance();
       throw submitBatchFailure(e, 'الطلب ماتحفظش. جرّب تاني.');
     }
+    return false;
+  }
+
+  /// Whether the server has [ref]. A read also shows this phone's own writes
+  /// that are still queued; the rules may refuse those later, so they are not
+  /// a saved request yet.
+  Future<bool> _saved(DocumentReference<Map<String, dynamic>> ref) async {
+    final snap = await ref.get(_server);
+    if (!snap.exists) return false;
+    if (snap.metadata.hasPendingWrites) throw _unconfirmed;
+    return true;
   }
 
   static final _unconfirmed = submitFailure(

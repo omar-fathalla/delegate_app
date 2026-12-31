@@ -333,8 +333,16 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    // Past the delayed save: nothing is written back.
+    await t.pump(const Duration(seconds: 1));
     expect(draft.saved, isNull);
-    expect(find.text('علي'), findsNothing);
+    expect(
+      t
+          .widgetList<EditableText>(find.byType(EditableText))
+          .map((f) => f.controller.text)
+          .toSet(),
+      {''},
+    );
   });
 
   for (final step in [0, 1, 2]) {

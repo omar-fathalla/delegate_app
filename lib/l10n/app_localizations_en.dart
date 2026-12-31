@@ -14133,6 +14133,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fatSent => 'The request was sent to the Fathalla admin';
 
   @override
+  String get fatSentEarlier =>
+      'The request had already been sent by your earlier try, with the details and papers it had then';
+
+  @override
   String get fatMaintenance =>
       'Fathalla is paused for maintenance. Your draft is saved, try again later.';
 
