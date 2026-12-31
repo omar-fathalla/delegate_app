@@ -90,10 +90,11 @@ test("(ط)/(ق) after the seed: a hand suspension coming back is +0 and +0; (ر)
     before: {status: "suspended", statusReason: "billing_cycle_reset", version: 1},
     after: web("s-reset", {version: 2}), eventId: "seed-e2"});
   assert.equal(reset.outcome, "counted");
-  assert.equal(reset.fee, 500);
+  // TAS-1184: the Product price of 2027 (this suite runs at the real time).
+  assert.equal(reset.fee, 1000);
   const co = (await db.doc("organizations/s1/companies/sc1").get()).data();
   assert.equal(co.totalApprovedDelegates, 1);
-  assert.equal(co.deferredPayment, 500);
+  assert.equal(co.deferredPayment, 1000);
 });
 
 test("--revert deletes only the seed's own ledgers; a second apply never overwrites", async () => {
