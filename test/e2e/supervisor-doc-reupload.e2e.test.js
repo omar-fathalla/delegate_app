@@ -93,7 +93,10 @@ test.before(async () => {
   await db.doc(delPath("o1", "c1", "d1")).set(baseActive("o1", "c1", "d1", [...DOCS_3]));
   await db.doc(delPath("o1", "c1", "d-mid")).set(baseActive("o1", "c1", "d-mid", [...DOCS_PHOTO_INDEX_1]));
   await db.doc(delPath("o1", "c1", "d5")).set(baseActive("o1", "c1", "d5", [...DOCS_5]));
-  await db.doc(delPath("o2", "c1", "d-spoof")).set(baseActive("o2", "c1", "d-spoof", [...DOCS_3]));
+  // TAS-1189: the supervisor's own company in another chain, and another company there.
+  await db.doc(delPath("o2", "c1", "d-general")).set(baseActive("o2", "c1", "d-general", [...DOCS_3]));
+  await db.doc("organizations/o2/companies/c2").set({name: "C2-o2"});
+  await db.doc(delPath("o2", "c2", "d-spoof")).set(baseActive("o2", "c2", "d-spoof", [...DOCS_3]));
 });
 
 test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
@@ -173,19 +176,28 @@ test("unknown docType rejected before write", async () => {
   assert.deepEqual(after.documents, before.documents);
 });
 
-test("supervisor o1 cannot reupload delegate that exists only under o2", async () => {
-  const before = (await db.doc(delPath("o2", "c1", "d-spoof")).get()).data();
+test("another company's delegate is refused, also with that company and chain in the request", async () => {
+  const before = (await db.doc(delPath("o2", "c2", "d-spoof")).get()).data();
   const r = await code(call({
     uid: "d-spoof",
     organizationUID: "o2",
-    companyUID: "c1",
+    companyUID: "c2",
     docType: "personalPhoto",
     newUrl: "https://cdn.example/evil.jpg",
   }));
   assert.equal(r.ok, false);
-  const after = (await db.doc(delPath("o2", "c1", "d-spoof")).get()).data();
-  assert.equal(after.status, before.status);
-  assert.deepEqual(after.documents, before.documents);
+  assert.match(String(r.code), /not-found/);
+  const after = (await db.doc(delPath("o2", "c2", "d-spoof")).get()).data();
+  assert.deepEqual(after, before);
+});
+
+test("TAS-1189: a delegate of the supervisor's own company that is only in another chain can be reuploaded", async () => {
+  const url = "https://cdn.example/general-new.jpg";
+  await call({uid: "d-general", docType: "personalPhoto", newUrl: url});
+  const e = await docEntry("o2", "c1", "d-general", "personalPhoto");
+  assert.equal(e.documentURL, url);
+  assert.equal(e.documentStatus, "pending");
+  assert.equal((await db.doc(delPath("o1", "c1", "d-general")).get()).exists, false, "no copy is made in the own chain");
 });
 // ─── TAS-857: a new ID card closes the open sessions on every copy ───────
 test("TAS-857: ID front on an active copy signs out every copy of the person; the back side does not write again", async () => {
