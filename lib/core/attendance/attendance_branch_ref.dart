@@ -20,6 +20,10 @@ class AttendanceBranchRef extends Equatable {
     this.qrProof,
   });
 
+  /// TAS-1151: a printed QR from before the branch id (the branch name only).
+  /// Only the new printed codes work, for check-in and check-out.
+  bool get isOldQr => qrProof != null && (branchId ?? '').trim().isEmpty;
+
   /// The same branch with the scanned QR's proof attached.
   AttendanceBranchRef withQrProof(Map<String, dynamic>? proof) =>
       AttendanceBranchRef(

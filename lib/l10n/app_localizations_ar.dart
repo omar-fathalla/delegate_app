@@ -4575,6 +4575,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'الكود ده مش كود حضور سليم للفرع ده. امسح الكود المطبوع في الفرع.';
 
   @override
+  String get attOldQrCode =>
+      'الكود ده قديم ومابقاش شغال. امسح الكود الجديد المتعلّق في الفرع، ولو مش موجود كلّم مشرفك.';
+
+  @override
   String get attSrvQrOld =>
       'الكود ده قديم، والمشرف عمل كود جديد للفرع. امسح الكود المطبوع في الفرع دلوقتي.';
 
