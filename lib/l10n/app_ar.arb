@@ -6554,15 +6554,15 @@
   "fatPaperAuthHint": "مستند تفويض موقّع",
   "fatPaperInsurance": "التأمين",
   "fatPaperOneOf": "اختار ورقة واحدة",
-  "fatInsuranceLetter": "خطاب تأميني",
+  "fatInsuranceLetter": "خطاب",
   "fatInsuranceS1": "س 1",
   "fatPaperHealth": "الشهادة الصحية",
-  "fatHealthCertificate": "شهادة صحية",
-  "fatHealthReceipt": "إيصال الشهادة",
+  "fatHealthCertificate": "الشهادة",
+  "fatHealthReceipt": "إيصالها",
   "fatPaperReceipt": "إيصال الدفع",
   "fatPaperReceiptHint": "مين هيدفع؟",
-  "fatPaysDelegate": "يدفع المندوب",
-  "fatPaysCompany": "خصم الشركة",
+  "fatPaysDelegate": "المندوب",
+  "fatPaysCompany": "الشركة",
   "fatPaysCompanyNote": "المبلغ يتخصم من حساب الشركة، ومش محتاج إيصال ولا رقم.",
   "fatPaperElectronic": "إيصال الدفع الإلكتروني",
   "fatPaperElectronicHint": "لكل مندوب جديد",
@@ -6603,5 +6603,6 @@
   "fatMaintenance": "فتح الله واقفة مؤقتاً للصيانة. مسودتك محفوظة، جرّب بعدين.",
   "fatCompanyMissing": "شركتك لسه مش مسجلة في فتح الله. أدمن فتح الله لازم يسجلها الأول.",
   "fatUploadFailed": "رفع الملفات ماكملش. اتأكد من النت وجرّب تاني.",
-  "fatUnconfirmed": "النت قطع والطلب بيتبعت. دوس «إرسال الطلب» تاني، ومش هيتكرر."
+  "fatUnconfirmed": "النت قطع والطلب بيتبعت. دوس «إرسال الطلب» تاني، ومش هيتكرر.",
+  "fatReviewDeducted": "خصم من الشركة"
 }

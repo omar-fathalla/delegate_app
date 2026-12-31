@@ -206,8 +206,8 @@ void main() {
     await next(t);
     expect(find.textContaining('1,000.00'), findsOneWidget);
     expect(find.textContaining('500.00'), findsOneWidget);
-    await t.ensureVisible(find.text('خصم الشركة'));
-    await t.tap(find.text('خصم الشركة'));
+    await t.ensureVisible(find.text('الشركة'));
+    await t.tap(find.text('الشركة'));
     await t.pumpAndSettle();
     expect(find.textContaining('1,000.00'), findsNothing);
     expect(find.textContaining('المبلغ يتخصم من حساب الشركة'), findsOneWidget);

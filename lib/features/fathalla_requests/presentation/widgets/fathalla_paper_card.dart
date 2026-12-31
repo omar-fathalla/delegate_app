@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
@@ -227,7 +228,7 @@ class FathallaPaperCard extends StatelessWidget {
           child: SizedBox.square(
             dimension: TashilSizes.thumbnail,
             child: ColoredBox(
-              color: scheme.surfaceContainerHighest,
+              color: scheme.surface,
               child: file.isPdf
                   ? Icon(
                       Icons.picture_as_pdf_rounded,
@@ -251,7 +252,8 @@ class FathallaPaperCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textDirection: TextDirection.ltr,
-            textAlign: TextAlign.end,
+            // A file name reads left to right but sits next to its picture.
+            textAlign: Bidi.isRtl(context) ? TextAlign.right : TextAlign.left,
           ),
         ),
         TextButton(onPressed: onPick, child: Text(l.fatReplace)),

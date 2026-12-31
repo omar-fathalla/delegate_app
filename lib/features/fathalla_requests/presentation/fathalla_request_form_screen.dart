@@ -542,10 +542,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
                     key: const ValueKey('fathalla_next'),
                     onPressed: _busy ? null : _next,
                     child: _busy
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const TashilLoadingIndicator(size: 24)
                         : Text(
                             [
                               l.fatNextPapers,
@@ -814,7 +811,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
 
   String _paperState(AppLocalizations l, FathallaPaper p) {
     if (p == FathallaPaper.paymentReceipt && _papers.deductedFromCompany) {
-      return l.fatPaysCompany;
+      return l.fatReviewDeducted;
     }
     final file = _papers.files[p];
     if (file == null) return l.fatNotAttached;
@@ -834,7 +831,6 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
   ) {
     final l = AppLocalizations.of(context)!;
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     return Card.filled(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -853,33 +849,47 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
                 ),
               ],
             ),
-            for (final (label, value) in lines)
-              MergeSemantics(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: TashilSpacing.md,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        value,
-                        textAlign: TextAlign.end,
-                        style: text.bodyLarge,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            for (final (label, value) in lines) _reviewLine(label, value),
           ],
         ),
       ),
+    );
+  }
+
+  /// The value beside its label; under it with a large font, so an ID or a
+  /// mobile number is never cut in the middle.
+  Widget _reviewLine(String label, String value) {
+    final text = Theme.of(context).textTheme;
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final name = Text(
+      label,
+      style: text.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    return MergeSemantics(
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                name,
+                Text(value, style: text.bodyLarge),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TashilSpacing.md,
+              children: [
+                Expanded(child: name),
+                Expanded(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: text.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

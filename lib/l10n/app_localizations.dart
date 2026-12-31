@@ -23408,7 +23408,7 @@ abstract class AppLocalizations {
   /// TAS-1190 base chain papers form
   ///
   /// In en, this message translates to:
-  /// **'Insurance letter'**
+  /// **'Letter'**
   String get fatInsuranceLetter;
 
   /// TAS-1190 base chain papers form
@@ -23432,7 +23432,7 @@ abstract class AppLocalizations {
   /// TAS-1190 base chain papers form
   ///
   /// In en, this message translates to:
-  /// **'Its receipt'**
+  /// **'Receipt'**
   String get fatHealthReceipt;
 
   /// TAS-1190 base chain papers form
@@ -23450,13 +23450,13 @@ abstract class AppLocalizations {
   /// TAS-1190 base chain papers form
   ///
   /// In en, this message translates to:
-  /// **'The delegate'**
+  /// **'Delegate'**
   String get fatPaysDelegate;
 
   /// TAS-1190 base chain papers form
   ///
   /// In en, this message translates to:
-  /// **'The company'**
+  /// **'Company'**
   String get fatPaysCompany;
 
   /// TAS-1190 base chain papers form
@@ -23668,6 +23668,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The connection dropped while sending. Press Send request again; it will not be sent twice.'**
   String get fatUnconfirmed;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
+  /// **'Charged to the company'**
+  String get fatReviewDeducted;
 }
 
 class _AppLocalizationsDelegate

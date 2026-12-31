@@ -13873,7 +13873,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fatPaperOneOf => 'اختار ورقة واحدة';
 
   @override
-  String get fatInsuranceLetter => 'خطاب تأميني';
+  String get fatInsuranceLetter => 'خطاب';
 
   @override
   String get fatInsuranceS1 => 'س 1';
@@ -13882,10 +13882,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fatPaperHealth => 'الشهادة الصحية';
 
   @override
-  String get fatHealthCertificate => 'شهادة صحية';
+  String get fatHealthCertificate => 'الشهادة';
 
   @override
-  String get fatHealthReceipt => 'إيصال الشهادة';
+  String get fatHealthReceipt => 'إيصالها';
 
   @override
   String get fatPaperReceipt => 'إيصال الدفع';
@@ -13894,10 +13894,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fatPaperReceiptHint => 'مين هيدفع؟';
 
   @override
-  String get fatPaysDelegate => 'يدفع المندوب';
+  String get fatPaysDelegate => 'المندوب';
 
   @override
-  String get fatPaysCompany => 'خصم الشركة';
+  String get fatPaysCompany => 'الشركة';
 
   @override
   String get fatPaysCompanyNote =>
@@ -14020,4 +14020,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get fatUnconfirmed =>
       'النت قطع والطلب بيتبعت. دوس «إرسال الطلب» تاني، ومش هيتكرر.';
+
+  @override
+  String get fatReviewDeducted => 'خصم من الشركة';
 }

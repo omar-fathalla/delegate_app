@@ -13997,7 +13997,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fatPaperOneOf => 'Choose one paper';
 
   @override
-  String get fatInsuranceLetter => 'Insurance letter';
+  String get fatInsuranceLetter => 'Letter';
 
   @override
   String get fatInsuranceS1 => 'S1';
@@ -14009,7 +14009,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fatHealthCertificate => 'Certificate';
 
   @override
-  String get fatHealthReceipt => 'Its receipt';
+  String get fatHealthReceipt => 'Receipt';
 
   @override
   String get fatPaperReceipt => 'Payment receipt';
@@ -14018,10 +14018,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fatPaperReceiptHint => 'Who pays?';
 
   @override
-  String get fatPaysDelegate => 'The delegate';
+  String get fatPaysDelegate => 'Delegate';
 
   @override
-  String get fatPaysCompany => 'The company';
+  String get fatPaysCompany => 'Company';
 
   @override
   String get fatPaysCompanyNote =>
@@ -14147,4 +14147,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get fatUnconfirmed =>
       'The connection dropped while sending. Press Send request again; it will not be sent twice.';
+
+  @override
+  String get fatReviewDeducted => 'Charged to the company';
 }
