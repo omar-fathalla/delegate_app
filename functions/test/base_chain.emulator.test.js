@@ -73,4 +73,34 @@ test("no base chain copy for a general companies delegate", {skip: !live}, async
     assert.equal((await db.doc(`delegate_requests/${id}`).get()).get("status"), "pending");
     assert.equal((await call([A])).alreadyApproved, false);
   });
+
+  await t.test("base chain staff act on a general delegate of their own company only", async () => {
+    const {createSupervisorPenalty} = require("../lib/supervisor_penalty");
+    const {supervisorReuploadDelegateDocument} = require("../lib/supervisor_delegate_doc_reupload");
+    const auth = {auth: {uid: SUP, token: {role: "supervisor", companyId: CO, orgId: BASE}}};
+    const id = `${P}-d4`;
+    const copy = (org, status) => ref(org, id).set({uid: id, fullName: "مندوب 4", status, companyUID: CO,
+      organizationUID: org, baseChainExcluded: true, documents: []});
+    // A removed copy in the first chain does not hide the live one.
+    await copy(A, "removed");
+    await copy(B, "active");
+    const penalty = (targetDelegateId) => createSupervisorPenalty.run({companyUID: CO, targetDelegateId,
+      title: "تأخير", category: "PROTOCOL_BREACH", fineAmount: 5}, auth);
+    const doc = (await db.doc(`penalties/${(await penalty(id)).penaltyId}`).get()).data();
+    assert.equal(doc.organizationUID, B);
+    assert.equal(doc.companyUID, CO);
+
+    const reupload = (uid) => supervisorReuploadDelegateDocument.run(
+      {uid, docType: "personalPhoto", newUrl: "https://cdn.example/p.jpg"}, auth);
+    assert.deepEqual(await reupload(id), {ok: true, status: "active"});
+    assert.equal((await ref(B, id).get()).get("documents")[0].documentURL, "https://cdn.example/p.jpg");
+    assert.deepEqual((await ref(A, id).get()).get("documents"), []);
+
+    // The same chains, another company: still refused.
+    const other = `${P}-other`;
+    await db.doc(`organizations/${A}/companies/${P}-co2/delegates/${other}`)
+      .set({uid: other, status: "active", companyUID: `${P}-co2`, organizationUID: A});
+    await assert.rejects(penalty(other), (e) => e.details?.reason === "target_not_in_company");
+    await assert.rejects(reupload(other), (e) => e.code === "not-found");
+  });
 });

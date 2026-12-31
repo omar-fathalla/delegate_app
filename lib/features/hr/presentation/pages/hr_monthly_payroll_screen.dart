@@ -159,10 +159,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
 
       // 2. Get Company Delegates
       final delegatesRes = await di.sl<GetCompanyDelegates>()(
-        GetCompanyDelegatesParams(
-          organizationUID: widget.hrDelegate.organizationUID,
-          companyUID: widget.hrDelegate.companyUID,
-        ),
+        GetCompanyDelegatesParams.forStaff(widget.hrDelegate),
       );
 
       if (stale()) return;

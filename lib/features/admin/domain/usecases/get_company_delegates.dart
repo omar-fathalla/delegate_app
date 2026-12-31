@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/features/admin/domain/repositories/admin_repository.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:equatable/equatable.dart';
 
 class GetCompanyDelegates
@@ -34,6 +35,20 @@ class GetCompanyDelegatesParams extends Equatable {
     required this.companyUID,
     this.preferOrganizationUID = '',
   });
+
+  /// TAS-1189: the delegates a staff member works with. Company staff get
+  /// every chain of their company (a «الشركات العامة» delegate may not be in
+  /// their own chain), with the copy in their own chain first; a chain admin
+  /// stays in their chain.
+  factory GetCompanyDelegatesParams.forStaff(Delegate staff) {
+    final companyWide =
+        staff.companyUID.isNotEmpty && staff.role != UserRole.organizationAdmin;
+    return GetCompanyDelegatesParams(
+      organizationUID: companyWide ? '' : staff.organizationUID,
+      companyUID: staff.companyUID,
+      preferOrganizationUID: companyWide ? staff.organizationUID : '',
+    );
+  }
 
   @override
   List<Object> get props => [

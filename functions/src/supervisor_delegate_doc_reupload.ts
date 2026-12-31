@@ -36,6 +36,7 @@ import {
 import {validateDelegateDocumentObjectPath} from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType, requestRefFields} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
+import {findCompanyDelegateCopy} from "./company_delegate_lookup";
 import {OPEN_DOC_REUPLOAD_FIELD, PROPOSED_ID_REJECTED, hasProposedId} from "./doc_reupload_request_logic";
 import {
   clearProposedIdFields,
@@ -90,25 +91,23 @@ export const supervisorReuploadDelegateDocument = functions
       throw new functions.https.HttpsError("invalid-argument", "unknown_doc_type");
     }
 
-    const caller = await loadCaller(ctx.auth.uid, ctx.auth.token);
-    const callerOrg = str(caller.organizationUID);
-    const callerCo = str(caller.companyUID);
-    if (!callerOrg || !callerCo) {
+    const staff = await loadCaller(ctx.auth.uid, ctx.auth.token);
+    const callerCo = str(staff.companyUID);
+    if (!str(staff.organizationUID) || !callerCo || callerCo.includes("/") || delegateUid.includes("/")) {
       throw new functions.https.HttpsError("permission-denied", "out_of_scope");
     }
 
     const db = getFirestore();
-    const delegateRef = db
-      .collection("organizations")
-      .doc(callerOrg)
-      .collection("companies")
-      .doc(callerCo)
-      .collection("delegates")
-      .doc(delegateUid);
-    const snap = await delegateRef.get();
-    if (!snap.exists) {
+    const copy = await findCompanyDelegateCopy(db, str(staff.organizationUID), callerCo, delegateUid);
+    if (!copy) {
       throw new functions.https.HttpsError("not-found", "delegate_not_found");
     }
+    // TAS-1189: the supervisor acts in the chain of the delegate's copy, which
+    // is another chain of the same company for a «الشركات العامة» delegate.
+    const callerOrg = copy.organizationUID;
+    const caller = {...staff, organizationUID: callerOrg};
+    const delegateRef = copy.ref;
+    const snap = copy.snap;
     const delegateData = snap.data() || {};
     const delegateOrg = str(delegateData.organizationUID ?? delegateData.organizationId);
     const delegateCo = str(delegateData.companyUID ?? delegateData.companyId);

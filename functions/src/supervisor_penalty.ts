@@ -1,6 +1,7 @@
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {readCompanyCurrency} from "./company_currency";
+import {findCompanyDelegateCopy} from "./company_delegate_lookup";
 import {personName} from "./supervisor_cards_logic";
 import {
   buildPenaltyDoc,
@@ -58,23 +59,22 @@ export const createSupervisorPenalty = functions
     if ("error" in request) {
       throw new functions.https.HttpsError("invalid-argument", request.error, {reason: "bad_request_id"});
     }
-    const companyRef = db.collection("organizations").doc(scope.organizationUID)
-      .collection("companies").doc(scope.companyUID);
-    const delegates = companyRef.collection("delegates");
     const supervisor = {id: uid, data: user as Record<string, unknown>};
     const ids = [uid];
     if (ids.includes(input.targetDelegateId)) {
       throw new functions.https.HttpsError("invalid-argument", "ماينفعش تضيف جزاء على نفسك.",
         {reason: "self"});
     }
-    const targetSnap = await delegates.doc(input.targetDelegateId).get();
-    const target = targetSnap.data();
-    if (!targetSnap.exists || !target || !isActiveDelegate(target)) {
+    // TAS-1189: a «الشركات العامة» delegate may be only in another chain of
+    // the caller's company; the penalty then belongs to that chain.
+    const copy = await findCompanyDelegateCopy(db, scope.organizationUID, scope.companyUID, input.targetDelegateId);
+    const target = copy?.snap.data();
+    if (!copy || !target || !isActiveDelegate(target)) {
       throw new functions.https.HttpsError("not-found", "المندوب مش موجود في شركتك.",
         {reason: "target_not_in_company"});
     }
     const [companySnap, currency] = await Promise.all([
-      companyRef.get(),
+      db.doc(`organizations/${copy.organizationUID}/companies/${scope.companyUID}`).get(),
       // TAS-767: the company's currency (AED or EGP), read once.
       readCompanyCurrency(db, scope.companyUID),
     ]);
@@ -82,7 +82,7 @@ export const createSupervisorPenalty = functions
 
     const doc = buildPenaltyDoc({
       input,
-      organizationUID: scope.organizationUID,
+      organizationUID: copy.organizationUID,
       companyUID: scope.companyUID,
       companyName: String(company.name || target.companyName || ""),
       supervisorId: supervisor.id,
