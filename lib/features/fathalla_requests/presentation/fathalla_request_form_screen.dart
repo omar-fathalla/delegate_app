@@ -469,7 +469,8 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
                   ),
                 ),
               ),
-              _bottomBar(l),
+              // Messages open above a Scaffold's own bar, not over it.
+              if (widget.inShell) _bottomBar(l),
             ],
           );
     return PopScope(
@@ -481,6 +482,14 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
           ? Material(type: MaterialType.transparency, child: body)
           : Scaffold(
               appBar: AppBar(title: Text(l.fatTitle)),
+              bottomNavigationBar: _loading
+                  ? null
+                  : Padding(
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      child: SafeArea(top: false, child: _bottomBar(l)),
+                    ),
               body: SafeArea(child: body),
             ),
     );

@@ -197,6 +197,11 @@ void main() {
     expect(find.text('خطوة 2 من 3'), findsOneWidget);
     expect(find.text('الورقة دي مطلوبة'), findsNWidgets(4));
     expect(find.text('كمّل الورق الناقص الأول'), findsOneWidget);
+    // The message opens above the button, not over it.
+    expect(
+      t.getRect(find.byType(SnackBar)).bottom,
+      lessThanOrEqualTo(t.getRect(find.byKey(_next)).top),
+    );
   });
 
   testWidgets('the receipt shows the company price; the company can pay', (
