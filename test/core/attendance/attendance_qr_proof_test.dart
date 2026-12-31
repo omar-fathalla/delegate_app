@@ -74,4 +74,29 @@ void main() {
       expect(ref.branchName, 'Fake Alpha');
     },
   );
+
+  // TAS-1151
+  test('a QR is old when it has no branch id; a GPS branch never is', () {
+    AttendanceBranchRef scan(Map<String, dynamic> qr) =>
+        AttendanceBranchRef.fromQrMap(
+          qr,
+          delegateOrganizationUID: 'o1',
+        ).withQrProof(attendanceQrProof(qr));
+    expect(scan({'type': 'attendance', 'branch': 'Fake'}).isOldQr, isTrue);
+    expect(
+      scan({'type': 'attendance', 'branch': 'Fake', 'branchId': ' '}).isOldQr,
+      isTrue,
+    );
+    expect(
+      scan({'type': 'attendance', 'branch': 'Fake', 'branchId': 'b1'}).isOldQr,
+      isFalse,
+    );
+    expect(
+      AttendanceBranchRef.legacyNameOnly(
+        branchName: 'Fake',
+        delegateOrganizationUID: 'o1',
+      ).isOldQr,
+      isFalse,
+    );
+  });
 }

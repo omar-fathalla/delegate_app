@@ -74,7 +74,6 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
 
   int getHistoryCallCount = 0;
   int syncCallCount = 0;
-  Map<String, dynamic>? lastQrProof;
 
   @override
   Future<AttendanceModel> checkIn(
@@ -93,7 +92,6 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
     String? personalPhotoURL,
     Map<String, dynamic>? qrProof,
   }) {
-    lastQrProof = qrProof;
     if (checkInStub != null) {
       return checkInStub!(
         userId,
@@ -465,6 +463,7 @@ void main() {
 
     void stubBranches({required num ownRadius}) {
       resolveCalls = [];
+      written = {};
       mockRemote.resolveBranchStub =
           ({
             String? branchId,
@@ -563,55 +562,48 @@ void main() {
       expect(resolveCalls.single['id'], 'seed-fake-tas112-br-qr');
     });
 
-    // TAS-1151: a QR printed before the branch id has the branch name only.
-    group('old printed QR, name only', () {
-      Future<Either<Failure, dynamic>> scan(String name, {String? id}) =>
-          repository.checkIn(
-            'seed-fake-tas320-pro',
-            30.1002,
-            31.2001,
-            companyId: 'seed-fake-tas112-co',
-            organizationId: ownOrg,
-            deviceInfo: 'test',
-            branchName: name,
-            branchId: id,
-            branchOrganizationUID: ownOrg,
-            qrProof: const {'legacy': true},
-          );
-
-      void stubByName() {
+    // TAS-1151: only the new printed codes (with the branch id) work.
+    for (final id in [null, '', ' ']) {
+      test('an old QR with branch id "$id" is refused before any read or '
+          'write', () async {
         stubBranches(ownRadius: 100);
-        mockRemote.resolveBranchStub =
-            ({branchId, organizationUID, branchName}) async =>
-                branchName == 'Fake Branch QR' && organizationUID == ownOrg
-                ? ResolvedBranchDocument(
-                    documentId: 'seed-fake-tas112-br-qr',
-                    data: branchDoc(ownOrg, 'Fake Branch QR', 100),
-                  )
-                : null;
-      }
-
-      for (final id in [null, '', ' ']) {
-        test('id "$id": sends the id found by name, QR untouched', () async {
-          stubByName();
-          final result = await scan('Fake Branch QR', id: id);
-          expect(result.isRight(), isTrue, reason: '$result');
-          expect(written['branchId'], 'seed-fake-tas112-br-qr');
-          expect(written['branchName'], 'Fake Branch QR');
-          expect(mockRemote.lastQrProof, {'legacy': true});
-        });
-      }
-
-      test('an unknown name is still refused', () async {
-        stubByName();
-        final failure = (await scan(
-          'No such branch',
+        final failure = (await repository.checkIn(
+          'seed-fake-tas320-pro',
+          30.1002,
+          31.2001,
+          companyId: 'seed-fake-tas112-co',
+          organizationId: ownOrg,
+          deviceInfo: 'test',
+          branchName: 'Fake Branch QR',
+          branchId: id,
+          branchOrganizationUID: ownOrg,
+          qrProof: const {'legacy': true},
         )).fold((f) => f, (_) => null);
         expect(
           (failure! as DelegateProblemFailure).problem,
           DelegateMessage.notBranchCode,
         );
+        expect(resolveCalls, isEmpty);
+        expect(written, isEmpty);
       });
+    }
+
+    test('a new printed QR without a signature still checks in', () async {
+      stubBranches(ownRadius: 100);
+      final result = await repository.checkIn(
+        'seed-fake-tas320-pro',
+        30.1002,
+        31.2001,
+        companyId: 'seed-fake-tas112-co',
+        organizationId: ownOrg,
+        deviceInfo: 'test',
+        branchName: 'Fake Branch QR',
+        branchId: 'seed-fake-tas112-br-qr',
+        branchOrganizationUID: ownOrg,
+        qrProof: const {'legacy': true},
+      );
+      expect(result.isRight(), isTrue, reason: '$result');
+      expect(written['branchId'], 'seed-fake-tas112-br-qr');
     });
   });
 

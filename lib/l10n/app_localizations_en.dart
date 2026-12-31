@@ -4585,6 +4585,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This isn\'t a valid attendance code for this location. Scan the code posted at the location.';
 
   @override
+  String get attOldQrCode =>
+      'This code is old and no longer works. Scan the new code posted at the branch, or contact your supervisor if there is none.';
+
+  @override
   String get attSrvQrOld =>
       'This code is out of date; a new one was issued for this location. Scan the code posted there now.';
 

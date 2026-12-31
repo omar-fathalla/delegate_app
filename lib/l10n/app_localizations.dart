@@ -7933,6 +7933,12 @@ abstract class AppLocalizations {
   /// **'This isn\'t a valid attendance code for this location. Scan the code posted at the location.'**
   String get attSrvQrInvalid;
 
+  /// No description provided for @attOldQrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is old and no longer works. Scan the new code posted at the branch, or contact your supervisor if there is none.'**
+  String get attOldQrCode;
+
   /// No description provided for @attSrvQrOld.
   ///
   /// In en, this message translates to:
