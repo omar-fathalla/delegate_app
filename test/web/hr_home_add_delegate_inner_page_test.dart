@@ -6,6 +6,10 @@ import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/features/admin/data/add_delegate_chains.dart';
+import 'package:delegate_app/features/admin/data/base_chain.dart';
+import 'package:delegate_app/features/admin/data/company_chains.dart';
+import 'package:delegate_app/features/admin/presentation/pages/add_delegate_choice_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
@@ -54,10 +58,18 @@ Delegate _supervisor() => Delegate(
   role: UserRole.admin,
 );
 
-Future<List<Map<String, dynamic>>> _loader() async => [
-  {'uid': 'fake-org-0', 'name': 'زهران ماركت'},
-  {'uid': 'fake-org-1', 'name': 'Fake Test Organization'},
-];
+// The base chain and one general chain, so «الشركات العامة» is open.
+Future<AddDelegateChains> _loader() async => AddDelegateChains.from(
+  base: const BaseChain(uid: 'fake-org-0', name: 'زهران ماركت'),
+  joined: const [
+    CompanyChainOption(uid: 'fake-org-0', name: 'زهران ماركت', joined: true),
+    CompanyChainOption(
+      uid: 'fake-org-1',
+      name: 'Fake Test Organization',
+      joined: true,
+    ),
+  ],
+);
 
 const _openKey = ValueKey('test_open_add_delegate');
 
@@ -69,7 +81,7 @@ Widget _homeButton() => Builder(
       onPressed: () => openAdminHomeAddDelegate(
         context,
         _supervisor(),
-        debugOrganizationsLoader: _loader,
+        debugChainsLoader: _loader,
       ),
       child: const Text('إضافة مندوب'),
     ),
@@ -116,6 +128,10 @@ Future<void> _pump(WidgetTester t, Widget home) async {
 Future<void> _open(WidgetTester t) async {
   await t.tap(find.byKey(_openKey));
   await t.pumpAndSettle();
+  // TAS-1189: the choice comes first, then the general form.
+  expect(find.byType(AddDelegateChoiceScreen), findsOneWidget);
+  await t.tap(find.byKey(const ValueKey('add_delegate_choice_general')));
+  await t.pumpAndSettle();
 }
 
 void main() {
@@ -159,7 +175,7 @@ void main() {
     );
     expect(
       t.widget<Text>(find.byKey(const ValueKey('hr_inner_page_title'))).data,
-      'إضافة مندوب',
+      'الشركات العامة',
     );
     expect(
       find.descendant(
@@ -183,10 +199,13 @@ void main() {
     expect(find.byKey(const ValueKey('add_delegate_summary')), findsOneWidget);
     expect(t.takeException(), isNull);
 
-    // Back returns to the home page in the same shell.
+    // Back returns to the choice, then to the home page in the same shell.
     await t.tap(find.byKey(const ValueKey('hr_inner_page_back')));
     await t.pumpAndSettle();
     expect(find.byType(AddDelegateFormScreen), findsNothing);
+    expect(find.byType(AddDelegateChoiceScreen), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('hr_inner_page_back')));
+    await t.pumpAndSettle();
     expect(find.byKey(_openKey), findsOneWidget);
   });
 

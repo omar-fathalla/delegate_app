@@ -11413,14 +11413,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adfBaseChainMissing =>
-      'Couldn\'t find the delegate\'s base chain. Try again or contact technical support.';
+      'Couldn\'t find the delegate\'s chain. Try again or contact technical support.';
 
   @override
   String get adfLoadingCompany => 'Loading company details...';
 
   @override
   String adfBaseChainNote(String chain) {
-    return 'The delegate is registered in the company on $chain, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».';
+    return 'The delegate is registered in the company on $chain, and after approval is linked automatically to the company\'s other chains, without Fathalla. To add a new chain, use «Add chains to the company».';
   }
 
   @override
@@ -11464,11 +11464,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adfSummaryTitle => 'Request summary';
 
   @override
-  String get adfBaseChain => 'Base chain';
+  String get adfBaseChain => 'Registration chain';
 
   @override
   String get adfLinkedAfterApproval =>
-      'After approval the delegate is linked automatically to every company chain.';
+      'After approval the delegate is linked automatically to the company\'s other chains, without Fathalla.';
 
   @override
   String get adfSummaryDelegate => 'Delegate';
@@ -13817,4 +13817,65 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get addChoiceQuestion => 'Where will the delegate work?';
+
+  @override
+  String get addChoiceHint =>
+      'Pick the place first, then we open the papers it needs.';
+
+  @override
+  String get addChoiceFathallaTitle => 'Fathalla Market';
+
+  @override
+  String get addChoiceFathallaSubtitle =>
+      'The same papers and steps as the Fathalla website';
+
+  @override
+  String get addChoiceFathallaPapers =>
+      '7 papers, two of them receipts with a code';
+
+  @override
+  String get addChoiceFathallaReview =>
+      'The Fathalla admin reviews the request';
+
+  @override
+  String get addChoiceFathallaAttendance => 'Attendance by QR code';
+
+  @override
+  String get addChoiceFathallaNotRegistered =>
+      'Your company is not registered in Fathalla yet. The Fathalla admin has to register it first.';
+
+  @override
+  String get addChoiceFathallaFromWebsite =>
+      'Fathalla papers are still submitted on the website.';
+
+  @override
+  String get addChoiceGeneralTitle => 'Other chains';
+
+  @override
+  String get addChoiceGeneralSubtitle =>
+      'Your company\'s other chains, without Fathalla';
+
+  @override
+  String get addChoiceGeneralPapers =>
+      'A personal photo and both sides of the ID card';
+
+  @override
+  String get addChoiceGeneralAttendance => 'Attendance by location';
+
+  @override
+  String get addChoiceGeneralNoChains =>
+      'Your company has no chain other than Fathalla. Add a chain to the company first.';
+
+  @override
+  String get addChoiceNote =>
+      'A delegate added from «Other chains» is not added to Fathalla.';
+
+  @override
+  String get addChoiceLoadFailed => 'Couldn\'t load your company\'s chains';
+
+  @override
+  String get addChoiceLoadFailedHint => 'Check your connection and try again.';
 }

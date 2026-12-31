@@ -19142,7 +19142,7 @@ abstract class AppLocalizations {
   /// TAS-925 add delegate form
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t find the delegate\'s base chain. Try again or contact technical support.'**
+  /// **'Couldn\'t find the delegate\'s chain. Try again or contact technical support.'**
   String get adfBaseChainMissing;
 
   /// TAS-925 add delegate form
@@ -19154,7 +19154,7 @@ abstract class AppLocalizations {
   /// TAS-925 add delegate form
   ///
   /// In en, this message translates to:
-  /// **'The delegate is registered in the company on {chain}, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».'**
+  /// **'The delegate is registered in the company on {chain}, and after approval is linked automatically to the company\'s other chains, without Fathalla. To add a new chain, use «Add chains to the company».'**
   String adfBaseChainNote(String chain);
 
   /// TAS-925 add delegate form
@@ -19232,13 +19232,13 @@ abstract class AppLocalizations {
   /// TAS-925 add delegate form
   ///
   /// In en, this message translates to:
-  /// **'Base chain'**
+  /// **'Registration chain'**
   String get adfBaseChain;
 
   /// TAS-925 add delegate form
   ///
   /// In en, this message translates to:
-  /// **'After approval the delegate is linked automatically to every company chain.'**
+  /// **'After approval the delegate is linked automatically to the company\'s other chains, without Fathalla.'**
   String get adfLinkedAfterApproval;
 
   /// TAS-925 add delegate form
@@ -23080,6 +23080,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 day has no check-out, so its hours are not counted until HR records them. Talk to your supervisor} other{{count} days have no check-out, so their hours are not counted until HR records them. Talk to your supervisor}}'**
   String salaryForgottenDays(int count);
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Where will the delegate work?'**
+  String get addChoiceQuestion;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the place first, then we open the papers it needs.'**
+  String get addChoiceHint;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla Market'**
+  String get addChoiceFathallaTitle;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'The same papers and steps as the Fathalla website'**
+  String get addChoiceFathallaSubtitle;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'7 papers, two of them receipts with a code'**
+  String get addChoiceFathallaPapers;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'The Fathalla admin reviews the request'**
+  String get addChoiceFathallaReview;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance by QR code'**
+  String get addChoiceFathallaAttendance;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Your company is not registered in Fathalla yet. The Fathalla admin has to register it first.'**
+  String get addChoiceFathallaNotRegistered;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla papers are still submitted on the website.'**
+  String get addChoiceFathallaFromWebsite;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Other chains'**
+  String get addChoiceGeneralTitle;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Your company\'s other chains, without Fathalla'**
+  String get addChoiceGeneralSubtitle;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'A personal photo and both sides of the ID card'**
+  String get addChoiceGeneralPapers;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance by location'**
+  String get addChoiceGeneralAttendance;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Your company has no chain other than Fathalla. Add a chain to the company first.'**
+  String get addChoiceGeneralNoChains;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'A delegate added from «Other chains» is not added to Fathalla.'**
+  String get addChoiceNote;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your company\'s chains'**
+  String get addChoiceLoadFailed;
+
+  /// TAS-1189 add delegate choice
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get addChoiceLoadFailedHint;
 }
 
 class _AppLocalizationsDelegate

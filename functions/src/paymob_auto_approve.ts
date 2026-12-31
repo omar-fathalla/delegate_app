@@ -43,6 +43,7 @@ import {
   waitingForOrgCheck,
   canMarkReceiptApproved,
 } from "./paymob_auto_approve_logic";
+import {supervisorChainAllowed} from "./base_chain";
 import {requestTypeOf} from "./request_type";
 
 type Db = Firestore;
@@ -178,7 +179,10 @@ interface Target {
   full: Data;
 }
 
-/** The request's chains plus the supervisor's chain copy, with the full doc for each. */
+/**
+ * The request's chains plus the supervisor's chain copy, with the full doc
+ * for each. TAS-1189: no supervisor copy for a baseChainExcluded request.
+ */
 async function planTargets(
   db: Db, req: Data, requestId: string, now: Date, reviewerName = PAYMOB_REVIEWER,
 ): Promise<{targets: Target[]; supOrg: string}> {
@@ -192,7 +196,7 @@ async function planTargets(
     const orgName = chainName(req, orgId);
     return {orgId, orgName, full: fullDelegateData(req, requestId, orgId, orgName, opts)};
   });
-  if (supOrg && !orgUids.includes(supOrg)) {
+  if (!orgUids.includes(supOrg) && supervisorChainAllowed(req, supOrg)) {
     const full = fullDelegateData(req, requestId, supOrg, supOrgName, {...opts, supervisorCopy: true});
     if (!supOrgName) full.organizationName = str(req.organizationName);
     targets.push({orgId: supOrg, orgName: supOrgName, full});

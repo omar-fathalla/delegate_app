@@ -59,6 +59,12 @@ appId: com.tashil.delegate.dev
 - tapOn: "رجوع|Back"
 
 - tapOn: "إضافة مندوب"
+# TAS-1189: the choice first. Fake Company Alpha has a chain besides «فتح
+# الله (تجريبي)», so «الشركات العامة» is open.
+- extendedWaitUntil:
+    visible: "[\\s\\S]*فتح الله ماركت[\\s\\S]*"
+    timeout: 30000
+- tapOn: "الشركات العامة[\\s\\S]*"
 - extendedWaitUntil:
     visible: "البيانات الشخصية للمندوب"
     timeout: 30000
@@ -66,6 +72,10 @@ appId: com.tashil.delegate.dev
 # «يُستخدم لتسجيل الدخول» moved to its supporting text, so check both.
 - assertVisible: "رقم الهاتف[\\s\\S]*"
 - assertVisible: "[\\s\\S]*يُستخدم لتسجيل الدخول[\\s\\S]*"
+- tapOn: "رجوع|Back"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*فتح الله ماركت[\\s\\S]*"
+    timeout: 10000
 - tapOn: "رجوع|Back"
 
 - tapOn: "متابعة طلبات الاعتمادات والمناديب الجدد[\\s\\S]*"

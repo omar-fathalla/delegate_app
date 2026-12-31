@@ -368,10 +368,7 @@ class _HRAttendanceAdjustmentsScreenState
   Future<void> _loadCompanyDelegates() async {
     try {
       final res = await di.sl<GetCompanyDelegates>()(
-        GetCompanyDelegatesParams(
-          organizationUID: widget.hrDelegate.organizationUID,
-          companyUID: widget.hrDelegate.companyUID,
-        ),
+        GetCompanyDelegatesParams.forStaff(widget.hrDelegate),
       );
       res.fold((_) {}, (page) {
         if (mounted) {

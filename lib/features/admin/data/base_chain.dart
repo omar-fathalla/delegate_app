@@ -5,7 +5,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// autoLink functions link each delegate to the rest of them, so the
 /// add-delegate form no longer asks for chains.
 ///
-/// Source: `config/subscriptions.freeChainOrgUids` (readable by any signed-in
+/// TAS-1189: a delegate from «الشركات العامة» is kept out of this chain
+/// (`baseChainExcluded`); see add_delegate_chains.dart.
+///
+/// Source: `config/subscriptions.baseChainOrgUid` when it is set, else the
+/// first id of `freeChainOrgUids` (readable by any signed-in
 /// user), the same list the autoLink and expiry functions use.
 class BaseChain {
   const BaseChain({required this.uid, required this.name});
@@ -14,8 +18,11 @@ class BaseChain {
   final String name;
 }
 
-/// First non-empty id in `freeChainOrgUids`, or null.
+/// `baseChainOrgUid`, else the first non-empty id in `freeChainOrgUids`, or
+/// null. Same rule on the server: functions/src/base_chain.ts.
 String? baseChainIdFromConfig(Map<String, dynamic>? config) {
+  final explicit = config?['baseChainOrgUid']?.toString().trim() ?? '';
+  if (explicit.isNotEmpty) return explicit;
   final raw = config?['freeChainOrgUids'];
   if (raw is! List) return null;
   for (final v in raw) {

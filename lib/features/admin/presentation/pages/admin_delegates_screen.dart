@@ -9,7 +9,7 @@ import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dar
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_state.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_profile_edit_access.dart';
-import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
+import 'package:delegate_app/features/admin/presentation/pages/add_delegate_choice_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -49,7 +49,6 @@ bool adminDelegatesChainScoped(Delegate admin) =>
 /// TAS-1003: a chain admin always stays in their chain. With a `companyUID`
 /// too, only that company of their chain (the same scope as their badges);
 /// before, a `companyUID` sent the load to that company in every chain.
-@visibleForTesting
 LoadCompanyDelegates loadCompanyDelegatesFor(Delegate admin) {
   if (adminDelegatesChainScoped(admin)) {
     return LoadCompanyDelegates(
@@ -277,12 +276,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
               ? null
               : FloatingActionButton.extended(
                   onPressed: () async {
-                    final result = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(
-                        builder: (_) => AddDelegateFormScreen(
-                          supervisor: widget.adminDelegate,
-                        ),
-                      ),
+                    final result = await openAddDelegateChoice(
+                      context,
+                      widget.adminDelegate,
                     );
                     if (result == true && context.mounted) {
                       AdminDelegatesBloc.clearCache();

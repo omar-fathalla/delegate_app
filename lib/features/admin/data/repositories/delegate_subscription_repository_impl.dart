@@ -58,6 +58,7 @@ class DelegateSubscriptionRepositoryImpl
     List<String> organizationUIDs = const [],
     List<String> organizationNames = const [],
     List<String> skippedDuplicateOrgUIDs = const [],
+    bool baseChainExcluded = false,
     required String firstName,
     required String secondName,
     required String thirdName,
@@ -293,6 +294,7 @@ class DelegateSubscriptionRepositoryImpl
         organizationUIDs: resolveOrgs,
         organizationNames: resolveNames,
         skippedDuplicateOrgUIDs: skippedDuplicateOrgUIDs,
+        baseChainExcluded: baseChainExcluded,
         firstName: firstName,
         secondName: secondName,
         thirdName: thirdName,
@@ -407,6 +409,7 @@ class DelegateSubscriptionRepositoryImpl
         'position': 'Promoter',
         'role': 'delegate',
         'registeredVia': 'mobile_app',
+        if (baseChainExcluded) 'baseChainExcluded': true,
         'originOrganizationUID': organizationUID,
         'originOrganizationName': organizationName,
         if (resolveNames.length > 1) 'allOrganizationNames': resolveNames,
@@ -1170,6 +1173,7 @@ class DelegateSubscriptionRepositoryImpl
         'status': 'active',
         'position': 'Promoter',
         'role': 'delegate',
+        if (request.baseChainExcluded) 'baseChainExcluded': true,
         'isDeductedFromCompany':
             request.paymentMethod == SubscriptionPaymentMethod.companyDeduction,
         'receiptCode': request.receiptCode,
@@ -1244,7 +1248,8 @@ class DelegateSubscriptionRepositoryImpl
 
       // Supervisor's own organization (2d for add_organization, 2e copy for
       // new_delegate). Read before the batch. Skip the copy when that org
-      // is already in organizationUIDs.
+      // is already in organizationUIDs, and for a baseChainExcluded request
+      // (TAS-1189): that org is the base chain then.
       String? supOrg;
       String supOrgName = '';
       try {
@@ -1256,7 +1261,10 @@ class DelegateSubscriptionRepositoryImpl
         supOrgName = (supDoc.data()?['organizationName'] as String?) ?? '';
       } catch (_) {}
       final hasSupOrg =
-          supOrg != null && supOrg.isNotEmpty && !orgUids.contains(supOrg);
+          supOrg != null &&
+          supOrg.isNotEmpty &&
+          !request.baseChainExcluded &&
+          !orgUids.contains(supOrg);
 
       Map<String, dynamic>? supDelegateData;
       DocumentReference<Map<String, dynamic>>? supRef;

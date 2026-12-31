@@ -588,7 +588,8 @@ describe("docs-pending round 2", () => {
   });
 
   describe("r4 F1 request create / review", () => {
-    const NEW = (sup) => ({...REQ, supervisorUid: sup});
+    // A new request names its payment method (required since 2027-01-01 Cairo, TAS-722).
+    const NEW = (sup) => ({...REQ, supervisorUid: sup, paymentMethod: "paymob"});
     for (const w of ["ca", "adm", "sup", "oa", "hr"]) {
       test(`ALLOW ${w} creates a request naming itself`, () => ok(setDoc(doc(as(w), "delegate_requests/n1"), NEW(w))));
       test(`DENY ${w} creates a request naming another supervisor`, () => no(setDoc(doc(as(w), "delegate_requests/n1"), NEW("sup2"))));
@@ -628,7 +629,7 @@ describe("docs-pending round 2", () => {
       await no(setDoc(doc(as("acc"), "delegate_requests/n1"), NEW("acc")));
     });
     test("DENY ts approves a request it supervises", async () => {
-      await seed("delegate_requests/n1", NEW("ts"));
+      await seed("delegate_requests/n1", {...REQ, supervisorUid: "ts"});
       await no(updateDoc(doc(as("ts"), "delegate_requests/n1"), {status: "approved"}));
     });
     test("DENY ts approves a request it created", async () => {

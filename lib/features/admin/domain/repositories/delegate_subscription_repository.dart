@@ -17,6 +17,7 @@ abstract class DelegateSubscriptionRepository {
     List<String> organizationUIDs = const [],
     List<String> organizationNames = const [],
     List<String> skippedDuplicateOrgUIDs = const [],
+    bool baseChainExcluded = false,
     required String firstName,
     required String secondName,
     required String thirdName,

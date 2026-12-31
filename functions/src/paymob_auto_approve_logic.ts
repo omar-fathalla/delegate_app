@@ -278,6 +278,8 @@ export function fullDelegateData(
     originOrganizationName: originOrgName,
     isExternal: originOrgName.toLowerCase() !== orgName.toLowerCase(),
     registeredVia: "mobile_app",
+    // TAS-1189: never linked to the base chain (company_chain_autolink).
+    ...(req.baseChainExcluded === true ? {baseChainExcluded: true} : {}),
     ...(allKnownOrgs.length > 1 ? {allOrganizationNames: allKnownOrgs} : {}),
     approvedRequestId: requestId,
   };

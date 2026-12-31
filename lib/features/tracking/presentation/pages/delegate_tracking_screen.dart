@@ -193,10 +193,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       // 1. مزامنة بيانات المناديب (الاسم ورقم الهاتف والصورة) من GetCompanyDelegates
       try {
         final delegatesResult = await di.sl<GetCompanyDelegates>()(
-          GetCompanyDelegatesParams(
-            organizationUID: widget.adminDelegate.organizationUID,
-            companyUID: widget.adminDelegate.companyUID,
-          ),
+          GetCompanyDelegatesParams.forStaff(widget.adminDelegate),
         );
         delegatesResult.fold((_) {}, (page) {
           for (final d in page.delegates) {

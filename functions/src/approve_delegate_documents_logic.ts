@@ -17,6 +17,7 @@
  * users/{uid}.role (TAS-23).
  */
 
+import {supervisorChainAllowed} from "./base_chain";
 import {requestTypeOf} from "./request_type";
 
 export type ApproverRole = "super_admin" | "tech_support";
@@ -170,13 +171,15 @@ export function checkRequestState(
 /**
  * techReqOk org binding: the request's organizationUID, or for new_delegate
  * the supervisor's own organization or one of the request's organizationUIDs.
+ * TAS-1189: the supervisor's organization does not count for a
+ * baseChainExcluded request (an older staff app sends it).
  */
 export function orgAllowed(orgId: string, req: Record<string, unknown>, supervisorOrg: string): boolean {
   const ty = requestTypeOf(req);
   if (orgId === str(req.organizationUID)) return true;
   if (ty !== "new_delegate") return false;
   const list = Array.isArray(req.organizationUIDs) ? req.organizationUIDs : [];
-  return (supervisorOrg !== "" && orgId === supervisorOrg) || list.includes(orgId);
+  return list.includes(orgId) || (orgId === supervisorOrg && supervisorChainAllowed(req, supervisorOrg));
 }
 
 /** reqUrlMap: request URL per document key ('#nidBack' = national ID back). */

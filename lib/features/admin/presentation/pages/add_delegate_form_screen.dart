@@ -11,6 +11,7 @@ import 'package:delegate_app/web/hr_system/hr_web_account_button.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/admin/data/company_chains.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -19,7 +20,6 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:delegate_app/features/admin/data/base_chain.dart';
 import 'package:delegate_app/features/admin/data/chain_duplicate_lookup.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
@@ -42,6 +42,11 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_header_height.d
 
 class AddDelegateFormScreen extends StatefulWidget {
   final Delegate supervisor;
+
+  /// TAS-1189: the «الشركات العامة» chain the request is sent on
+  /// (AddDelegateChains.registrationChain), never the base chain. Null shows
+  /// the «could not find the chain» message and blocks sending.
+  final CompanyChainOption? registrationChain;
 
   /// Tests and review screenshots only: replaces the Firestore chain lookup
   /// with fake chains. Production never passes it.
@@ -66,6 +71,7 @@ class AddDelegateFormScreen extends StatefulWidget {
   const AddDelegateFormScreen({
     super.key,
     required this.supervisor,
+    this.registrationChain,
     this.debugOrganizationsLoader,
     this.debugFreeChainOnlyLoader,
     this.debugDuplicateLookup,
@@ -154,9 +160,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     super.dispose();
   }
 
-  /// TAS-254: no chain picker. Every new delegate is registered under the
-  /// base (free) chain of the company; the autoLink functions link the
-  /// delegate to every other chain the company has joined.
+  /// TAS-254: no chain picker. TAS-1189: the delegate is registered under one
+  /// of the company's chains other than the base one; the autoLink functions
+  /// link the rest, except the base chain (`baseChainExcluded`).
   Future<void> _fetchOrganizations() async {
     final debugLoader = widget.debugOrganizationsLoader;
     List<Map<String, dynamic>> orgs = const [];
@@ -165,11 +171,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         final all = await debugLoader();
         orgs = all.isEmpty ? const [] : [all.first];
       } else {
-        final base = await loadBaseChain(FirebaseFirestore.instance);
-        if (base != null)
+        final chain = widget.registrationChain;
+        if (chain != null) {
           orgs = [
-            {'uid': base.uid, 'name': base.name},
+            {'uid': chain.uid, 'name': chain.name},
           ];
+        }
       }
     } catch (_) {
       orgs = const [];
@@ -426,6 +433,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       organizationUIDs: selection.keptUids,
       organizationNames: selection.keptNames,
       skippedDuplicateOrgUIDs: selection.skippedUids,
+      baseChainExcluded: true,
       firstName: _firstNameController.text.trim(),
       secondName: _secondNameController.text.trim(),
       thirdName: _thirdNameController.text.trim(),
@@ -750,8 +758,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         ),
       );
 
-  /// TAS-254: replaces the chain picker. The delegate is registered under the
-  /// base chain and linked to every company chain automatically.
+  /// TAS-254: replaces the chain picker: the chain the request is sent on.
   Widget _buildOrganizationSelector(ColorScheme colorScheme) {
     final base = _organizations.isEmpty
         ? null

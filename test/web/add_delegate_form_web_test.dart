@@ -321,13 +321,13 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
     await _fill(t);
     expect(find.text('أحمد محمود السيد'), findsOneWidget);
-    // TAS-254: no chain picker; the base chain is chosen automatically.
+    // TAS-254: no chain picker; the chain is chosen automatically.
     expect(
       find.byKey(const ValueKey('add_delegate_base_chain_note')),
       findsOneWidget,
     );
     expect(find.byKey(const Key('chain_option_fake-org-0')), findsNothing);
-    expect(find.text('السلسلة الأساسية'), findsOneWidget);
+    expect(find.text('سلسلة التسجيل'), findsOneWidget);
     expect(find.text(_fakeChains[0]), findsWidgets);
     await _shot(t, 'add-delegate-1440');
   });

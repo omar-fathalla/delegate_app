@@ -315,45 +315,38 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       final db = widget.firestore ?? FirebaseFirestore.instance;
       final List<Map<String, dynamic>> rawList = [];
 
-      if (_isCompanyScoped && widget.delegate.organizationUID.isNotEmpty) {
-        // Query direct path for the company's delegates (instant & strictly scoped)
-        final snap = await db
-            .collection('organizations')
-            .doc(widget.delegate.organizationUID)
-            .collection('companies')
-            .doc(widget.delegate.companyUID)
-            .collection('delegates')
-            .get();
+      Query query = db.collectionGroup('delegates');
+      if (_isCompanyScoped) {
+        // TAS-1189: every chain of the company; a «الشركات العامة» delegate
+        // may not be in the staff member's own chain.
+        query = query.where(
+          'companyUID',
+          isEqualTo: widget.delegate.companyUID,
+        );
+      } else if (_isOrgScoped) {
+        query = query.where(
+          'organizationUID',
+          isEqualTo: widget.delegate.organizationUID,
+        );
+      }
 
-        for (final d in snap.docs) {
-          rawList.add({
-            'docId': d.id,
-            'docPath': d.reference.path,
-            ...d.data(),
-          });
-        }
-      } else {
-        Query query = db.collectionGroup('delegates');
-        if (_isCompanyScoped) {
-          query = query.where(
-            'companyUID',
-            isEqualTo: widget.delegate.companyUID,
-          );
-        } else if (_isOrgScoped) {
-          query = query.where(
-            'organizationUID',
-            isEqualTo: widget.delegate.organizationUID,
-          );
-        }
-
-        final snapshot = await query.get();
-        for (final d in snapshot.docs) {
-          rawList.add({
-            'docId': d.id,
-            'docPath': d.reference.path,
-            ...d.data() as Map<String, dynamic>,
-          });
-        }
+      final snapshot = await query.get();
+      for (final d in snapshot.docs) {
+        rawList.add({
+          'docId': d.id,
+          'docPath': d.reference.path,
+          ...d.data() as Map<String, dynamic>,
+        });
+      }
+      if (_isCompanyScoped) {
+        // The copy in the staff member's own chain first: the de-duplication
+        // below keeps the first copy of a delegate.
+        final own = 'organizations/${widget.delegate.organizationUID}/';
+        rawList.sort((a, b) {
+          int rank(Map<String, dynamic> d) =>
+              d['docPath'].toString().startsWith(own) ? 0 : 1;
+          return rank(a).compareTo(rank(b));
+        });
       }
 
       final filteredRaw = rawList.where((d) {

@@ -11334,14 +11334,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adfBaseChainMissing =>
-      'تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.';
+      'تعذر تحديد سلسلة المندوب. حاول مرة تانية أو كلم الدعم الفني.';
 
   @override
   String get adfLoadingCompany => 'جاري تحميل بيانات الشركة...';
 
   @override
   String adfBaseChainNote(String chain) {
-    return 'المندوب هيتسجل في الشركة على $chain، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
+    return 'المندوب هيتسجل في الشركة على $chain، وبعد الاعتماد بيتربط تلقائياً بباقي سلاسل الشركة ماعدا فتح الله. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
   }
 
   @override
@@ -11384,11 +11384,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adfSummaryTitle => 'ملخص الطلب';
 
   @override
-  String get adfBaseChain => 'السلسلة الأساسية';
+  String get adfBaseChain => 'سلسلة التسجيل';
 
   @override
   String get adfLinkedAfterApproval =>
-      'بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.';
+      'بعد الاعتماد يتربط المندوب تلقائياً بباقي سلاسل الشركة ماعدا فتح الله.';
 
   @override
   String get adfSummaryDelegate => 'المندوب';
@@ -13698,4 +13698,60 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0 من غير انصراف، فساعاتهم مش محسوبة لحد ما الـ HR يسجلها. كلّم المشرف';
   }
+
+  @override
+  String get addChoiceQuestion => 'المندوب هيشتغل فين؟';
+
+  @override
+  String get addChoiceHint =>
+      'اختار المكان الأول، وهنفتح لك الورق المطلوب ليه.';
+
+  @override
+  String get addChoiceFathallaTitle => 'فتح الله ماركت';
+
+  @override
+  String get addChoiceFathallaSubtitle => 'نفس ورق وخطوات موقع فتح الله';
+
+  @override
+  String get addChoiceFathallaPapers => '7 أوراق، منهم إيصالين بالكود';
+
+  @override
+  String get addChoiceFathallaReview => 'أدمن فتح الله بيراجع الطلب';
+
+  @override
+  String get addChoiceFathallaAttendance => 'الحضور بالـ QR';
+
+  @override
+  String get addChoiceFathallaNotRegistered =>
+      'شركتك لسه مش مسجلة في فتح الله. أدمن فتح الله لازم يسجلها الأول.';
+
+  @override
+  String get addChoiceFathallaFromWebsite =>
+      'تقديم ورق فتح الله لسه من الموقع.';
+
+  @override
+  String get addChoiceGeneralTitle => 'الشركات العامة';
+
+  @override
+  String get addChoiceGeneralSubtitle => 'باقي سلاسل شركتك ماعدا فتح الله';
+
+  @override
+  String get addChoiceGeneralPapers => 'صورة شخصية ووش وضهر البطاقة';
+
+  @override
+  String get addChoiceGeneralAttendance => 'الحضور بالموقع';
+
+  @override
+  String get addChoiceGeneralNoChains =>
+      'شركتك مش مشتركة في سلسلة تانية غير فتح الله. ضيف سلسلة للشركة الأول.';
+
+  @override
+  String get addChoiceNote =>
+      'المندوب اللي يتضاف من «الشركات العامة» مش بيدخل فتح الله.';
+
+  @override
+  String get addChoiceLoadFailed => 'ماقدرناش نحمّل سلاسل شركتك';
+
+  @override
+  String get addChoiceLoadFailedHint => 'اتأكد من النت وجرّب تاني.';
 }

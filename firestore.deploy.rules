@@ -739,7 +739,7 @@ function staffDelegateAccountFieldsOk(r, approver) {
 let ch = changedKeys();
 return !ch.hasAny(['nationalId', 'nationalityID'])
 && (r in superAdminRoleList() || r in techRoleList()
-|| !ch.hasAny(['status', 'isActive', 'statusReason']))
+|| !ch.hasAny(['status', 'isActive', 'statusReason', 'baseChainExcluded']))
 && (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
 delegateStatusLower(resource.data.get('status', '')),
 delegateStatusLower(request.resource.data.get('status', ''))));

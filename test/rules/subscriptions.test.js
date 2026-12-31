@@ -236,10 +236,10 @@ describe("delegate_requests: payment is server-only", () => {
     await assertFails(as("sup").doc("delegate_requests/pending").update({paymentError: "x"}));
   });
 
-  test("delegate self cannot mark paid; staff legacy create without subscription fields still works", async () => {
+  test("delegate self cannot mark paid; staff create with only the payment method works", async () => {
     await assertFails(as("webuid").doc("delegate_requests/webuid").set({delegateUid: "webuid", status: "pending"}));
     await assertSucceeds(as("admin1").doc("delegate_requests/legacy3").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "admin1", companyUID: "c1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "admin1", companyUID: "c1",
     }));
   });
 
@@ -312,23 +312,23 @@ describe("delegate_requests: payment is server-only", () => {
 
   test("company staff can create in their company and cannot create in another company", async () => {
     await assertSucceeds(as("admin1").doc("delegate_requests/create-same-co").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "admin1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "admin1",
       companyUID: "c1", organizationUID: "o3",
     }));
     await assertSucceeds(as("hr1").doc("delegate_requests/create-same-co-hr").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "o1",
     }));
     await assertFails(as("admin1").doc("delegate_requests/create-other-co").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "admin1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "admin1",
       companyUID: "c2", organizationUID: "o2",
     }));
     await assertFails(as("hr1").doc("delegate_requests/create-other-co-hr").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "hr1",
       companyUID: "c2",
     }));
     await assertFails(as("sup").doc("delegate_requests/create-missing-co").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "sup",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "sup",
       organizationUID: "o1",
     }));
   });
@@ -345,7 +345,7 @@ describe("delegate_requests: payment is server-only", () => {
       existingDelegateUid: "d1",
     }));
     await assertSucceeds(as("admin1").doc("delegate_requests/any-chain-admin").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "admin1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "admin1",
       companyUID: "c1", organizationUID: "o-new", organizationUIDs: ["o-new"],
     }));
     // Still company-scoped: HR of c1 cannot request for another company.
@@ -374,7 +374,7 @@ describe("delegate_requests: payment is server-only", () => {
     });
     test("ALLOW the same staff to create a new_delegate request", async () => {
       await assertSucceeds(as("hr1").doc("delegate_requests/t700-new").set({
-        requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
+        requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "hr1",
         companyUID: "c1", organizationUID: "o1", organizationUIDs: ["o1"],
       }));
     });
@@ -474,7 +474,7 @@ describe("delegate_requests: payment is server-only", () => {
       organizationUID: "missing-org", organizationUIDs: ["missing-org"],
     }));
     await assertFails(as("sa").doc("delegate_requests/no-such-chain").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "sa",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "sa",
       organizationUID: "missing-org", companyUID: "c1",
       organizationUIDs: ["missing-org"],
     }));
@@ -548,15 +548,15 @@ describe("delegate_requests: payment is server-only", () => {
     await assertFails(as("sa").doc("delegate_requests/mark-failed").update({orgCompanyCheck: "ok"}));
     await assertFails(as("sa").doc("delegate_requests/mark-failed").update({status: "approved", reviewedBy: "SA"}));
     await assertFails(as("hr1").doc("delegate_requests/new-with-mark").set({
-      requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
+      requestType: "new_delegate", status: "pending", paymentMethod: "paymob", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "o1", orgCompanyCheck: "ok",
     }));
     await assertSucceeds(as("sa").doc("delegate_requests/mark-ok").update({status: "approved", reviewedBy: "SA"}));
     await assertFails(as("sa").doc("delegate_requests/paymob-unpaid").update({status: "approved", reviewedBy: "SA"}));
   });
 
-  test("clients can create waived requests before the promo end instant", async () => {
-    await assertSucceeds(as("hr1").doc("delegate_requests/waived-before").set({
+  test("clients cannot create a waived request once the free period is over (2027-01-01 Cairo)", async () => {
+    await assertFails(as("hr1").doc("delegate_requests/waived-after").set({
       requestType: "new_delegate", status: "pending", supervisorUid: "hr1",
       companyUID: "c1", organizationUID: "o1",
       paymentStatus: "waived", paymentMethod: "free_promotion", fee: 0,
@@ -641,13 +641,13 @@ describe("delegate_requests: payment is server-only", () => {
   test("TAS-727: known payment methods only, and any method must be settled before approval", async () => {
     const base = {requestType: "new_delegate", status: "pending", supervisorUid: "sup", createdBy: "sup",
       companyUID: "c1", organizationUID: "o1", paymentStatus: "pending"};
-    // Create: unknown method refused; the known ones (and none) pass.
+    // Create: unknown method refused, and none since the free period ended (TAS-722); the known ones pass.
     await assertFails(as("sup").doc("delegate_requests/m-bad").set({...base, paymentMethod: "cash_on_hand"}));
     await assertFails(as("sup").doc("delegate_requests/m-bad2").set({...base, paymentMethod: "not_required"}));
     for (const m of ["paymob", "company_deduction", "free_chain", "free_promotion", "branch_receipt", "instapay"]) {
       await assertSucceeds(as("sup").doc(`delegate_requests/m-${m}`).set({...base, paymentMethod: m}));
     }
-    await assertSucceeds(as("sup").doc("delegate_requests/m-none").set(base));
+    await assertFails(as("sup").doc("delegate_requests/m-none").set(base));
     // Approval: a free_chain (or legacy) request not yet waived/paid is refused for every role.
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
@@ -709,10 +709,10 @@ describe("delegate_requests: payment is server-only", () => {
           paymentMethod: "paymob", paymentStatus: "not_required", coveredDelegateUids: ["a"]}));
       }
     }
-    // Legitimate creates still pass: pending, waived (free period), and the app's delete_delegate.
+    // Legitimate creates still pass: pending and the app's delete_delegate. Waived ended with the free period.
     await assertSucceeds(as("sup").doc("delegate_requests/ok-pending").set({...base, requestType: "new_delegate",
       paymentMethod: "paymob"}));
-    await assertSucceeds(as("hr1").doc("delegate_requests/ok-waived").set({...base, requestType: "new_delegate",
+    await assertFails(as("hr1").doc("delegate_requests/waived-late").set({...base, requestType: "new_delegate",
       supervisorUid: "hr1", createdBy: "hr1", paymentMethod: "free_promotion", paymentStatus: "waived", fee: 0}));
     await assertSucceeds(as("sup").doc("delegate_requests/ok-delete").set({requestType: "delete_delegate",
       status: "pending", supervisorUid: "sup", createdBy: "sup", companyUID: "c1", organizationUID: "o1",

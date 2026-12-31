@@ -296,7 +296,7 @@ describe("TA-8 security rules gaps", () => {
     const b = writeBatch(db);
     b.set(doc(db, "delegate_requests/hr-req-1"), {
       requestType: "new_delegate", status: "pending", organizationUID: "o1", companyUID: "c1",
-      supervisorUid: "hr", createdBy: "hr", paymentStatus: "pending", nationalId: "29001011234567",
+      supervisorUid: "hr", createdBy: "hr", paymentStatus: "pending", paymentMethod: "paymob", nationalId: "29001011234567",
       phoneNumber: "01077777777", fullName: "Ali Hassan Omar",
     });
     b.set(doc(db, "organizations/o1/companies/c1/delegates/hr-req-1"), pendingDelegatePlaceholderPayload("hr-req-1"));
@@ -408,7 +408,7 @@ describe("TA-8 security rules gaps", () => {
     b.set(doc(db, "delegate_requests/req-487b"), {
       requestType: "new_delegate", status: "pending", organizationUID: "o487",
       organizationUIDs: ["o487", "o1"], companyUID: "c1",
-      supervisorUid: "sup", createdBy: "sup", paymentStatus: "pending", nationalId: "29001011234487",
+      supervisorUid: "sup", createdBy: "sup", paymentStatus: "pending", paymentMethod: "paymob", nationalId: "29001011234487",
       phoneNumber: "01077777487", fullName: "Ali Hassan Omar",
     });
     // The chain the company is in (o1) still gets its placeholder.
