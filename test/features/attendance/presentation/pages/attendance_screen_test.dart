@@ -105,6 +105,13 @@ class MockAttendanceRepository implements AttendanceRepository {
   /// sessions (simulates the first page before any scroll).
   int? pageLimit;
 
+  /// TAS-1146: what the paged history says about reaching the end, how often
+  /// it was read, and sessions only the paged history has (a new check-in, or
+  /// one still waiting on the phone).
+  bool pagedReachedMax = true;
+  int pagedCalls = 0;
+  List<Attendance>? pagedItems;
+
   /// TAS-720: when set, the paginated history waits for it, so the screen
   /// builds the check-out states before the fresh history arrives.
   Completer<void>? historyGate;
@@ -154,6 +161,18 @@ class MockAttendanceRepository implements AttendanceRepository {
   }) async {
     if (historyFailure != null) return Left(historyFailure!);
     if (historyGate != null) await historyGate!.future;
+    pagedCalls++;
+    if (pagedItems != null) {
+      return Right(
+        AttendancePaginationResult(
+          items: pagedItems!,
+          // Ends after 50 reads, so a screen that keeps asking fails the test
+          // instead of hanging it.
+          hasReachedMax: pagedReachedMax || pagedCalls > 50,
+          lastDoc: null,
+        ),
+      );
+    }
     final filtered = organizationId.isEmpty
         ? mockPaginatedItems
         : mockPaginatedItems
@@ -698,6 +717,119 @@ void main() {
       expect(find.byKey(const ValueKey(20)), findsNothing);
     },
   );
+
+  // TAS-1146: the day list is the month, not the pages that happened to load.
+  group('past month day list (TAS-1146)', () {
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1);
+
+    Attendance session(
+      String id,
+      DateTime at, {
+      bool open = false,
+      bool synced = true,
+      String org = 'org1',
+      String branch = 'Branch',
+    }) => Attendance(
+      id: id,
+      userId: '1',
+      organizationId: org,
+      branchName: branch,
+      checkInTime: at,
+      checkOutTime: open ? null : at.add(const Duration(hours: 2)),
+      isSynced: synced,
+    );
+
+    Future<void> pumpFor(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(seconds: 3));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> open(WidgetTester tester, {bool viewOnly = true}) async {
+      tester.view.physicalSize = const Size(800, 9000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(delegate: tDelegate, viewOnly: viewOnly),
+        ),
+      );
+      await pumpFor(tester);
+    }
+
+    Future<void> previousMonth(WidgetTester tester) async {
+      await tester.tap(
+        find.widgetWithIcon(IconButton, Symbols.chevron_left_rounded),
+      );
+      await pumpFor(tester);
+    }
+
+    Finder day(DateTime d) => find.text(fullDayDate(d, 'en'));
+
+    for (final partial in [false, true]) {
+      testWidgets(
+        partial
+            ? 'a month partly on the first page shows all its days'
+            : 'a month outside the first page shows all its days',
+        (tester) async {
+          final past = [
+            for (var d = 1; d <= 25; d++)
+              session('p$d', DateTime(lastMonth.year, lastMonth.month, d, 11)),
+          ];
+          mockAttendanceRepository.mockPaginatedItems = past;
+          mockAttendanceRepository.pagedItems = partial
+              ? past.sublist(20)
+              : const [];
+          // More pages exist: the screen must not read them for the month.
+          mockAttendanceRepository.pagedReachedMax = false;
+
+          await open(tester);
+          final before = mockAttendanceRepository.pagedCalls;
+          await previousMonth(tester);
+
+          for (final a in past) {
+            expect(day(a.checkInTime), findsOneWidget, reason: a.id);
+          }
+          expect(find.byKey(const ValueKey(25)), findsWidgets);
+          expect(mockAttendanceRepository.pagedCalls, before);
+        },
+      );
+    }
+
+    testWidgets(
+      'a session only the pages have shows and counts, without a second row '
+      'for the one both have',
+      (tester) async {
+        final noon = _todayAtNoon();
+        mockAttendanceRepository.mockPaginatedItems = [
+          session('both', noon, open: true, branch: 'Shared'),
+        ];
+        mockAttendanceRepository.pagedItems = [
+          session('both', noon, branch: 'Shared'),
+          session(
+            'waiting',
+            noon.add(const Duration(hours: 3)),
+            synced: false,
+            branch: 'Waiting',
+          ),
+        ];
+        await open(tester);
+
+        expect(day(noon), findsOneWidget);
+        expect(find.text('Shared'), findsOneWidget);
+        expect(find.text('Waiting'), findsOneWidget);
+        expect(find.byKey(const ValueKey(1)), findsWidgets);
+      },
+    );
+  });
 
   // TAS-689: a staff viewer whose read is refused sees an error and a retry,
   // not skeletons that never end.
