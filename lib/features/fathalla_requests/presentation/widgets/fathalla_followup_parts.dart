@@ -144,6 +144,13 @@ class FathallaActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Two labels do not fit side by side with a very large font.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final action = FilledButton(
+      key: actionKey,
+      onPressed: busy ? null : onAction,
+      child: busy ? const TashilLoadingIndicator(size: 24) : Text(actionLabel),
+    );
     final bar = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         TashilSpacing.page,
@@ -164,21 +171,17 @@ class FathallaActionBar extends StatelessWidget {
                   liveRegion: true,
                   child: Text(AppLocalizations.of(context)!.fatSending),
                 ),
-              Row(
-                spacing: TashilSpacing.sm,
-                children: [
-                  if (secondary case final w?) Flexible(child: w),
-                  Expanded(
-                    child: FilledButton(
-                      key: actionKey,
-                      onPressed: busy ? null : onAction,
-                      child: busy
-                          ? const TashilLoadingIndicator(size: 24)
-                          : Text(actionLabel),
-                    ),
-                  ),
-                ],
-              ),
+              if (secondary == null || stacked) ...[
+                SizedBox(width: double.infinity, child: action),
+                ?secondary,
+              ] else
+                Row(
+                  spacing: TashilSpacing.sm,
+                  children: [
+                    secondary!,
+                    Expanded(child: action),
+                  ],
+                ),
             ],
           ),
         ),

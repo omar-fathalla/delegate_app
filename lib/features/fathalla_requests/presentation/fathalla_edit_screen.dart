@@ -267,16 +267,18 @@ class _FathallaEditScreenState extends State<FathallaEditScreen> {
     );
   }
 
-  Widget _placeholder(AppLocalizations l) => switch (_loadError) {
-    final f? => EmptyState(
-      icon: Icons.error_outline_rounded,
-      title: fathallaFollowupFailureText(l, f),
-      action: f.reason == kFathallaRequestClosed
-          ? null
-          : FilledButton.tonal(onPressed: _load, child: Text(l.retry)),
-    ),
-    null => const Center(child: DelayedLoadingIndicator()),
-  };
+  Widget _placeholder(AppLocalizations l) => Center(
+    child: switch (_loadError) {
+      final f? => EmptyState(
+        icon: Icons.error_outline_rounded,
+        title: fathallaFollowupFailureText(l, f),
+        action: f.reason == kFathallaRequestClosed
+            ? null
+            : FilledButton.tonal(onPressed: _load, child: Text(l.retry)),
+      ),
+      null => const DelayedLoadingIndicator(),
+    },
+  );
 
   List<Widget> _children(AppLocalizations l) {
     final request = widget.request;

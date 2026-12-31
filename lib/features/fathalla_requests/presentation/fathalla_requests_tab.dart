@@ -125,10 +125,12 @@ class _FathallaRequestsTabState extends State<FathallaRequestsTab> {
     final l = AppLocalizations.of(context)!;
     final all = _all;
     if (_failed && all == null) {
-      return EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: l.fatLoadFailed,
-        action: FilledButton.tonal(onPressed: _listen, child: Text(l.retry)),
+      return Center(
+        child: EmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: l.fatLoadFailed,
+          action: FilledButton.tonal(onPressed: _listen, child: Text(l.retry)),
+        ),
       );
     }
     if (all == null) {
@@ -139,10 +141,12 @@ class _FathallaRequestsTabState extends State<FathallaRequestsTab> {
       );
     }
     if (all.isEmpty) {
-      return EmptyState(
-        icon: Icons.inbox_rounded,
-        title: l.fatNoRequests,
-        message: l.fatNoRequestsHint,
+      return Center(
+        child: EmptyState(
+          icon: Icons.inbox_rounded,
+          title: l.fatNoRequests,
+          message: l.fatNoRequestsHint,
+        ),
       );
     }
     int count(FathallaRequestStatus s) =>
