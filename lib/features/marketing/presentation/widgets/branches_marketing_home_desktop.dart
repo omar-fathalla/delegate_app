@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/day_label.dart';
 import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
@@ -11,6 +12,8 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.d
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_decision.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_done_text.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_visibility.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission_departments.dart';
@@ -25,7 +28,6 @@ import 'package:delegate_app/features/tasks/presentation/pages/create_task_scree
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 /// Home of the branches marketing manager on a desktop browser (TAS-1167):
@@ -202,12 +204,17 @@ class _BranchesMarketingHomeDesktopState
             ..failed = false
             ..items = [
               for (final p in state.penalties)
-                if (penaltyDecisionFor(p, widget.delegate) != null) p,
+                if (canViewPenalty(p, widget.delegate) &&
+                    penaltyDecisionFor(p, widget.delegate) != null)
+                  p,
             ];
         });
         _currencies.ensure(_penalties.items!.map((p) => p.companyId));
-      case PenaltyActionSuccessState(:final message):
-        showTashilSnackBar(context, message);
+      case PenaltyActionSuccessState():
+        showTashilSnackBar(
+          context,
+          penaltyDoneText(AppLocalizations.of(context)!, state),
+        );
         setState(() {
           _penalties.items?.removeWhere((p) => p.penaltyId == _deciding);
           _deciding = null;
@@ -496,10 +503,14 @@ class _BranchesMarketingHomeDesktopState
 
   Widget _photosCard() {
     final l10n = AppLocalizations.of(context)!;
-    final dates = DateFormat(
-      'd MMMM',
-      Localizations.localeOf(context).toString(),
-    );
+    String range(PhotoPermission p) {
+      final dates = dayLabelFormat(context, [p.startDate, p.endDate]);
+      return l10n.tableDateRange(
+        dates.format(p.startDate),
+        dates.format(p.endDate),
+      );
+    }
+
     return _card<PhotoPermission>(
       key: const Key('manager_home_photos'),
       icon: Icons.photo_camera_rounded,
@@ -519,10 +530,7 @@ class _BranchesMarketingHomeDesktopState
           p.branchNames.length == 1
               ? p.branchNames.single
               : l10n.photoReqBranchesCount(p.branchNames.length),
-          l10n.tableDateRange(
-            dates.format(p.startDate),
-            dates.format(p.endDate),
-          ),
+          range(p),
         ]),
         trailing: const Icon(Icons.chevron_right_rounded),
       ),

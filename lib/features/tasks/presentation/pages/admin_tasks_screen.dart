@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/day_label.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
@@ -72,6 +73,18 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
       companyId: widget.adminDelegate.companyUID,
       adminId: widget.adminDelegate.uid,
       adminRoleName: widget.adminDelegate.role.name,
+    ),
+  );
+
+  /// End of the list when the next page did not load (TAS-1180).
+  Widget _loadMoreRetry() => Padding(
+    padding: const EdgeInsets.all(TashilSpacing.lg),
+    child: Center(
+      child: TextButton.icon(
+        onPressed: _loadMore,
+        icon: const Icon(Icons.refresh_rounded),
+        label: Text(AppLocalizations.of(context)!.retry),
+      ),
     ),
   );
 
@@ -160,6 +173,7 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
                         : state.tasks.length + 1,
                     itemBuilder: (context, index) {
                       if (index >= state.tasks.length) {
+                        if (state.loadMoreFailed) return _loadMoreRetry();
                         return const Center(
                           child: Padding(
                             padding: EdgeInsets.all(16.0),
@@ -336,6 +350,7 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
         if (i < 0) return DesktopTableHeader(columns: columns);
         if (i >= tasks.length) {
           // On a tall window the first page does not scroll.
+          if (state.loadMoreFailed) return _loadMoreRetry();
           if (!state.isLoadingMore) _loadMore();
           return const Padding(
             padding: EdgeInsets.all(TashilSpacing.lg),
@@ -389,10 +404,7 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
         else
           DesktopTableText('—', color: muted),
         DesktopTableText(
-          DateFormat(
-            'd MMMM',
-            Localizations.localeOf(context).toString(),
-          ).format(task.createdAt),
+          dayLabelFormat(context, [task.createdAt]).format(task.createdAt),
           detail: shortTime(context, task.createdAt),
         ),
         Icon(Icons.chevron_right_rounded, color: muted),

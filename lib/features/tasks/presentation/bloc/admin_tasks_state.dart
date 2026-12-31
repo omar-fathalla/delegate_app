@@ -23,12 +23,17 @@ class AdminTasksLoaded extends AdminTasksState {
   final bool hasReachedMax;
   final bool isLoadingMore;
 
+  /// The last page did not load: the list shows a retry instead of loading
+  /// again by itself.
+  final bool loadMoreFailed;
+
   const AdminTasksLoaded({
     required this.tasks,
     super.statusFilter,
     this.lastDoc,
     this.hasReachedMax = false,
     this.isLoadingMore = false,
+    this.loadMoreFailed = false,
   });
 
   AdminTasksLoaded copyWith({
@@ -37,6 +42,7 @@ class AdminTasksLoaded extends AdminTasksState {
     dynamic lastDoc,
     bool? hasReachedMax,
     bool? isLoadingMore,
+    bool? loadMoreFailed,
   }) {
     return AdminTasksLoaded(
       tasks: tasks ?? this.tasks,
@@ -44,6 +50,7 @@ class AdminTasksLoaded extends AdminTasksState {
       lastDoc: lastDoc ?? this.lastDoc,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
     );
   }
 
@@ -54,6 +61,7 @@ class AdminTasksLoaded extends AdminTasksState {
     lastDoc,
     hasReachedMax,
     isLoadingMore,
+    loadMoreFailed,
   ];
 }
 

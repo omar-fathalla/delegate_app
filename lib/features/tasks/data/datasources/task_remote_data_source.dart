@@ -277,14 +277,7 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       query = query.where('status', isEqualTo: status.name);
     }
 
-    // The delegate list keeps the id of its last task.
-    if (lastDoc is String) {
-      final last = await _taskCollection(organizationId).doc(lastDoc).get();
-      if (!last.exists) return const [];
-      query = query.startAfterDocument(last);
-    } else {
-      query = _after(query, lastDoc);
-    }
+    query = _after(query, lastDoc);
 
     if (limit != null) {
       query = query.limit(limit);

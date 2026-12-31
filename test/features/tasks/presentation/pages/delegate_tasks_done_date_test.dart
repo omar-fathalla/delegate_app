@@ -22,6 +22,8 @@ class _FakeDelegate extends Fake implements Delegate {
   String get organizationUID => 'o1';
   @override
   String get companyUID => 'c1';
+  @override
+  UserRole get role => UserRole.delegate;
 }
 
 /// TAS-1108: «اتنفذت» on a card is the finish time only, never the due date.
@@ -92,5 +94,57 @@ void main() {
     await pumpDone(tester, task(TaskStatus.cancelled));
     expect(find.text('اتنفذت'), findsNothing);
     expect(day('23', '٢٣'), findsNothing);
+  });
+
+  // TAS-1175: «المفتوحة» filters what is loaded, so a first page of finished
+  // tasks left an empty list that could not scroll to the next page.
+  testWidgets('no open task on this page: the next page loads by itself', (
+    tester,
+  ) async {
+    registerFallbackValue(
+      const LoadMoreDelegateTasksRequested(
+        organizationId: '',
+        delegateId: '',
+        companyId: '',
+        delegateRoleName: '',
+      ),
+    );
+    Future<_MockBloc> pump({required bool last}) async {
+      final bloc = _MockBloc();
+      whenListen(
+        bloc,
+        const Stream<DelegateTasksState>.empty(),
+        initialState: DelegateTasksLoaded(
+          tasks: [task(TaskStatus.completed)],
+          hasReachedMax: last,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BlocProvider<DelegateTasksBloc>.value(
+            value: bloc,
+            child: DelegateTasksScreen(delegate: _FakeDelegate()),
+          ),
+        ),
+      );
+      await tester.pump();
+      return bloc;
+    }
+
+    var bloc = await pump(last: false);
+    verify(
+      () => bloc.add(any(that: isA<LoadMoreDelegateTasksRequested>())),
+    ).called(1);
+    expect(find.byKey(const Key('tasks_empty')), findsNothing);
+
+    bloc = await pump(last: true);
+    verifyNever(
+      () => bloc.add(any(that: isA<LoadMoreDelegateTasksRequested>())),
+    );
+    expect(find.byKey(const Key('tasks_empty')), findsOneWidget);
   });
 }

@@ -281,12 +281,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
   Future<void> _syncFloorVerificationsFromCloud() async {
     if (_favoriteBranches.isEmpty) return;
+    final date = _selectedDate;
     try {
       final cloudData = await _floorService.fetchCloudVerifications(
-        date: _selectedDate,
+        date: date,
         branchNames: _favoriteBranches,
       );
-      if (mounted) {
+      // Another day may have been picked while this one loaded.
+      if (mounted && date == _selectedDate) {
         setState(() {
           _floorVerifications = cloudData;
         });

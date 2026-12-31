@@ -1,8 +1,10 @@
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_done_text.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:collection/collection.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/desktop_table.dart';
+import 'package:delegate_app/core/org/org_scope.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_branches_dialog.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -34,6 +36,7 @@ import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evi
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_response_panel.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_decision.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_visibility.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
 import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
@@ -52,11 +55,15 @@ class CompanyPenaltiesSettingsPage extends StatefulWidget {
   /// actions on a toolbar, no FAB, and the penalties beside each other.
   final bool desktop;
 
+  /// A fake database in tests.
+  final FirebaseFirestore? firestore;
+
   const CompanyPenaltiesSettingsPage({
     super.key,
     required this.delegate,
     this.showAppBar = false,
     this.desktop = false,
+    this.firestore,
   });
 
   @override
@@ -120,12 +127,17 @@ class _CompanyPenaltiesSettingsPageState
         }
       }
 
-      final snapshot = await FirebaseFirestore.instance
+      final snapshot = await (widget.firestore ?? FirebaseFirestore.instance)
           .collection('branches')
           .get();
       if (!mounted) return;
 
-      final list = snapshot.docs.map((doc) {
+      // TAS-1178: only this organization's branches (global staff see all).
+      final orgScope = orgScopeFor(widget.delegate);
+      final docs = orgScope == null
+          ? snapshot.docs
+          : snapshot.docs.where((d) => branchBelongsToOrg(d.data(), orgScope));
+      final list = docs.map((doc) {
         final data = doc.data();
         final name =
             (data['branchName'] as String?) ??
@@ -591,7 +603,7 @@ class _CompanyPenaltiesSettingsPageState
           ).push<Object?>(MaterialPageRoute(builder: (_) => page));
     if (res == true && mounted) {
       _loadData();
-      _loadBranchesAndPinned();
+      _loadBranchesAndPinned(keepSelection: true);
     }
   }
 
@@ -873,70 +885,6 @@ class _CompanyPenaltiesSettingsPageState
     ];
   }
 
-  bool _isPenaltyForDelegate(PenaltyEntity p, Delegate delegate) {
-    if (p.targetDelegateId != null && p.targetDelegateId!.trim().isNotEmpty) {
-      final tid = p.targetDelegateId!.trim();
-      if (tid == delegate.uid) return true;
-      if (delegate.delegatePublicId.isNotEmpty &&
-          tid == delegate.delegatePublicId) {
-        return true;
-      }
-
-      final cleanTid = tid.replaceAll(RegExp(r'\D'), '');
-      final cleanDelPhone = delegate.phoneNumber.replaceAll(RegExp(r'\D'), '');
-      if (cleanTid.isNotEmpty && cleanDelPhone.isNotEmpty) {
-        if (cleanTid == cleanDelPhone ||
-            cleanTid.endsWith(cleanDelPhone) ||
-            cleanDelPhone.endsWith(cleanTid)) {
-          return true;
-        }
-      }
-    }
-
-    if (p.targetDelegateName != null &&
-        p.targetDelegateName!.trim().isNotEmpty) {
-      final tName = p.targetDelegateName!.trim().toLowerCase();
-      final delName = delegate.fullName.trim().toLowerCase();
-      if (tName == delName) return true;
-
-      final combined = '${delegate.firstName} ${delegate.lastName}'
-          .trim()
-          .toLowerCase();
-      if (combined.isNotEmpty && tName == combined) return true;
-    }
-
-    return false;
-  }
-
-  bool _canUserViewConfidentialPenalty(PenaltyEntity p, Delegate user) {
-    // 1. Super Admin, Technical Support, Organization Admin
-    if (user.role == UserRole.superAdmin ||
-        user.role == UserRole.technicalSupport ||
-        user.role == UserRole.organizationAdmin) {
-      return true;
-    }
-
-    // 2. The Target Delegate himself
-    if (user.role == UserRole.delegate) {
-      return _isPenaltyForDelegate(p, user);
-    }
-
-    // 3. The Company Supervisor of that company
-    if (user.role == UserRole.admin) {
-      final compId = user.companyUID.isNotEmpty
-          ? user.companyUID
-          : user.organizationUID;
-      if (compId.isNotEmpty &&
-          (compId == p.companyId ||
-              compId.toLowerCase() == p.companyName.toLowerCase())) {
-        return true;
-      }
-    }
-
-    // Strictly hidden from all other roles (Branches Marketing Manager, Marketing, other supervisors, etc.)
-    return false;
-  }
-
   void _loadData() {
     if (widget.delegate.role == UserRole.marketingPromotion) return;
     if (widget.delegate.role == UserRole.delegate) {
@@ -1131,7 +1079,10 @@ class _CompanyPenaltiesSettingsPageState
           state is PenaltyActionFailedState,
       listener: (context, state) {
         if (state is PenaltyActionSuccessState) {
-          showTashilSnackBar(context, state.message);
+          showTashilSnackBar(
+            context,
+            penaltyDoneText(AppLocalizations.of(context)!, state),
+          );
           _loadData();
         } else if (state is PenaltyActionFailedState) {
           // TAS-365: keep the list, say why (e.g. the window closed).
@@ -1199,15 +1150,14 @@ class _CompanyPenaltiesSettingsPageState
           // Strict personal isolation for delegate role
           if (isDelegate) {
             penalties = penalties
-                .where((p) => _isPenaltyForDelegate(p, widget.delegate))
+                .where((p) => isPenaltyForDelegate(p, widget.delegate))
                 .toList();
           }
 
           // Confidentiality filter: strictly isolated to the 4 permitted roles
-          penalties = penalties.where((p) {
-            if (!p.isConfidential) return true;
-            return _canUserViewConfidentialPenalty(p, widget.delegate);
-          }).toList();
+          penalties = penalties
+              .where((p) => canViewPenalty(p, widget.delegate))
+              .toList();
 
           // Multi-Branch Filter
           if (_selectedBranchIds.isNotEmpty &&

@@ -81,7 +81,13 @@ class MarketingHomeDesktop extends StatelessWidget {
         // TAS-1168: an open side menu in a small window, or large text,
         // leaves no room for two columns.
         if (c.maxWidth < MediaQuery.textScalerOf(context).scale(680)) {
-          return ListView(padding: padding, children: [...main, gap, ...side]);
+          return ListView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: TashilSpacing.xl,
+              vertical: TashilSpacing.sm,
+            ),
+            children: [...main, gap, ...side],
+          );
         }
         return PaneLayout(
           split: PaneSplit.flexibleFixed,

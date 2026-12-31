@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:delegate_app/core/utils/day_label.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
 import 'package:delegate_app/core/design/widgets/desktop_table.dart';
@@ -42,11 +43,16 @@ class MarketingPermissionsScreen extends StatefulWidget {
   /// own, one toolbar row and the permissions in a table.
   final bool desktop;
 
+  /// Each new value shows the pending requests, read again (the manager's
+  /// home card opens them).
+  final int pendingRequest;
+
   const MarketingPermissionsScreen({
     super.key,
     required this.marketingDelegate,
     this.focusPermissionId,
     this.desktop = false,
+    this.pendingRequest = 0,
   });
 
   @override
@@ -1233,6 +1239,15 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       ..addListener(_stopFocus);
     _loadPinnedDepartments();
     _loadData();
+  }
+
+  @override
+  void didUpdateWidget(MarketingPermissionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pendingRequest != widget.pendingRequest) {
+      _tabController.index = 0;
+      _loadData();
+    }
   }
 
   @override
@@ -2785,10 +2800,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     // TAS-906: dates follow the app language (was fixed to Arabic).
-    final dateFormat = DateFormat(
-      'd MMMM',
-      Localizations.localeOf(context).toString(),
-    );
+    final dateFormat = dayLabelFormat(context, [
+      permission.startDate,
+      permission.endDate,
+    ]);
     final daysCount = permission.endDate
         .difference(permission.startDate)
         .inDays;
@@ -3188,10 +3203,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final dates = DateFormat(
-      'd MMMM',
-      Localizations.localeOf(context).toString(),
-    );
+    final dates = dayLabelFormat(context, [
+      permission.startDate,
+      permission.endDate,
+    ]);
     final orgUid = permission.organizationUID.isNotEmpty
         ? permission.organizationUID
         : widget.marketingDelegate.organizationUID;

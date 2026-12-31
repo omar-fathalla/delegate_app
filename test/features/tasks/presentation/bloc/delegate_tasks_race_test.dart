@@ -196,7 +196,7 @@ void main() {
   );
 
   test(
-    'a page fails to load: the load error, as before (not a save error)',
+    'a page fails to load: the tasks stay, with a retry (TAS-1180)',
     () async {
       final get = _MockGet();
       stubPage(
@@ -212,8 +212,17 @@ void main() {
       b.emit(DelegateTasksLoaded(tasks: page1, lastDoc: 'p1-19'));
       b.add(more);
       await settle();
-      final s = b.state as DelegateTasksError;
-      expect(s.fromSave, isFalse);
+      final s = b.state as DelegateTasksLoaded;
+      expect(s.tasks, page1);
+      expect(s.loadMoreFailed, isTrue);
+      expect(s.isLoadingMore, isFalse);
+
+      stubPage(get, () async => const Right([]));
+      b.add(more);
+      await settle();
+      final again = b.state as DelegateTasksLoaded;
+      expect(again.loadMoreFailed, isFalse);
+      expect(again.hasReachedMax, isTrue);
       await b.close();
     },
   );

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_done_text.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
@@ -6,6 +7,7 @@ import 'package:delegate_app/core/design/widgets/menus.dart';
 import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/picked_evidence_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -38,6 +40,9 @@ class AdminCreatePenaltyPage extends StatefulWidget {
   final int? initialViolationId;
   final String? initialIncidentDetails;
 
+  /// A fake database in tests.
+  final FirebaseFirestore? firestore;
+
   const AdminCreatePenaltyPage({
     super.key,
     required this.adminDelegate,
@@ -50,6 +55,7 @@ class AdminCreatePenaltyPage extends StatefulWidget {
     this.initialBranchName,
     this.initialViolationId,
     this.initialIncidentDetails,
+    this.firestore,
   });
 
   @override
@@ -62,6 +68,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   final _descriptionController = TextEditingController();
   final _fineAmountController = TextEditingController();
   final _picker = ImagePicker();
+
+  FirebaseFirestore get _db => widget.firestore ?? FirebaseFirestore.instance;
 
   bool get _isEditMode => widget.penaltyToEdit != null;
 
@@ -90,6 +98,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   String? _selectedDelegateName;
   List<Map<String, String>> _companyDelegates = [];
   bool _isLoadingDelegates = false;
+  int _delegatesLoad = 0;
 
   String? _selectedBranchId;
   String? _selectedBranchName;
@@ -216,9 +225,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   Future<void> _loadDynamicRules() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('penalty_rules')
-          .get();
+      final snapshot = await _db.collection('penalty_rules').get();
       if (!mounted) return;
 
       final canCreateConfidential =
@@ -281,9 +288,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   Future<void> _fetchBranches() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('branches')
-          .get();
+      final snapshot = await _db.collection('branches').get();
       if (!mounted) return;
       // TAS-267: non-global staff only see their own organization's branches.
       final orgScope = orgScopeFor(widget.adminDelegate);
@@ -410,7 +415,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       return _effectiveOrgUid;
     }
     try {
-      final firestore = FirebaseFirestore.instance;
+      final firestore = _db;
       final orgsSnap = await firestore.collection('organizations').get();
       if (orgsSnap.docs.isNotEmpty) {
         final fathallaDoc = orgsSnap.docs.firstWhere(
@@ -441,21 +446,34 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   Future<void> _fetchCompanies() async {
     try {
-      final firestore = FirebaseFirestore.instance;
+      final firestore = _db;
       final orgUid = await _getEffectiveOrgUid();
 
-      final snapshot = await firestore
+      // TAS-1179: an account bound to a company records on that company only.
+      final ownCompany = marketingCompanyScope(widget.adminDelegate);
+      final companies = firestore
           .collection('organizations')
           .doc(orgUid)
-          .collection('companies')
-          .get();
+          .collection('companies');
+      final docs = ownCompany == null
+          ? (await companies.get()).docs
+          : [await companies.doc(ownCompany).get()];
 
       if (!mounted) return;
 
-      final Map<String, Map<String, String>> compMap = {};
+      final Map<String, Map<String, String>> compMap = {
+        if (ownCompany != null)
+          ownCompany: {
+            'id': ownCompany,
+            'name': widget.adminDelegate.companyName.isEmpty
+                ? ownCompany
+                : widget.adminDelegate.companyName,
+          },
+      };
 
-      for (var doc in snapshot.docs) {
+      for (final doc in docs) {
         final data = doc.data();
+        if (data == null) continue;
         final name =
             data['name']?.toString() ??
             data['companyName']?.toString() ??
@@ -463,20 +481,22 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         compMap[doc.id] = {'id': doc.id, 'name': name};
       }
 
-      // Also check root /companies in Firestore
-      try {
-        final rootCompSnap = await firestore.collection('companies').get();
-        for (var doc in rootCompSnap.docs) {
-          final data = doc.data();
-          final name =
-              data['name']?.toString() ??
-              data['companyName']?.toString() ??
-              doc.id;
-          if (!compMap.containsKey(doc.id)) {
-            compMap[doc.id] = {'id': doc.id, 'name': name};
+      // Root /companies are not under an organization: global staff only.
+      if (orgScopeFor(widget.adminDelegate) == null) {
+        try {
+          final rootCompSnap = await firestore.collection('companies').get();
+          for (var doc in rootCompSnap.docs) {
+            final data = doc.data();
+            final name =
+                data['name']?.toString() ??
+                data['companyName']?.toString() ??
+                doc.id;
+            if (!compMap.containsKey(doc.id)) {
+              compMap[doc.id] = {'id': doc.id, 'name': name};
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
 
       final list = compMap.values.toList();
       list.sort((a, b) => (a['name'] ?? '').compareTo(b['name'] ?? ''));
@@ -533,7 +553,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         }
         targetCompId = match['id'];
         targetCompName = match['name'];
-      } else if (list.isNotEmpty) {
+      } else if (list.length == 1) {
+        // With several companies nothing is preselected (TAS-1179): the first
+        // name in the list is not a choice the person made.
         targetCompId = list.first['id'];
         targetCompName = list.first['name'];
       }
@@ -560,6 +582,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     String companyId, {
     bool resetSelection = false,
   }) async {
+    // A slower answer for a company picked before must not fill this one's list.
+    final load = ++_delegatesLoad;
     setState(() {
       _isLoadingDelegates = true;
       _companyDelegates = [];
@@ -570,7 +594,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     });
 
     try {
-      final firestore = FirebaseFirestore.instance;
+      final firestore = _db;
       final Map<String, Map<String, String>> delegatesMap = {};
       final orgUid = await _getEffectiveOrgUid();
 
@@ -686,7 +710,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         targetDelName = match['name'];
       }
 
-      if (!mounted) return;
+      if (!mounted || load != _delegatesLoad) return;
       setState(() {
         _companyDelegates = list;
         _selectedDelegateId = targetDelId;
@@ -694,7 +718,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         _isLoadingDelegates = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || load != _delegatesLoad) return;
       setState(() {
         _isLoadingDelegates = false;
       });
@@ -1002,7 +1026,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       body: BlocListener<PenaltyBloc, PenaltyState>(
         listener: (context, state) {
           if (state is PenaltyActionSuccessState) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              penaltyDoneText(AppLocalizations.of(context)!, state),
+            );
             Navigator.of(context).pop(true);
           } else if (state is PenaltyErrorState) {
             showTashilSnackBar(context, state.message);

@@ -13359,4 +13359,21 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get permReportCsvHeader =>
       'اسم الشركة,كود الشركة,قيمة الاشتراك الشهري';
+
+  @override
+  String get penCreatedDone => 'تم تسجيل الغرامة والمخالفة بنجاح.';
+
+  @override
+  String get penUpdatedDone => 'تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.';
+
+  @override
+  String get penStatusUpdatedDone => 'تم تحديث حالة المخالفة بنجاح.';
+
+  @override
+  String get penDeletedDone => 'تم حذف المخالفة بنجاح.';
+
+  @override
+  String penSavedUploadsFailed(int count) {
+    return 'اتحفظت المخالفة، لكن تعذر رفع المرفقات ($count). افتح المخالفة وعدّلها لإضافتها.';
+  }
 }

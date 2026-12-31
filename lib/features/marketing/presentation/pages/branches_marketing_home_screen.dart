@@ -112,13 +112,15 @@ class _BranchesMarketingHomeScreenState
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  isArabic
-                      ? 'المهام والمسؤوليات التنفيذية'
-                      : 'Executive Responsibilities',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                Expanded(
+                  child: Text(
+                    isArabic
+                        ? 'المهام والمسؤوليات التنفيذية'
+                        : 'Executive Responsibilities',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ],
@@ -147,11 +149,13 @@ class _BranchesMarketingHomeScreenState
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  isArabic ? 'الوصول السريع للأدوات' : 'Quick Access Hub',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                Expanded(
+                  child: Text(
+                    isArabic ? 'الوصول السريع للأدوات' : 'Quick Access Hub',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ],
@@ -277,12 +281,14 @@ class _BranchesMarketingHomeScreenState
                             color: colorScheme.primary,
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            l10n.roleBranchesMarketingManager,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
+                          Flexible(
+                            child: Text(
+                              l10n.roleBranchesMarketingManager,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.primary,
+                              ),
                             ),
                           ),
                         ],
@@ -302,32 +308,38 @@ class _BranchesMarketingHomeScreenState
           const SizedBox(height: 12),
 
           // شريط التاريخ والمنظمة
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // التاريخ اليومي
-              Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today_rounded,
-                    size: 13,
-                    color: colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    dateFormatted,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: colorScheme.onSurfaceVariant,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                // التاريخ اليومي
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 13,
+                      color: colorScheme.primary,
                     ),
-                  ),
-                ],
-              ),
-              // اسم المنظمة إن وجد
-              if (delegate.organizationName.isNotEmpty)
-                Flexible(
-                  child: Row(
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        dateFormatted,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                // اسم المنظمة إن وجد
+                if (delegate.organizationName.isNotEmpty)
+                  Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
@@ -349,8 +361,8 @@ class _BranchesMarketingHomeScreenState
                       ),
                     ],
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -789,7 +801,9 @@ class _BranchesMarketingHomeScreenState
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
           childAspectRatio: 1.22,
-          mainAxisExtent: c.maxWidth >= 600
+          // TAS-1176: also on phones with large text, where the ratio cut the
+          // tile's second line.
+          mainAxisExtent: c.maxWidth >= 600 || scale > 1.3
               ? 132 * scale.clamp(1.0, 2.0)
               : null,
         ),

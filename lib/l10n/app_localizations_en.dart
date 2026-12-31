@@ -13478,4 +13478,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permReportCsvHeader =>
       'Company name,Company code,Monthly subscription';
+
+  @override
+  String get penCreatedDone => 'Violation recorded.';
+
+  @override
+  String get penUpdatedDone => 'Violation saved.';
+
+  @override
+  String get penStatusUpdatedDone => 'Violation status updated.';
+
+  @override
+  String get penDeletedDone => 'Violation deleted.';
+
+  @override
+  String penSavedUploadsFailed(int count) {
+    return 'Violation saved, but some attachments did not upload ($count). Open it and edit it to add them.';
+  }
 }

@@ -167,14 +167,19 @@ class SummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  trailingValue!,
-                  key: const Key('summary_card_trailing_value'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tt.headlineSmall?.copyWith(
-                    color: trailingMuted ? cs.onSurfaceVariant : cs.primary,
-                    fontWeight: FontWeight.w700,
+                // Shrinks instead of being cut: half an amount reads as
+                // another amount (TAS-1176).
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    trailingValue!,
+                    key: const Key('summary_card_trailing_value'),
+                    maxLines: 1,
+                    style: tt.headlineSmall?.copyWith(
+                      color: trailingMuted ? cs.onSurfaceVariant : cs.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 if (trailingCaption != null)

@@ -67,23 +67,34 @@ void main() {
       );
     });
 
-    test('of the delegate list starts after the last task', () async {
-      Future<List<String>> page(Object? last) async => [
-        for (final t in await dataSource.getDelegateTasks(
-          'org123',
-          'delegate123',
-          'company123',
-          'delegate',
-          limit: 2,
-          lastDoc: last,
-        ))
-          t.uid,
-      ];
-      expect(await page(null), ['t0', 't1']);
-      expect(await page('t1'), ['t2', 't3']);
-      // The last task was deleted meanwhile: stop, do not start over.
-      expect(await page('gone'), isEmpty);
-    });
+    test(
+      'of the delegate list starts after the last task, deleted or not',
+      () async {
+        Future<List<String>> page(Object? last) async => [
+          for (final t in await dataSource.getDelegateTasks(
+            'org123',
+            'delegate123',
+            'company123',
+            'delegate',
+            limit: 2,
+            lastDoc: last,
+          ))
+            t.uid,
+        ];
+        expect(await page(null), ['t0', 't1']);
+        final last = await fakeFirestore
+            .collection('organizations/org123/tasks')
+            .doc('t1')
+            .get();
+        expect(await page(last), ['t2', 't3']);
+        // TAS-1180: the cursor is a time, so no document has to be there still.
+        // (The fake's startAfter by value ignores the descending order.)
+        expect(
+          await page((last.data()!['createdAt'] as Timestamp).toDate()),
+          isNot(anyOf(contains('t0'), contains('t1'))),
+        );
+      },
+    );
   });
 
   group('createTask', () {

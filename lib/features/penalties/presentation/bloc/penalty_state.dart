@@ -27,13 +27,26 @@ class PenaltyLoadedState extends PenaltyState {
   List<Object?> get props => [penalties, totalFineAmount, deductedAmount];
 }
 
+/// What a [PenaltyActionSuccessState] did, for the text in the app language.
+enum PenaltyDone { created, updated, statusUpdated, deleted }
+
 class PenaltyActionSuccessState extends PenaltyState {
   final String message;
 
-  const PenaltyActionSuccessState(this.message);
+  /// Null: [message] is the text to show.
+  final PenaltyDone? done;
+
+  /// Attachments that did not upload; the penalty itself is saved (TAS-1164).
+  final int failedUploads;
+
+  const PenaltyActionSuccessState(
+    this.message, {
+    this.done,
+    this.failedUploads = 0,
+  });
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, done, failedUploads];
 }
 
 class PenaltyErrorState extends PenaltyState {

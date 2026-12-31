@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_done_text.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
@@ -1292,7 +1293,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
             child: BlocConsumer<PenaltyBloc, PenaltyState>(
               listener: (context, state) {
                 if (state is PenaltyActionSuccessState) {
-                  showTashilSnackBar(context, state.message);
+                  showTashilSnackBar(
+                    context,
+                    penaltyDoneText(AppLocalizations.of(context)!, state),
+                  );
                   _loadData();
                 } else if (state is PenaltyActionFailedState) {
                   // TAS-365: a refused dispute decision; the list stays.

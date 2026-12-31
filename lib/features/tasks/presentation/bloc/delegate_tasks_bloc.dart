@@ -93,7 +93,15 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       return;
     }
 
-    emit(currentState.copyWith(isLoadingMore: true));
+    emit(currentState.copyWith(isLoadingMore: true, loadMoreFailed: false));
+
+    // The next page starts after the last task's time, not after its document:
+    // the sender may have deleted that one meanwhile (TAS-1180).
+    final last =
+        currentState.tasks
+            .where((t) => t.uid == currentState.lastDoc)
+            .firstOrNull ??
+        currentState.tasks.lastOrNull;
 
     final result = await getDelegateTasks(
       event.organizationId,
@@ -101,7 +109,7 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       event.companyId,
       event.delegateRoleName,
       status: currentState.statusFilter,
-      lastDoc: currentState.lastDoc,
+      lastDoc: last?.createdAt,
       limit: 20,
     );
 
@@ -125,18 +133,15 @@ class DelegateTasksBloc extends Bloc<DelegateTasksEvent, DelegateTasksState> {
       return;
     }
     result.fold(
-      (failure) => emit(
-        DelegateTasksError(
-          message: failure.message,
-          statusFilter: currentState.statusFilter,
-        ),
-      ),
+      // Keep the tasks already shown; the list offers a retry at its end.
+      (_) => emit(now.copyWith(isLoadingMore: false, loadMoreFailed: true)),
       (newTasks) => emit(
         now.copyWith(
           tasks: List.of(now.tasks)..addAll(shownMore ?? newTasks),
           lastDoc: newTasks.isNotEmpty ? newTasks.last.uid : now.lastDoc,
           hasReachedMax: newTasks.length < 20,
           isLoadingMore: false,
+          loadMoreFailed: false,
         ),
       ),
     );

@@ -364,9 +364,9 @@ void main() {
       expect: () => [
         isA<PenaltyLoadingState>(),
         isA<PenaltyActionSuccessState>().having(
-          (s) => s.message,
-          'message',
-          contains('تعذر رفع المرفقات (1)'),
+          (s) => s.failedUploads,
+          'failedUploads',
+          1,
         ),
       ],
     );

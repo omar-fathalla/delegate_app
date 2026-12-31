@@ -111,6 +111,37 @@ void main() {
 
   tearDown(() => di.sl.reset());
 
+  // TAS-1176: with large text on a phone the role label, the date, a section
+  // title and the quick tools ran out of their boxes.
+  for (final lang in ['ar', 'en']) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('branches marketing home fits 360 x$scale $lang', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(360, 6000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          _app(
+            MediaQuery.withClampedTextScaling(
+              minScaleFactor: scale,
+              maxScaleFactor: scale,
+              child: BranchesMarketingHomeScreen(
+                delegate: _noName(UserRole.branchesMarketingManager),
+                firestore: FakeFirebaseFirestore(),
+                onNavigateTab: (_) {},
+              ),
+            ),
+            lang,
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(GridView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   // TAS-1168: the phone ratio made the quick tools as tall as the window.
   for (final (width, perRow) in const [(390.0, 2), (700.0, 2), (1440.0, 4)]) {
     testWidgets('branches marketing home: quick tools at $width', (
