@@ -23,6 +23,7 @@
 import {getApps, initializeApp} from "firebase-admin/app";
 import {DocumentReference, DocumentSnapshot, FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
+import {baseChainIdFromConfig} from "./base_chain";
 import {
   ChainInfo,
   Coverage,
@@ -147,6 +148,7 @@ export async function loadCoverage(db: Db, now: Date): Promise<Coverage> {
     previousPeriodCode: prev.code,
     previousCovered: inGrace ? await collect(prev.code) : new Set(),
     freeChains: freeChainIds(cfg.exists ? (cfg.data() as Data) : null, await loadOrgs(db)),
+    baseChain: baseChainIdFromConfig(cfg.exists ? (cfg.data() as Data) : null),
     now,
   };
   coverageCache = {at: Date.now(), value};

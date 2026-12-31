@@ -16,6 +16,7 @@
  *                     chain the company joined meanwhile.
  * Becoming active never unlocks a paid chain by itself; only coverage does.
  */
+import {excludesBaseChain} from "./base_chain";
 
 export type Data = Record<string, unknown>;
 
@@ -42,6 +43,8 @@ export interface Coverage {
   previousCovered: Set<string>;
   /** Chains that need no payment (فتح الله). */
   freeChains: Set<string>;
+  /** TAS-1189: skipped for a delegate with baseChainExcluded ("" / missing: none). */
+  baseChain?: string;
   /** Evaluation instant; enables the legacy `endDate` expiry check. */
   now?: Date;
 }
@@ -74,6 +77,8 @@ export const AUTO_LINK_COPY_FIELDS = [
   "isDeductedFromCompany", "receiptCode", "subscription", "nextSubscription",
   "originOrganizationName", "registeredVia", "email",
   "holds", "statusReason",
+  // TAS-1189: a «الشركات العامة» delegate keeps the mark on every copy.
+  "baseChainExcluded",
   // TAS-493: no approvedRequestId. The request that approved the source chain
   // did not approve this copy; a technical-support add_organization approval
   // stamps the real one (TAS-491).
@@ -257,8 +262,10 @@ export function planDelegate(
   const have = new Set(copies.map((c) => c.orgId));
   const nameOf = new Map(chains.map((c) => [c.id, c.name]));
   const r = linkRights(uid, copies, user, cov);
+  const skipBase = !!cov.baseChain && copies.some((c) => excludesBaseChain(c.data));
   const create = chains
     .filter((c) => !have.has(c.id))
+    .filter((c) => !(skipBase && c.id === cov.baseChain))
     .filter((c) => (cov.freeChains.has(c.id) ? r.free : r.paid))
     .map((c) => c.id);
   const ids = [...have, ...create];

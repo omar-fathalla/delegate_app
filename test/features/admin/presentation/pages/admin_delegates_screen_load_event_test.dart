@@ -21,7 +21,7 @@ import 'package:mocktail/mocktail.dart';
 class _FakeBloc extends MockBloc<AdminDelegatesEvent, AdminDelegatesState>
     implements AdminDelegatesBloc {}
 
-Delegate _supervisor() => Delegate(
+Delegate _supervisor({UserRole role = UserRole.admin}) => Delegate(
   uid: 'seed-fake-supervisor-alpha',
   firstName: 'Fake',
   middleName: '',
@@ -51,7 +51,7 @@ Delegate _supervisor() => Delegate(
   paymentAmount: 0,
   version: 1,
   documents: const [],
-  role: UserRole.admin,
+  role: role,
 );
 
 void main() {
@@ -95,5 +95,13 @@ void main() {
     expect(load.companyUID, 'seed-fake-co-alpha');
     expect(load.organizationUID, '');
     expect(load, loadCompanyDelegatesFor(_supervisor()));
+  });
+
+  // TAS-1189: the HR tab loads with the same event.
+  test('HR staff load the company in every chain', () {
+    final load = loadCompanyDelegatesFor(_supervisor(role: UserRole.hr));
+    expect(load.organizationUID, '');
+    expect(load.companyUID, 'seed-fake-co-alpha');
+    expect(load.preferOrganizationUID, 'seed-fake-hr-org');
   });
 }

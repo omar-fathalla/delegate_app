@@ -162,6 +162,20 @@ void main() {
     expect(find.text('Mona Field'), findsOneWidget);
   });
 
+  // TAS-1189: a «الشركات العامة» delegate may not be in the staff member's
+  // own chain, so company staff load the company across its chains.
+  testWidgets('company staff load the delegates of every chain', (
+    tester,
+  ) async {
+    when(() => bloc.state).thenReturn(const CreateTaskInitial());
+    await pump(tester);
+    final load = verify(
+      () => bloc.add(captureAny()),
+    ).captured.whereType<LoadDelegatesRequested>().single;
+    expect(load.organizationId, '');
+    expect(load.companyId, isNotEmpty);
+  });
+
   testWidgets('organization admin: marketing only, never delegates', (
     tester,
   ) async {

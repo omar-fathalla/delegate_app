@@ -11,8 +11,8 @@ import 'package:delegate_app/core/services/sensitive_clipboard.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/core/widgets/tashil_button_group.dart';
+import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_screen.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_event.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_state.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart'
     show openAdminHomeAddDelegate;
@@ -103,10 +103,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
   void _loadDelegates() {
     AdminDelegatesBloc.clearCache();
     _delegatesBloc.add(
-      LoadCompanyDelegates(
-        organizationUID: widget.hrDelegate.organizationUID,
-        companyUID: widget.hrDelegate.companyUID,
-      ),
+      // TAS-1189: every chain of the company, like the company admin's list.
+      loadCompanyDelegatesFor(widget.hrDelegate),
     );
   }
 

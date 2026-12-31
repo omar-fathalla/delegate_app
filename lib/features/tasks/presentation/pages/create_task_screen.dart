@@ -183,7 +183,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 context.read<CreateTaskBloc>().state.delegates == null) {
               context.read<CreateTaskBloc>().add(
                 LoadDelegatesRequested(
-                  organizationId: widget.adminDelegate.organizationUID,
+                  // TAS-1189: company staff pick from every chain of their
+                  // company; a «الشركات العامة» delegate may not be in the
+                  // staff member's own chain.
+                  organizationId: widget.adminDelegate.companyUID.isNotEmpty
+                      ? ''
+                      : widget.adminDelegate.organizationUID,
                   companyId: widget.adminDelegate.companyUID,
                 ),
               );

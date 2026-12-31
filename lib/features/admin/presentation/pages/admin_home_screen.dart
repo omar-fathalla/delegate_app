@@ -39,8 +39,7 @@ import 'package:delegate_app/features/penalties/presentation/pages/company_penal
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
-import 'package:delegate_app/features/admin/presentation/pages/add_delegate_form_screen.dart';
-import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/admin/presentation/pages/add_delegate_choice_screen.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1220,26 +1219,21 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
 
 /// The promo card's «إضافة مندوب» action.
 ///
-/// Inside the web HR shell the form opens as an inner page with a
+/// Inside the web HR shell it opens as an inner page with a
 /// breadcrumb (TAS-140). Elsewhere (mobile, narrow web) it is a normal
 /// full-screen push, as before.
 ///
-/// [debugOrganizationsLoader] is for tests only (fake chains, no Firestore).
+/// TAS-1189: «فتح الله ماركت» / «الشركات العامة» comes first.
+/// [debugChainsLoader] is for tests only (fake chains, no Firestore).
 void openAdminHomeAddDelegate(
   BuildContext context,
   Delegate supervisor, {
-  @visibleForTesting
-  Future<List<Map<String, dynamic>>> Function()? debugOrganizationsLoader,
+  @visibleForTesting AddDelegateChainsLoader? debugChainsLoader,
 }) {
-  pushHrInnerPage<bool>(
+  openAddDelegateChoice(
     context,
-    title: AppLocalizations.of(context)!.addDelegate,
-    maxWidth: HrInnerPageWidth.wide,
-    builder: (_, inShell) => AddDelegateFormScreen(
-      supervisor: supervisor,
-      inShell: inShell,
-      debugOrganizationsLoader: debugOrganizationsLoader,
-    ),
+    supervisor,
+    debugChainsLoader: debugChainsLoader,
   );
 }
 

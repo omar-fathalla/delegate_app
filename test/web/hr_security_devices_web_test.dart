@@ -657,4 +657,43 @@ void main() {
       expect(find.textContaining('حدث خطأ'), findsNothing);
     },
   );
+
+  testWidgets('TAS-1189: company staff see the devices of every chain', (
+    t,
+  ) async {
+    WebRuntimePolicy.debugIsWebOverride = false;
+    t.view.physicalSize = const Size(400, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final db = FakeFirebaseFirestore();
+    Future<void> add(String org, String co, String id, String name) =>
+        db.doc('organizations/$org/companies/$co/delegates/$id').set({
+          'uid': id,
+          'fullName': name,
+          'phoneNumber': '0100000$id',
+          'companyUID': co,
+          'organizationUID': org,
+          'status': 'active',
+          'boundDeviceId': 'device-$id',
+          'role': 'delegate',
+        });
+    await add('seed-fake-hr-org', _company, 'd1', 'Fake Own');
+    await add('other-chain', _company, 'd2', 'Fake General');
+    await add('other-chain', 'other-co', 'd3', 'Fake Stranger');
+    await t.pumpWidget(
+      _app(
+        Scaffold(
+          body: AntiFraudAuditScreen(
+            delegate: _hr(role: UserRole.admin),
+            section: AntiFraudSection.devices,
+            firestore: db,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.textContaining('Fake Own'), findsWidgets);
+    expect(find.textContaining('Fake General'), findsWidgets);
+    expect(find.textContaining('Fake Stranger'), findsNothing);
+  });
 }

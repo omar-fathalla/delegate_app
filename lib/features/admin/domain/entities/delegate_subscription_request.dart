@@ -246,6 +246,10 @@ class DelegateSubscriptionRequest extends Equatable {
 
   /// Chains the client skipped because the person was already registered there.
   final List<String> skippedDuplicateOrgUIDs;
+
+  /// TAS-1189: «الشركات العامة»: the delegate never gets a copy in the base
+  /// chain (approval and auto-link).
+  final bool baseChainExcluded;
   final String firstName;
   final String secondName;
   final String thirdName;
@@ -322,6 +326,7 @@ class DelegateSubscriptionRequest extends Equatable {
     this.organizationUIDs = const [],
     this.organizationNames = const [],
     this.skippedDuplicateOrgUIDs = const [],
+    this.baseChainExcluded = false,
     required this.firstName,
     required this.secondName,
     required this.thirdName,
@@ -384,6 +389,7 @@ class DelegateSubscriptionRequest extends Equatable {
       if (organizationNames.isNotEmpty) 'organizationNames': organizationNames,
       if (skippedDuplicateOrgUIDs.isNotEmpty)
         'skippedDuplicateOrgUIDs': skippedDuplicateOrgUIDs,
+      if (baseChainExcluded) 'baseChainExcluded': true,
       'firstName': firstName,
       'secondName': secondName,
       'thirdName': thirdName,
@@ -485,6 +491,7 @@ class DelegateSubscriptionRequest extends Equatable {
       organizationUIDs: _stringList(map['organizationUIDs']),
       organizationNames: _stringList(map['organizationNames']),
       skippedDuplicateOrgUIDs: _stringList(map['skippedDuplicateOrgUIDs']),
+      baseChainExcluded: map['baseChainExcluded'] == true,
       firstName: map['firstName'] ?? '',
       secondName: map['secondName'] ?? '',
       thirdName: map['thirdName'] ?? '',
@@ -564,6 +571,7 @@ class DelegateSubscriptionRequest extends Equatable {
     List<String>? organizationUIDs,
     List<String>? organizationNames,
     List<String>? skippedDuplicateOrgUIDs,
+    bool? baseChainExcluded,
     String? firstName,
     String? secondName,
     String? thirdName,
@@ -613,6 +621,7 @@ class DelegateSubscriptionRequest extends Equatable {
       organizationNames: organizationNames ?? this.organizationNames,
       skippedDuplicateOrgUIDs:
           skippedDuplicateOrgUIDs ?? this.skippedDuplicateOrgUIDs,
+      baseChainExcluded: baseChainExcluded ?? this.baseChainExcluded,
       firstName: firstName ?? this.firstName,
       secondName: secondName ?? this.secondName,
       thirdName: thirdName ?? this.thirdName,
@@ -833,6 +842,7 @@ class DelegateSubscriptionRequest extends Equatable {
     organizationUID,
     organizationUIDs,
     skippedDuplicateOrgUIDs,
+    baseChainExcluded,
     phoneNumber,
     nationalId,
     proposedNationalId,
