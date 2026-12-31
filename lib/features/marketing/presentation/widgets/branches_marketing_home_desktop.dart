@@ -504,11 +504,8 @@ class _BranchesMarketingHomeDesktopState
   Widget _photosCard() {
     final l10n = AppLocalizations.of(context)!;
     String range(PhotoPermission p) {
-      final dates = dayLabelFormat(context, [p.startDate, p.endDate]);
-      return l10n.tableDateRange(
-        dates.format(p.startDate),
-        dates.format(p.endDate),
-      );
+      final (from, to) = dayRangeLabels(context, p.startDate, p.endDate);
+      return l10n.tableDateRange(from, to);
     }
 
     return _card<PhotoPermission>(

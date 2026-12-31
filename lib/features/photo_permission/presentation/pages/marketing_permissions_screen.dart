@@ -2800,10 +2800,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     // TAS-906: dates follow the app language (was fixed to Arabic).
-    final dateFormat = dayLabelFormat(context, [
+    final (from, to) = dayRangeLabels(
+      context,
       permission.startDate,
       permission.endDate,
-    ]);
+    );
     final daysCount = permission.endDate
         .difference(permission.startDate)
         .inDays;
@@ -2892,11 +2893,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             fact(
               Icons.date_range_rounded,
               Text(
-                l10n.mppCardDates(
-                  dateFormat.format(permission.startDate),
-                  dateFormat.format(permission.endDate),
-                  l10n.mppDaysCount(daysCount),
-                ),
+                l10n.mppCardDates(from, to, l10n.mppDaysCount(daysCount)),
                 style: factStyle,
               ),
             ),
@@ -3203,10 +3200,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final dates = dayLabelFormat(context, [
+    final (from, to) = dayRangeLabels(
+      context,
       permission.startDate,
       permission.endDate,
-    ]);
+    );
     final orgUid = permission.organizationUID.isNotEmpty
         ? permission.organizationUID
         : widget.marketingDelegate.organizationUID;
@@ -3228,10 +3226,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         ),
         _buildStatusBadge(permission),
         DesktopTableText(
-          l10n.tableDateRange(
-            dates.format(permission.startDate),
-            dates.format(permission.endDate),
-          ),
+          l10n.tableDateRange(from, to),
           detail: l10n.mppDaysCount(
             permission.endDate.difference(permission.startDate).inDays,
           ),
