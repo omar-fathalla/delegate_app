@@ -9,17 +9,20 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Runs a send or a cancel; shows [done] or the reason it failed.
+/// Runs a send or a cancel; shows [done] or the reason it failed. A [job] that
+/// answers true found the request already sent by an earlier try.
 Future<bool> runFathallaJob(
   BuildContext context, {
   required String done,
-  required Future<void> Function() job,
+  required Future<Object?> Function() job,
 }) async {
   final l = AppLocalizations.of(context)!;
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
   try {
-    await job();
-    if (context.mounted) showTashilSnackBar(context, done);
+    final earlier = await job() == true;
+    if (context.mounted) {
+      showTashilSnackBar(context, earlier ? l.fatSentEarlier : done);
+    }
     return true;
   } on SubscriptionSubmitFailure catch (f) {
     if (context.mounted) {

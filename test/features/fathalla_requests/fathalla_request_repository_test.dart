@@ -45,7 +45,7 @@ void main() {
         },
       );
 
-  Future<void> send(FathallaRequestRepository r, {FathallaPapers? papers}) =>
+  Future<bool> send(FathallaRequestRepository r, {FathallaPapers? papers}) =>
       r.submit(
         ctx: fakeContext,
         info: fakeInfo,
@@ -208,7 +208,7 @@ void main() {
   });
 
   test('maintenance that starts mid-way: refused, cleaned, and said', () async {
-    final refusing = _RefusingFirestore(db);
+    final refusing = RefusingFirestore(db);
     files = FakeFileStore(
       onUpload: () =>
           db.doc('system_config/web_portal').set({'maintenance': true}),
@@ -226,7 +226,7 @@ void main() {
   test(
     'a commit with no answer keeps codes and files, then a retry finds it',
     () async {
-      final hanging = _RefusingFirestore(db, hang: true);
+      final hanging = RefusingFirestore(db, hang: true);
       files = FakeFileStore();
       final r = FathallaRequestRepository(
         firestore: hanging,
@@ -241,10 +241,21 @@ void main() {
       // The queued save lands later; sending again writes nothing new.
       await db.doc(_request).set({'status': 'pending'});
       duplicate = const {'duplicate': true, 'reason': 'same_company'};
-      await send(repo());
+      expect(await send(repo()), isTrue, reason: 'says it was sent earlier');
       expect(files.stored, isEmpty);
     },
   );
+
+  test('a save still queued on the phone is not a sent request', () async {
+    await db.doc(_request).set({'status': 'pending'});
+    final r = FathallaRequestRepository(
+      firestore: RefusingFirestore(db, queued: _request),
+      files: files = FakeFileStore(),
+      duplicateCheck: (_) async => const {'duplicate': false},
+    );
+    await expectLater(send(r), _fails(kFathallaUnconfirmed));
+    expect(files.stored, isEmpty);
+  });
 
   test('the price follows the company record, not the screen', () async {
     await db.doc(_co).update({'type': 'Advertising'});
@@ -266,46 +277,4 @@ void main() {
       'electronicPaymentReceipt',
     ]);
   });
-}
-
-/// Everything goes to [_db]; a batch is refused like the rules do, or hangs
-/// like a phone that lost its connection.
-class _RefusingFirestore extends Fake implements FirebaseFirestore {
-  _RefusingFirestore(this._db, {this.hang = false});
-
-  final FakeFirebaseFirestore _db;
-  final bool hang;
-
-  @override
-  DocumentReference<Map<String, dynamic>> doc(String path) => _db.doc(path);
-
-  @override
-  CollectionReference<Map<String, dynamic>> collection(String path) =>
-      _db.collection(path);
-
-  @override
-  Future<T> runTransaction<T>(
-    TransactionHandler<T> handler, {
-    Duration timeout = const Duration(seconds: 30),
-    int maxAttempts = 5,
-  }) => _db.runTransaction(handler);
-
-  @override
-  WriteBatch batch() => _RefusingBatch(hang);
-}
-
-class _RefusingBatch extends Fake implements WriteBatch {
-  _RefusingBatch(this.hang);
-
-  final bool hang;
-
-  @override
-  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) {}
-
-  @override
-  Future<void> commit() => hang
-      ? Future<void>.delayed(const Duration(seconds: 2))
-      : Future.error(
-          FirebaseException(plugin: 'firestore', code: 'permission-denied'),
-        );
 }

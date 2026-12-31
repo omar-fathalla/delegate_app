@@ -221,7 +221,7 @@ class _FathallaEditScreenState extends State<FathallaEditScreen> {
     );
   }
 
-  Future<void> _guard(String done, Future<void> Function() job) async {
+  Future<void> _guard(String done, Future<Object?> Function() job) async {
     setState(() => _busy = true);
     final ok = await runFathallaJob(context, done: done, job: job);
     if (!mounted) return;

@@ -274,8 +274,9 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   }
 
   /// Asks the admin to change the details or the papers of a delegate that is
-  /// already in the base chain. [requestId] stays the same across retries.
-  Future<void> sendUpdate({
+  /// already in the base chain. [requestId] stays the same across retries;
+  /// true when an earlier try had already saved it.
+  Future<bool> sendUpdate({
     required FathallaRequestContext ctx,
     required String delegateUid,
     required FathallaEdit edit,
@@ -285,9 +286,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
       ctx.organizationUID,
       ctx.companyUID,
     ).doc(requestId);
-    if ((await request.get(FathallaRequestRepository.fromServer)).exists) {
-      return;
-    }
+    if (await savedOnServer(request, unconfirmed: _unconfirmed)) return true;
     final delegate = await _delegateForNew(ctx, delegateUid);
     final base = FathallaEditBase(delegate);
     await _checkChangedIdentity(base, edit, ctx.companyUID, delegateUid);
@@ -331,6 +330,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
         ),
       );
     await commitRequest(batch, request, undo: undo, unconfirmed: _unconfirmed);
+    return false;
   });
 
   Future<void> _undo(
@@ -343,8 +343,8 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   ]);
 
   /// A replacement card needs the receipt of its fee. [requestId] stays the
-  /// same across retries.
-  Future<void> sendLostCard({
+  /// same across retries; true when an earlier try had already saved it.
+  Future<bool> sendLostCard({
     required FathallaRequestContext ctx,
     required String delegateUid,
     required String code,
@@ -355,9 +355,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
       ctx.organizationUID,
       ctx.companyUID,
     ).doc(requestId);
-    if ((await request.get(FathallaRequestRepository.fromServer)).exists) {
-      return;
-    }
+    if (await savedOnServer(request, unconfirmed: _unconfirmed)) return true;
     final delegate = await _delegateForNew(ctx, delegateUid);
     // Not the delegate's own older codes: a receipt pays once.
     await codeRegistry.reserve(
@@ -391,6 +389,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
         },
       });
     await commitRequest(batch, request, undo: undo, unconfirmed: _unconfirmed);
+    return false;
   });
 
   Future<String> _stageLostReceipt(

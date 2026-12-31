@@ -39,20 +39,22 @@ void main() {
   Object? resubmitError;
   var intent = const StorageIntentResult.ok();
 
-  FathallaFollowupRepository repo([FakeFileStore? store]) =>
-      FathallaFollowupRepository(
-        firestore: db,
-        files: files = store ?? FakeFileStore(),
-        duplicateCheck: (d) async {
-          checks.add(d);
-          return const {'duplicate': false};
-        },
-        resubmit: (d) async {
-          resubmits.add(d);
-          if (resubmitError != null) throw resubmitError!;
-        },
-        uploadIntent: (_, _) async => intent,
-      );
+  FathallaFollowupRepository repo([
+    FakeFileStore? store,
+    FirebaseFirestore? on,
+  ]) => FathallaFollowupRepository(
+    firestore: on ?? db,
+    files: files = store ?? FakeFileStore(),
+    duplicateCheck: (d) async {
+      checks.add(d);
+      return const {'duplicate': false};
+    },
+    resubmit: (d) async {
+      resubmits.add(d);
+      if (resubmitError != null) throw resubmitError!;
+    },
+    uploadIntent: (_, _) async => intent,
+  );
 
   Future<Map<String, dynamic>?> read(String p) async =>
       (await db.doc(p).get()).data();
@@ -270,13 +272,27 @@ void main() {
     expect(d['pendingAction'], 'update');
     expect(d['phoneNumber'], '01000001190', reason: 'changes on approval');
     // The same screen presses send again after a lost answer.
-    await repo().sendUpdate(
+    final earlier = await repo().sendUpdate(
       ctx: fakeContext,
       delegateUid: _uid,
       edit: await edit(phone: '01000001199'),
       requestId: 'r9',
     );
+    expect(earlier, isTrue, reason: 'so the screen says which one was sent');
     expect(await requests(), hasLength(1));
+  });
+
+  test('an update still queued on the phone is not a sent one', () async {
+    await db.doc('$_co/requests/r9').set({'status': 'pending'});
+    await expectLater(
+      repo(null, RefusingFirestore(db, queued: '$_co/requests/r9')).sendUpdate(
+        ctx: fakeContext,
+        delegateUid: _uid,
+        edit: await edit(phone: '01000001199'),
+        requestId: 'r9',
+      ),
+      _fails(kFathallaFollowupUnconfirmed),
+    );
   });
 
   test('one open request at a time', () async {

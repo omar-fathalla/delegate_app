@@ -23648,6 +23648,12 @@ abstract class AppLocalizations {
   /// TAS-1190 base chain papers form
   ///
   /// In en, this message translates to:
+  /// **'The request had already been sent by your earlier try, with the details and papers it had then'**
+  String get fatSentEarlier;
+
+  /// TAS-1190 base chain papers form
+  ///
+  /// In en, this message translates to:
   /// **'Fathalla is paused for maintenance. Your draft is saved, try again later.'**
   String get fatMaintenance;
 

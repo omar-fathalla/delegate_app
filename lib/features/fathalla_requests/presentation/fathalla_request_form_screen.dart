@@ -277,8 +277,9 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     await _save();
     if (!mounted) return;
     setState(() => _sending = true);
+    var earlier = false;
     final ok = await _guard(
-      () => _repo.submit(
+      () async => earlier = await _repo.submit(
         ctx: FathallaRequestContext(
           organizationUID: widget.chain.uid,
           organizationName: widget.chain.name,
@@ -300,7 +301,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (!ok) return;
-    showTashilSnackBar(context, l.fatSent);
+    showTashilSnackBar(context, earlier ? l.fatSentEarlier : l.fatSent);
     Navigator.of(context).pop(true);
   }
 

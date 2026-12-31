@@ -70,7 +70,7 @@ class _FathallaLostCardScreenState extends State<FathallaLostCardScreen> {
     if (picked != null && mounted) setState(() => _file = picked);
   }
 
-  Future<void> _guard(String done, Future<void> Function() job) async {
+  Future<void> _guard(String done, Future<Object?> Function() job) async {
     setState(() => _busy = true);
     final ok = await runFathallaJob(context, done: done, job: job);
     if (!mounted) return;

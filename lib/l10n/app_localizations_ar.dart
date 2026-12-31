@@ -14007,6 +14007,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fatSent => 'الطلب اتبعت لأدمن فتح الله';
 
   @override
+  String get fatSentEarlier =>
+      'الطلب كان اتبعت خلاص من المحاولة اللي فاتت، بالبيانات والورق اللي كانوا فيها';
+
+  @override
   String get fatMaintenance =>
       'فتح الله واقفة مؤقتاً للصيانة. مسودتك محفوظة، جرّب بعدين.';
 
