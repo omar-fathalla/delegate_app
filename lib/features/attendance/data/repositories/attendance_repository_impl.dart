@@ -86,8 +86,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
   /// Validates that the user is within the geofence radius of the given branch.
   /// Uses [BranchModel.fromMap] for data parsing (Separation of Concerns).
-  /// Returns the id of the branch it read.
-  Future<String> _verifyGeofence({
+  Future<void> _verifyGeofence({
     required double userLat,
     required double userLong,
     required AttendanceBranchRef branchRef,
@@ -157,7 +156,6 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         branchName: branchRef.branchName,
       );
     }
-    return resolved.documentId;
   }
 
   @override
@@ -194,6 +192,15 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       qrProof: qrProof,
     );
     try {
+      // TAS-1151: a QR with no branch id is an old printed one (or not a
+      // branch code at all), with or without network.
+      if (qrProof != null && (branchId ?? '').trim().isEmpty) {
+        throw const DelegateProblemFailure(
+          'رمز QR قديم أو ليس رمز فرع.',
+          DelegateMessage.notBranchCode,
+        );
+      }
+
       // TAS-363: without network the check-in is saved on the phone and
       // sent through delegateCheckIn when the network is back.
       if (!await _hasConnection()) {
@@ -209,10 +216,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       }
 
       // --- Anti-Fraud Geofencing ---
-      var checkedBranchId = branchId;
       if (branchName != null) {
         try {
-          final resolvedId = await _verifyGeofence(
+          await _verifyGeofence(
             userLat: lat,
             userLong: long,
             branchRef: AttendanceBranchRef(
@@ -223,13 +229,6 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
             ),
             isCheckIn: true,
           );
-          // TAS-1151: an old printed QR has the branch name only, and the
-          // server refuses a check-in without the branch id. [qrProof] stays
-          // as scanned: the server still refuses an old QR where a signed one
-          // exists.
-          if (branchId == null || branchId.trim().isEmpty) {
-            checkedBranchId = resolvedId;
-          }
         } on BranchUnreachableFailure {
           // Weak network: the branch could not be read from the server.
           // Save on the phone (geofence on the saved coordinates) instead of
@@ -246,7 +245,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         organizationId: organizationId,
         deviceInfo: deviceInfo,
         branchName: branchName,
-        branchId: checkedBranchId,
+        branchId: branchId,
         branchOrganizationUID: branchOrganizationUID,
         delegateName: delegateName,
         phoneNumber: phoneNumber,

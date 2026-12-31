@@ -3925,6 +3925,7 @@
   "attSrvNotOwner": "This attendance record isn't yours.",
   "attSrvAlreadyCheckedOut": "You have already checked out.",
   "attSrvQrInvalid": "This isn't a valid attendance code for this location. Scan the code posted at the location.",
+  "attOldQrCode": "This code is old and no longer works. Scan the new code posted at the branch, or contact your supervisor if there is none.",
   "attSrvQrOld": "This code is out of date; a new one was issued for this location. Scan the code posted there now.",
   "attSrvQrMissing": "This location uses QR check-in. Scan the code posted at the location.",
   "attSrvGenericFailure": "Couldn't complete the action. Please try again.",

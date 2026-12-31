@@ -241,6 +241,8 @@ async function resetCompanyPage(
     if (planned.visibleWrite && shouldWriteCompanyBilling(mode)) {
       await writer.update(doc.ref, {
         ...planned.visibleWrite,
+        // TAS-1184: the web prices the counted delegates by the year their period began.
+        periodStartedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
       addCount(state.counts, "companiesReset");

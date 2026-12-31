@@ -3003,6 +3003,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (scannedRef != null && scannedRef.branchName.isNotEmpty) {
         final scannedBranch = scannedRef.branchName;
         if (!parentContext.mounted) return;
+        if (scannedRef.isOldQr) {
+          AppSnackBar.showError(parentContext, l10n.attOldQrCode);
+          return;
+        }
         // The scanned branch is the one recorded and checked; a code of
         // another chain is refused, never swapped for a nearby branch.
         if (_refuseBranchOfOtherChain(parentContext, scannedRef)) return;
