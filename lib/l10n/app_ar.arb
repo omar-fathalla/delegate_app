@@ -6479,5 +6479,18 @@
   "ctAllStaffHint": "كل موظفي القطاع",
   "ctFieldDelegate": "مندوب ميداني",
   "ctBranchMarketer": "موظف تسويق الفروع",
-  "ctPromotionMarketer": "موظف تسويق العروض"
+  "ctPromotionMarketer": "موظف تسويق العروض",
+  "salaryEstimated": "تقديري",
+  "salaryEstimateNote": "ده تقدير، والرقم النهائي بيحدده الـ HR آخر الشهر",
+  "salaryPreviousMonthNote": "تقديري، ممكن يختلف عن اللي اتصرف",
+  "salaryLoadFailedBody": "مش منك. جرّب تاني بعد دقيقة",
+  "salaryExpectedNet": "الصافي المتوقع",
+  "salaryAttendedDays": "أيام الحضور",
+  "salaryWorkHours": "ساعات الشغل",
+  "salaryPaidLeave": "إجازات مدفوعة",
+  "salaryUnpaidLeave": "إجازات من غير مرتب",
+  "salaryAbsence": "الغياب",
+  "salaryPenalties": "الجزاءات اللي هتتخصم",
+  "salaryDays": "{count, plural, =1{يوم واحد} =2{يومين} few{{count} أيام} other{{count} يوم}}",
+  "salaryForgottenDays": "{count, plural, =1{يوم واحد} =2{يومين} few{{count} أيام} other{{count} يوم}} من غير انصراف، فساعاتهم مش محسوبة لحد ما الـ HR يسجلها. كلّم المشرف"
 }

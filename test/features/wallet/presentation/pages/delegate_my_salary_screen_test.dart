@@ -22,6 +22,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../hr/domain/services/payroll_fixtures.dart';
 
+const kSalaryEstimateNote = 'ده تقدير، والرقم النهائي بيحدده الـ HR آخر الشهر';
+const kPreviousMonthNote = 'تقديري، ممكن يختلف عن اللي اتصرف';
+
 final _d1 = fakePayrollDelegate();
 final _hr = fakePayrollDelegate(
   uid: 'seed-fake-hr',
@@ -92,13 +95,16 @@ Future<FakeFirebaseFirestore> _seed({Map<String, dynamic>? wallet}) async {
   return fs;
 }
 
-Widget _app(Widget home) => MaterialApp(
+Widget _app(Widget home, {String lang = 'ar'}) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: AppTheme.lightTheme(const Color(0xFF6750A4)),
-  locale: const Locale('ar'),
+  locale: Locale(lang),
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  home: Directionality(textDirection: TextDirection.rtl, child: home),
+  home: Directionality(
+    textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+    child: home,
+  ),
 );
 
 String _text(WidgetTester t, Finder f) => t.widget<Text>(f).data ?? '';
@@ -199,6 +205,90 @@ void main() {
         matching: find.byKey(const Key('my_salary_forgotten')),
       ),
       findsOneWidget,
+    );
+  });
+
+  // TAS-1147
+  List<String> texts(WidgetTester t) => [
+    for (final w in t.widgetList<Text>(find.byType(Text)))
+      w.data ?? w.textSpan?.toPlainText() ?? '',
+  ];
+  final arabicLetters = RegExp(r'[\u0621-\u064A]');
+  final arabicDigits = RegExp(r'[\u0660-\u0669]');
+
+  Future<FakeFirebaseFirestore> seedForgotten({String? currency}) async {
+    final fs = await _seed();
+    final now = DateTime.now();
+    MissingCheckOutRule.debugSet(DateTime(now.year, now.month - 1, 1));
+    for (final day in [3, 4, 5]) {
+      await fs
+          .collection('attendance_logs')
+          .add(
+            checkIn(
+              _d1.uid,
+              DateTime(now.year, now.month - 1, day, 8),
+              extra: {'missingCheckOut': true},
+            ),
+          );
+    }
+    if (currency != null) {
+      await fs
+          .collection('company_payroll_configs')
+          .doc(kFakePayrollCompany)
+          .update({'currency': currency});
+    }
+    return fs;
+  }
+
+  testWidgets('English: no Arabic text on the screen, AED company', (t) async {
+    final fs = await seedForgotten(currency: 'AED');
+    DelegateMySalaryScreen.debugFirestore = () => fs;
+    await t.pumpWidget(_app(DelegateMySalaryScreen(delegate: _d1), lang: 'en'));
+    await t.pumpAndSettle();
+
+    final all = texts(t);
+    expect(all, contains('My salary'));
+    expect(all.where(arabicLetters.hasMatch), isEmpty);
+    expect(all.join(' '), contains('AED'));
+    expect(all.join(' '), isNot(contains('EGP')));
+    expect(
+      _text(t, find.byKey(const Key('my_salary_forgotten'))),
+      startsWith('3 days have no check-out'),
+    );
+  });
+
+  testWidgets('English read error: no Arabic text', (t) async {
+    DelegateMySalaryScreen.debugFirestore = () => throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+    );
+    await t.pumpWidget(_app(DelegateMySalaryScreen(delegate: _d1), lang: 'en'));
+    await t.pumpAndSettle();
+    expect(texts(t).where(arabicLetters.hasMatch), isEmpty);
+  });
+
+  testWidgets('Arabic: month name, 0-9 digits and «3 أيام»', (t) async {
+    final fs = await seedForgotten();
+    DelegateMySalaryScreen.debugFirestore = () => fs;
+    DelegateMySalaryScreen.debugNow = () => DateTime(2026, 5, 10);
+    await t.pumpWidget(_app(DelegateMySalaryScreen(delegate: _d1)));
+    await t.pumpAndSettle();
+    expect(find.text('مايو 2026'), findsOneWidget);
+    expect(find.text('أبريل 2026'), findsOneWidget);
+    expect(texts(t).where(arabicDigits.hasMatch), isEmpty);
+    expect(texts(t).join(' '), contains('ج.م'));
+
+    final ar = lookupAppLocalizations(const Locale('ar'));
+    expect(
+      [
+        for (final n in [0, 1, 2, 3, 10, 11, 100]) ar.salaryDays(n),
+      ],
+      ['0 يوم', 'يوم واحد', 'يومين', '3 أيام', '10 أيام', '11 يوم', '100 يوم'],
+    );
+    expect(
+      ar.salaryForgottenDays(3),
+      '3 أيام من غير انصراف، فساعاتهم مش محسوبة لحد ما الـ HR يسجلها. '
+      'كلّم المشرف',
     );
   });
 

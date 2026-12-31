@@ -12111,5 +12111,34 @@
   "ctAllStaffHint": "Everyone in this team",
   "ctFieldDelegate": "Field delegate",
   "ctBranchMarketer": "Branch marketing staff",
-  "ctPromotionMarketer": "Promotion marketing staff"
+  "ctPromotionMarketer": "Promotion marketing staff",
+  "salaryEstimated": "Estimate",
+  "salaryEstimateNote": "This is an estimate. HR sets the final amount at the end of the month",
+  "salaryPreviousMonthNote": "Estimate, it may differ from what was paid",
+  "salaryLoadFailedBody": "It's not you. Try again in a minute",
+  "salaryExpectedNet": "Expected net pay",
+  "salaryAttendedDays": "Days worked",
+  "salaryWorkHours": "Hours worked",
+  "salaryPaidLeave": "Paid leave",
+  "salaryUnpaidLeave": "Unpaid leave",
+  "salaryAbsence": "Absence",
+  "salaryPenalties": "Penalties to be deducted",
+  "salaryDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@salaryDays": {
+    "description": "TAS-1147: «مرتبي» screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "salaryForgottenDays": "{count, plural, =1{1 day has no check-out, so its hours are not counted until HR records them. Talk to your supervisor} other{{count} days have no check-out, so their hours are not counted until HR records them. Talk to your supervisor}}",
+  "@salaryForgottenDays": {
+    "description": "TAS-1147: «مرتبي» screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

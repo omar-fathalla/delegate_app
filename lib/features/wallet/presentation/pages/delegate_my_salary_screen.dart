@@ -9,8 +9,11 @@ import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/hr/data/delegate_payroll_source.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 /// TAS-366 «مرتبي»: the delegate's (and the supervisor delegate's) expected
@@ -32,26 +35,9 @@ class DelegateMySalaryScreen extends StatefulWidget {
   State<DelegateMySalaryScreen> createState() => _DelegateMySalaryScreenState();
 }
 
-/// Agreed text (USER-SCENARIOS/01-delegate-messages.md 8.5).
-const kSalaryEstimateNote = 'ده تقدير، والرقم النهائي بيحدده الـ HR آخر الشهر';
-const kPreviousMonthNote = 'تقديري، ممكن يختلف عن اللي اتصرف';
-
-const _arabicMonths = [
-  'يناير',
-  'فبراير',
-  'مارس',
-  'أبريل',
-  'مايو',
-  'يونيو',
-  'يوليو',
-  'أغسطس',
-  'سبتمبر',
-  'أكتوبر',
-  'نوفمبر',
-  'ديسمبر',
-];
-
-String _monthTitle(DateTime m) => '${_arabicMonths[m.month - 1]} ${m.year}';
+/// «يناير 2026» / “January 2026”, with 0-9 digits in both languages.
+String _monthTitle(DateTime m, String language) =>
+    (DateFormat.yMMMM(language)..useNativeDigits = false).format(m);
 
 class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
   DelegatePayrollEstimate? _estimate;
@@ -97,20 +83,22 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final language = Localizations.localeOf(context).languageCode;
     final now = _now;
     final current = DateTime(now.year, now.month);
     final previous = DateTime(now.year, now.month - 1);
     return Scaffold(
-      appBar: AppBar(title: const Text('مرتبي')),
+      appBar: AppBar(title: Text(l10n.mySalary)),
       body: _failed
           ? Center(
               child: EmptyState(
                 icon: Icons.cloud_off_rounded,
-                title: 'فيه مشكلة عندنا',
-                message: 'مش منك. جرّب تاني بعد دقيقة',
+                title: l10n.delegateMsgServerDownTitle,
+                message: l10n.salaryLoadFailedBody,
                 action: FilledButton.tonal(
                   onPressed: _load,
-                  child: const Text('جرّب تاني'),
+                  child: Text(l10n.delegateMsgActionRetry),
                 ),
               ),
             )
@@ -133,15 +121,17 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
                             children: [
                               _MonthSalaryCard(
                                 key: const Key('my_salary_current'),
-                                title: _monthTitle(current),
+                                title: _monthTitle(current, language),
                                 item: _estimate!.current,
+                                currency: _estimate!.currency,
                               ),
                               const SizedBox(height: TashilSpacing.md),
                               _MonthSalaryCard(
                                 key: const Key('my_salary_previous'),
-                                title: _monthTitle(previous),
+                                title: _monthTitle(previous, language),
                                 item: _estimate!.previous,
-                                note: kPreviousMonthNote,
+                                currency: _estimate!.currency,
+                                note: l10n.salaryPreviousMonthNote,
                               ),
                             ],
                           ),
@@ -158,15 +148,18 @@ class _MonthSalaryCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.item,
+    required this.currency,
     this.note,
   });
 
   final String title;
   final DelegatePayrollItem item;
+  final PayrollCurrency currency;
   final String? note;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final hours = item.totalWorkMinutes ~/ 60;
@@ -196,8 +189,8 @@ class _MonthSalaryCard extends StatelessWidget {
           ),
         );
 
-    String days(int n) =>
-        n == 1 ? 'يوم واحد' : (n == 2 ? 'يومين' : '${Bidi.ltr('$n')} يوم');
+    String money(double amount) =>
+        Bidi.ltr(Money.formatEgp(amount, currency: currency.label(l10n)));
 
     return Card.filled(
       margin: EdgeInsetsDirectional.zero,
@@ -229,7 +222,7 @@ class _MonthSalaryCard extends StatelessWidget {
                       Text(title, style: tt.titleMedium),
                       const SizedBox(height: TashilSpacing.xs),
                       SummaryLabel(
-                        'تقديري',
+                        l10n.salaryEstimated,
                         container: cs.secondaryContainer,
                         onContainer: cs.onSecondaryContainer,
                       ),
@@ -249,11 +242,11 @@ class _MonthSalaryCard extends StatelessWidget {
             ),
             const SizedBox(height: TashilSpacing.lg),
             Text(
-              'الصافي المتوقع',
+              l10n.salaryExpectedNet,
               style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             Text(
-              Bidi.ltr(Money.formatEgp(item.netSalary)),
+              money(item.netSalary),
               key: const Key('my_salary_net'),
               style: tt.headlineSmall?.copyWith(
                 color: cs.primary,
@@ -262,31 +255,38 @@ class _MonthSalaryCard extends StatelessWidget {
             ),
             const SizedBox(height: TashilSpacing.xs),
             Text(
-              kSalaryEstimateNote,
+              l10n.salaryEstimateNote,
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const Divider(height: TashilSpacing.xl),
             row(
-              'أيام الحضور',
-              days(item.attendedDays),
+              l10n.salaryAttendedDays,
+              l10n.salaryDays(item.attendedDays),
               zero: item.attendedDays == 0,
             ),
             row(
-              'ساعات الشغل',
+              l10n.salaryWorkHours,
               Bidi.ltr('$hours:$minutes'),
               zero: item.totalWorkMinutes == 0,
             ),
             row(
-              'إجازات مدفوعة',
-              days(item.approvedLeaveDays),
+              l10n.salaryPaidLeave,
+              l10n.salaryDays(item.approvedLeaveDays),
               zero: item.approvedLeaveDays == 0,
             ),
             if (item.unpaidLeaveDays > 0)
-              row('إجازات من غير مرتب', days(item.unpaidLeaveDays)),
-            row('الغياب', days(item.absentDays), zero: item.absentDays == 0),
+              row(
+                l10n.salaryUnpaidLeave,
+                l10n.salaryDays(item.unpaidLeaveDays),
+              ),
             row(
-              'الجزاءات اللي هتتخصم',
-              Bidi.ltr(Money.formatEgp(item.penaltiesDeductions)),
+              l10n.salaryAbsence,
+              l10n.salaryDays(item.absentDays),
+              zero: item.absentDays == 0,
+            ),
+            row(
+              l10n.salaryPenalties,
+              money(item.penaltiesDeductions),
               zero: item.penaltiesDeductions == 0,
               key: const Key('my_salary_penalties'),
             ),
@@ -304,7 +304,7 @@ class _MonthSalaryCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       // Message 3.17 (TAS-362): hours wait for HR.
-                      '${days(item.forgottenSessionDays)} من غير انصراف، فساعاتهم مش محسوبة لحد ما الـ HR يسجلها. كلّم المشرف',
+                      l10n.salaryForgottenDays(item.forgottenSessionDays),
                       key: const Key('my_salary_forgotten'),
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
