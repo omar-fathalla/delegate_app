@@ -1451,6 +1451,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       delegate: delegate,
       firestoreData: _firestoreUserData,
       onUpdated: (fType, nVal) {
+        if (!mounted) return;
         setState(() {
           _firestoreUserData ??= {};
           if (fType == 'name') {

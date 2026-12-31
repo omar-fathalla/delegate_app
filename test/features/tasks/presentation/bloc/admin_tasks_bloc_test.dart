@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -244,4 +246,57 @@ void main() {
       ),
     ],
   );
+
+  // TAS-1180: the next page belongs to the list as it is when it arrives.
+  group('load more', () {
+    const more = LoadMoreAdminTasksRequested(
+      organizationId: 'org1',
+      companyId: 'comp1',
+      adminId: 'a',
+      adminRoleName: 'admin',
+    );
+    void stub(Future<Either<Failure, List<TaskEntity>>> Function() page) =>
+        when(
+          () => mockGetAdminTasks(
+            any(),
+            any(),
+            status: any(named: 'status'),
+            limit: any(named: 'limit'),
+            lastDoc: any(named: 'lastDoc'),
+            adminId: any(named: 'adminId'),
+            adminRoleName: any(named: 'adminRoleName'),
+          ),
+        ).thenAnswer((_) => page());
+
+    test('keeps a delete made while the page loads', () async {
+      final page = Completer<Either<Failure, List<TaskEntity>>>();
+      stub(() => page.future);
+      when(
+        () => mockDeleteTask(any(), any()),
+      ).thenAnswer((_) async => const Right(null));
+      final next = tTaskEntity.copyWith(uid: 'next');
+      bloc
+        ..emit(AdminTasksLoaded(tasks: tTasks, lastDoc: DateTime(2026)))
+        ..add(more);
+      await pumpEventQueue();
+      bloc.add(
+        const DeleteTaskRequested(organizationId: 'org1', taskId: 'task123'),
+      );
+      await pumpEventQueue();
+      page.complete(Right([next]));
+      await pumpEventQueue();
+      expect((bloc.state as AdminTasksLoaded).tasks, [next]);
+    });
+
+    test('that fails keeps the tasks and offers a retry', () async {
+      stub(() async => const Left(ServerFailure('x')));
+      bloc
+        ..emit(AdminTasksLoaded(tasks: tTasks, lastDoc: DateTime(2026)))
+        ..add(more);
+      await pumpEventQueue();
+      final s = bloc.state as AdminTasksLoaded;
+      expect(s.tasks, tTasks);
+      expect((s.loadMoreFailed, s.isLoadingMore), (true, false));
+    });
+  });
 }

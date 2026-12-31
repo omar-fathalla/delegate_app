@@ -24,11 +24,16 @@ class DelegateTasksLoaded extends DelegateTasksState {
   final bool hasReachedMax;
   final bool isLoadingMore;
 
+  /// The last page did not load: the list shows a retry instead of loading
+  /// again by itself.
+  final bool loadMoreFailed;
+
   const DelegateTasksLoaded({
     required this.tasks,
     this.lastDoc,
     this.hasReachedMax = false,
     this.isLoadingMore = false,
+    this.loadMoreFailed = false,
     super.statusFilter,
   });
 
@@ -37,6 +42,7 @@ class DelegateTasksLoaded extends DelegateTasksState {
     Object? lastDoc,
     bool? hasReachedMax,
     bool? isLoadingMore,
+    bool? loadMoreFailed,
     TaskStatus? statusFilter,
   }) {
     return DelegateTasksLoaded(
@@ -44,6 +50,7 @@ class DelegateTasksLoaded extends DelegateTasksState {
       lastDoc: lastDoc ?? this.lastDoc,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
       statusFilter: statusFilter ?? this.statusFilter,
     );
   }
@@ -54,6 +61,7 @@ class DelegateTasksLoaded extends DelegateTasksState {
     lastDoc,
     hasReachedMax,
     isLoadingMore,
+    loadMoreFailed,
     statusFilter,
   ];
 }

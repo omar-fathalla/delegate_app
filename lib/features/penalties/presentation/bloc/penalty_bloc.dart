@@ -212,13 +212,6 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     });
   }
 
-  /// The penalty is saved even when an attachment fails, so the message says
-  /// it: a plain success hid the missing evidence (TAS-1164).
-  static String _withFailedUploads(String done, int failed) => failed == 0
-      ? done
-      : 'اتحفظت المخالفة، لكن تعذر رفع المرفقات ($failed). '
-            'افتح المخالفة وعدّلها لإضافتها.';
-
   Future<void> _onCreatePenaltyRequested(
     CreatePenaltyRequestedEvent event,
     Emitter<PenaltyState> emit,
@@ -251,10 +244,9 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         (failure) => emit(PenaltyErrorState(failure.message)),
         (_) => emit(
           PenaltyActionSuccessState(
-            _withFailedUploads(
-              'تم تسجيل الغرامة والمخالفة بنجاح.',
-              failedUploads,
-            ),
+            'تم تسجيل الغرامة والمخالفة بنجاح.',
+            done: PenaltyDone.created,
+            failedUploads: failedUploads,
           ),
         ),
       );
@@ -300,10 +292,9 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         (failure) => emit(PenaltyErrorState(failure.message)),
         (_) => emit(
           PenaltyActionSuccessState(
-            _withFailedUploads(
-              'تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.',
-              failedUploads,
-            ),
+            'تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.',
+            done: PenaltyDone.updated,
+            failedUploads: failedUploads,
           ),
         ),
       );
@@ -312,21 +303,30 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     }
   }
 
+  final _deciding = <String>{};
+
   Future<void> _onUpdatePenaltyStatus(
     UpdatePenaltyStatusEvent event,
     Emitter<PenaltyState> emit,
   ) async {
-    final result = await repository.updatePenaltyStatus(
-      penaltyId: event.penaltyId,
-      status: event.status,
-      rejectionReason: event.rejectionReason,
-      reviewerName: event.reviewerName,
-    );
+    // A second press while the first decision is being saved.
+    if (!_deciding.add(event.penaltyId)) return;
+    final result = await repository
+        .updatePenaltyStatus(
+          penaltyId: event.penaltyId,
+          status: event.status,
+          rejectionReason: event.rejectionReason,
+          reviewerName: event.reviewerName,
+        )
+        .whenComplete(() => _deciding.remove(event.penaltyId));
 
     result.fold(
       (failure) => emit(PenaltyErrorState(failure.message)),
       (_) => emit(
-        const PenaltyActionSuccessState('تم تحديث حالة المخالفة بنجاح.'),
+        const PenaltyActionSuccessState(
+          'تم تحديث حالة المخالفة بنجاح.',
+          done: PenaltyDone.statusUpdated,
+        ),
       ),
     );
   }
@@ -339,7 +339,12 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
 
     result.fold(
       (failure) => emit(PenaltyErrorState(failure.message)),
-      (_) => emit(const PenaltyActionSuccessState('تم حذف المخالفة بنجاح.')),
+      (_) => emit(
+        const PenaltyActionSuccessState(
+          'تم حذف المخالفة بنجاح.',
+          done: PenaltyDone.deleted,
+        ),
+      ),
     );
   }
 }

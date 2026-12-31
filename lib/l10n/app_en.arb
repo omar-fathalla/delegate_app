@@ -12026,5 +12026,11 @@
   "permReportExport": "Export to Excel",
   "permReportExportFailed": "Could not export the report. Please try again later.",
   "permReportShareText": "Company photo permissions billing report",
-  "permReportCsvHeader": "Company name,Company code,Monthly subscription"
+  "permReportCsvHeader": "Company name,Company code,Monthly subscription",
+  "penCreatedDone": "Violation recorded.",
+  "penUpdatedDone": "Violation saved.",
+  "penStatusUpdatedDone": "Violation status updated.",
+  "penDeletedDone": "Violation deleted.",
+  "penSavedUploadsFailed": "Violation saved, but some attachments did not upload ({count}). Open it and edit it to add them.",
+  "@penSavedUploadsFailed": {"placeholders": {"count": {"type": "int"}}}
 }

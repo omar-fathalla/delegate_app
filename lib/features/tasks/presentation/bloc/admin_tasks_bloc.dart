@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/delete_task.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/get_admin_tasks.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/update_task.dart';
@@ -75,7 +74,7 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
     }
 
     final load = _load;
-    emit(currentState.copyWith(isLoadingMore: true));
+    emit(currentState.copyWith(isLoadingMore: true, loadMoreFailed: false));
 
     final result = await getAdminTasks(
       event.organizationId,
@@ -88,27 +87,24 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
     );
     if (load != _load) return;
 
+    // TAS-1180: build on the list as it is now. A delete, an edit or a status
+    // change may have finished while this page loaded.
+    final now = state;
+    if (now is! AdminTasksLoaded) return;
     result.fold(
-      (failure) => emit(
-        AdminTasksError(
-          message: failure.message,
-          statusFilter: currentState.statusFilter,
+      // Keep the tasks already shown; the list offers a retry at its end.
+      (_) => emit(now.copyWith(isLoadingMore: false, loadMoreFailed: true)),
+      (newTasks) => emit(
+        now.copyWith(
+          tasks: [...now.tasks, ...newTasks],
+          lastDoc: newTasks.isNotEmpty
+              ? newTasks.last.createdAt
+              : currentState.lastDoc,
+          hasReachedMax: newTasks.length < _pageSize,
+          isLoadingMore: false,
+          loadMoreFailed: false,
         ),
-      ), // Or handle silently
-      (newTasks) {
-        final allTasks = List<TaskEntity>.from(currentState.tasks)
-          ..addAll(newTasks);
-        emit(
-          currentState.copyWith(
-            tasks: allTasks,
-            lastDoc: newTasks.isNotEmpty
-                ? newTasks.last.createdAt
-                : currentState.lastDoc,
-            hasReachedMax: newTasks.length < _pageSize,
-            isLoadingMore: false,
-          ),
-        );
-      },
+      ),
     );
   }
 

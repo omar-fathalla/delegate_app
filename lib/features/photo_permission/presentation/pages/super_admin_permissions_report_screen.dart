@@ -1,5 +1,13 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/money.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/desktop_table.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -117,11 +125,7 @@ class _SuperAdminPermissionsReportScreenState
       final csvRows = activePermissions
           .map((p) {
             final name = p.companyName.replaceAll(',', ' ');
-            final code =
-                _companyCodes[p.companyUID]?.toString() ??
-                p.companyCode?.toString() ??
-                '-';
-            return '$name,$code,500';
+            return '$name,${_code(p)},$_monthlyFee';
           })
           .join('\n');
 
@@ -141,311 +145,223 @@ class _SuperAdminPermissionsReportScreenState
     }
   }
 
+  /// The price of one active company per month, in pounds.
+  static const _monthlyFee = 500;
+
+  /// One billed line per company: the approved permissions of the viewer's
+  /// organization, the first of each company.
+  List<PhotoPermission> _billed(List<PhotoPermission> all) {
+    final org = widget.delegate.organizationUID;
+    final byCompany = <String, PhotoPermission>{};
+    for (final p in all) {
+      if (org.isNotEmpty && p.organizationUID != org) continue;
+      if (p.status.toLowerCase() != 'approved') continue;
+      byCompany.putIfAbsent(p.companyUID, () => p);
+    }
+    return byCompany.values.toList();
+  }
+
+  String _code(PhotoPermission p) =>
+      _companyCodes[p.companyUID]?.toString() ??
+      p.companyCode?.toString() ??
+      '-';
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
+      builder: (context, state) {
+        final billed = state is PhotoPermissionsLoaded
+            ? _billed(state.permissions)
+            : const <PhotoPermission>[];
+        if (billed.isNotEmpty) _fetchCompanyCodes(billed);
+        final refresh = IconButton(
+          key: const Key('permissions_report_refresh'),
+          tooltip: l10n.refreshAction,
+          onPressed: _loadData,
+          icon: const Icon(Icons.refresh_rounded),
+        );
 
-    if (widget.desktop) {
-      return DesktopContent(
-        builder: (context, margin, _) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: margin),
-          child: Column(
-            children: [
-              DesktopToolbar(
-                actions: [
-                  IconButton(
-                    key: const Key('permissions_report_refresh'),
-                    tooltip: l10n.refreshAction,
-                    onPressed: _loadData,
-                    icon: const Icon(Icons.refresh_rounded),
+        if (widget.desktop) {
+          return DesktopContent(
+            builder: (context, margin, width) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: margin),
+                  child: DesktopToolbar(
+                    actions: [
+                      if (billed.isNotEmpty)
+                        FilledButton.icon(
+                          key: const Key('permissions_report_export'),
+                          onPressed: () => _exportToCSV(billed),
+                          icon: const Icon(Icons.file_download_rounded),
+                          label: Text(l10n.permReportExport),
+                        ),
+                      refresh,
+                    ],
                   ),
-                ],
+                ),
+                Expanded(child: _content(l10n, state, billed, margin, width)),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+          appBar: AppBar(title: Text(l10n.permReportTitle), actions: [refresh]),
+          body: SafeArea(
+            top: false,
+            child: LayoutBuilder(
+              builder: (context, c) => _content(
+                l10n,
+                state,
+                billed,
+                TashilSpacing.page,
+                c.maxWidth - 2 * TashilSpacing.page,
               ),
-              Expanded(child: _body(theme)),
-            ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _content(
+    AppLocalizations l10n,
+    PhotoPermissionState state,
+    List<PhotoPermission> billed,
+    double margin,
+    double width,
+  ) {
+    final theme = Theme.of(context);
+    final padding = EdgeInsetsDirectional.fromSTEB(
+      margin,
+      widget.desktop ? 0 : TashilSpacing.page,
+      margin,
+      TashilSpacing.xxl,
+    );
+
+    if (state is PhotoPermissionError) {
+      return Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: state.message,
+            action: FilledButton.tonalIcon(
+              onPressed: _loadData,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(l10n.retry),
+            ),
+          ),
+        ),
+      );
+    }
+    if (state is PhotoPermissionLoading) {
+      return ListView(
+        padding: padding,
+        children: const [
+          SummaryCardSkeleton(),
+          SummaryCardSkeleton(),
+          SummaryCardSkeleton(),
+        ],
+      );
+    }
+    if (state is! PhotoPermissionsLoaded) return const SizedBox.shrink();
+    if (billed.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.analytics_rounded,
+            title: l10n.permReportEmpty,
           ),
         ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLowest,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surfaceContainer,
-        elevation: 0,
-        scrolledUnderElevation: 2.0,
-        shape: Border(
-          bottom: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-            width: 0.8,
-          ),
-        ),
-        title: Text(
-          l10n.permReportTitle,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          IconButton(
-            tooltip: l10n.refreshAction,
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
-          ),
-        ],
+    String money(int pounds) =>
+        Money.formatEgp(pounds.toDouble(), currency: l10n.hrPayCurrencySuffix);
+    final columns = [
+      DesktopTableColumn(l10n.afCsvCompany, flex: 3),
+      DesktopTableColumn(l10n.sapCompanyCode),
+      DesktopTableColumn(l10n.permReportMonthlyValue),
+    ];
+    final table = widget.desktop && DesktopTable.fits(context, width);
+    final cardColumns = desktopCardColumns(context, width);
+    final cards = [
+      SummaryCard(
+        icon: Icons.apartment_rounded,
+        title: l10n.permReportActiveCompanies,
+        titleMaxLines: 2,
+        trailingValue: '${billed.length}',
       ),
-      body: _body(theme),
-    );
-  }
-
-  Widget _body(ThemeData theme) {
-    final l10n = AppLocalizations.of(context)!;
-    final colorScheme = theme.colorScheme;
-    return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
-      builder: (context, state) {
-        if (state is PhotoPermissionLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (state is PhotoPermissionError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.error_outline_rounded,
-                  size: 64,
-                  color: colorScheme.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  state.message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _loadData,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: Text(l10n.retry),
-                ),
-              ],
-            ),
-          );
-        }
-
-        if (state is PhotoPermissionsLoaded) {
-          // Filter by organization UID (if not global super admin) and approved status
-          final filtered = state.permissions.where((p) {
-            final matchesOrg =
-                widget.delegate.organizationUID.isEmpty ||
-                p.organizationUID == widget.delegate.organizationUID;
-            return matchesOrg && p.status.toLowerCase() == 'approved';
-          }).toList();
-
-          // Group by company UID to make billing per-company unique
-          final Map<String, PhotoPermission> uniqueCompanies = {};
-          for (var perm in filtered) {
-            if (!uniqueCompanies.containsKey(perm.companyUID)) {
-              uniqueCompanies[perm.companyUID] = perm;
-            }
-          }
-          final activePermissions = uniqueCompanies.values.toList();
-          _fetchCompanyCodes(activePermissions);
-
-          if (activePermissions.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.analytics_rounded,
-                    size: 64,
-                    color: colorScheme.outline,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.permReportEmpty,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+      SummaryCard(
+        icon: Icons.payments_rounded,
+        title: l10n.permReportTotalDeduction,
+        titleMaxLines: 2,
+        trailingValue: money(billed.length * _monthlyFee),
+      ),
+    ];
+    final head = <Widget>[
+      for (final row in cards.slices(cardColumns))
+        desktopCardRow(row, columns: cardColumns),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: TashilSpacing.sm),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.permReportDetails,
+                style: theme.textTheme.titleMedium,
               ),
-            );
-          }
-
-          final totalBilling = activePermissions.length * 500;
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Summary Cards Row
-                Row(
-                  children: [
-                    Expanded(
-                      child: Card(
-                        color: colorScheme.primaryContainer,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.permReportActiveCompanies,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${activePermissions.length}',
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Card(
-                        color: colorScheme.secondaryContainer,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.permReportTotalDeduction,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: colorScheme.onSecondaryContainer,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '$totalBilling',
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSecondaryContainer,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // Table Card
-                Card(
-                  elevation: 0,
-                  color: colorScheme.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 12.0,
-                        ),
-                        color: colorScheme.surfaceContainerHighest,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              l10n.permReportDetails,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            IconButton.filled(
-                              onPressed: () => _exportToCSV(activePermissions),
-                              icon: const Icon(Icons.file_download_rounded),
-                              tooltip: l10n.permReportExport,
-                            ),
-                          ],
-                        ),
-                      ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          columns: [
-                            DataColumn(
-                              label: Text(
-                                l10n.afCsvCompany,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                l10n.sapCompanyCode,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                l10n.permReportMonthlyValue,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                          rows: activePermissions.map((p) {
-                            return DataRow(
-                              cells: [
-                                DataCell(Text(p.companyName)),
-                                DataCell(
-                                  Text(
-                                    _companyCodes[p.companyUID]?.toString() ??
-                                        p.companyCode?.toString() ??
-                                        '-',
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    '500',
-                                    style: TextStyle(
-                                      color: colorScheme.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ),
+            if (!widget.desktop)
+              IconButton.filled(
+                key: const Key('permissions_report_export'),
+                onPressed: () => _exportToCSV(billed),
+                icon: const Icon(Icons.file_download_rounded),
+                tooltip: l10n.permReportExport,
+              ),
+          ],
+        ),
+      ),
+      if (table) DesktopTableHeader(columns: columns),
+    ];
+
+    return ListView.builder(
+      padding: padding,
+      itemCount: head.length + billed.length,
+      itemBuilder: (context, index) {
+        if (index < head.length) return head[index];
+        final p = billed[index - head.length];
+        final key = ValueKey('permissions_report_${p.companyUID}');
+        final code = Bidi.ltr(_code(p));
+        if (table) {
+          return DesktopTableRow(
+            key: key,
+            columns: columns,
+            last: p == billed.last,
+            cells: [
+              DesktopTableText(p.companyName, strong: true),
+              DesktopTableText(code),
+              DesktopTableText(money(_monthlyFee)),
+            ],
           );
         }
-
-        return const SizedBox.shrink();
+        return SummaryCard(
+          key: key,
+          icon: Icons.apartment_rounded,
+          title: p.companyName,
+          titleMaxLines: 2,
+          facts: [
+            SummaryFact(label: l10n.sapCompanyCode, value: code),
+            SummaryFact(
+              label: l10n.permReportMonthlyValue,
+              value: money(_monthlyFee),
+            ),
+          ],
+        );
       },
     );
   }

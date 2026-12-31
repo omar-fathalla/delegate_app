@@ -200,6 +200,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           final unreadCount = state is NotificationLoaded
               ? state.unreadCount
               : 0;
+          // A resize replaces the bell and its bloc.
+          if (desktop) _badgeBloc = context.read<NotificationBloc>();
 
           Widget badge(Widget child) => Badge(
             label: Text('$unreadCount'),
@@ -392,9 +394,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
               delegate: delegate,
               // Reloads when the branches changed in the other tab (TAS-1133).
               isActive: _currentIndex == 0 && page == null,
-              onNavigateTab: (tabIndex) {
-                setState(() => _currentIndex = tabIndex);
-              },
+              onNavigateTab: _selectTab,
               onOpenBranchDesktop: desktop
                   ? (branch) {
                       _desktopBranch.openToday(branch);
@@ -430,10 +430,17 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       children: [
         for (var i = 0; i < screens.length; i++)
           ShellFabHost(slot: _fabSlots[i], child: screens[i]),
-        if (page == null)
-          const SizedBox.shrink()
+        if (_desktopPage case final open?)
+          // Stays mounted under a narrow window (typed text, results and
+          // open dialogs survive a resize), laid out at a desktop width there.
+          OverflowBox(
+            key: ValueKey(open),
+            minWidth: desktop ? null : 1280,
+            maxWidth: desktop ? null : 1280,
+            child: _buildDesktopPage(open),
+          )
         else
-          KeyedSubtree(key: ValueKey(page), child: _buildDesktopPage(page)),
+          const SizedBox.shrink(),
       ],
     );
     if (desktop) return _buildDesktop(context, tabs);
@@ -541,8 +548,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           backgroundColor: colorScheme.surfaceContainer,
           elevation: 0,
           selectedIndex: _currentIndex,
-          onDestinationSelected: (index) =>
-              setState(() => _currentIndex = index),
+          onDestinationSelected: _selectTab,
           destinations: isPromotionOnly
               ? [
                   NavigationDestination(

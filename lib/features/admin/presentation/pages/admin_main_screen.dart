@@ -176,6 +176,9 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     return closed.future;
   }
 
+  /// Counts the asks of the home card for the pending photo requests.
+  int _pendingPhotosRequest = 0;
+
   void _selectManagerTab(int index) {
     _managerPageClosed?.complete();
     _managerPageClosed = null;
@@ -476,7 +479,10 @@ class _AdminMainScreenState extends State<AdminMainScreen>
         BranchesMarketingHomeDesktop(
           delegate: delegate,
           isActive: _currentIndex == 0 && page == null,
-          onOpenPhotos: () => _selectManagerTab(1),
+          onOpenPhotos: () {
+            _pendingPhotosRequest++;
+            _selectManagerTab(1);
+          },
           onOpenPenalties: () => _selectManagerTab(3),
           onOpenTasks: () => _openManagerPage(_ManagerPage.tasks),
           onPenaltyDecided: () => setState(() => _penaltiesVersion++),
@@ -484,13 +490,14 @@ class _AdminMainScreenState extends State<AdminMainScreen>
       else
         BranchesMarketingHomeScreen(
           delegate: delegate,
-          onNavigateTab: (tabIndex) => setState(() => _currentIndex = tabIndex),
+          onNavigateTab: _selectManagerTab,
         ),
       BlocProvider(
         create: (_) => di.sl<PhotoPermissionBloc>(),
         child: MarketingPermissionsScreen(
           marketingDelegate: delegate,
           desktop: desktop,
+          pendingRequest: _pendingPhotosRequest,
         ),
       ),
       // The lazy stack mounts it the first time its tab is selected (or when
@@ -520,10 +527,17 @@ class _AdminMainScreenState extends State<AdminMainScreen>
       children: [
         for (final (i, tab) in tabs.indexed)
           ShellFabHost(slot: _fabSlots[i], child: tab),
-        if (page == null)
-          const SizedBox.shrink()
+        if (_managerPage case final open?)
+          // Stays mounted under a narrow window (typed text, results and
+          // open dialogs survive a resize), laid out at a desktop width there.
+          OverflowBox(
+            key: ValueKey(open),
+            minWidth: desktop ? null : 1280,
+            maxWidth: desktop ? null : 1280,
+            child: _buildManagerPage(open),
+          )
         else
-          KeyedSubtree(key: ValueKey(page), child: _buildManagerPage(page)),
+          const SizedBox.shrink(),
       ],
     );
   }
@@ -1751,11 +1765,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
           : isBranchesMarketingManager
           ? NavigationBar(
               selectedIndex: _currentIndex,
-              onDestinationSelected: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
+              onDestinationSelected: _selectManagerTab,
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.home_rounded),

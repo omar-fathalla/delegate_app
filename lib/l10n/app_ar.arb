@@ -6394,5 +6394,11 @@
   "permReportExport": "تصدير Excel",
   "permReportExportFailed": "فشل في تصدير التقرير، يرجى المحاولة لاحقاً.",
   "permReportShareText": "تقرير فواتير أذونات التصوير للشركات",
-  "permReportCsvHeader": "اسم الشركة,كود الشركة,قيمة الاشتراك الشهري"
+  "permReportCsvHeader": "اسم الشركة,كود الشركة,قيمة الاشتراك الشهري",
+  "penCreatedDone": "تم تسجيل الغرامة والمخالفة بنجاح.",
+  "penUpdatedDone": "تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.",
+  "penStatusUpdatedDone": "تم تحديث حالة المخالفة بنجاح.",
+  "penDeletedDone": "تم حذف المخالفة بنجاح.",
+  "penSavedUploadsFailed": "اتحفظت المخالفة، لكن تعذر رفع المرفقات ({count}). افتح المخالفة وعدّلها لإضافتها.",
+  "@penSavedUploadsFailed": {"placeholders": {"count": {"type": "int"}}}
 }

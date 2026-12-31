@@ -410,12 +410,14 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           children: [
             Icon(Icons.bolt_rounded, size: 18, color: colorScheme.primary),
             const SizedBox(width: 6),
-            Text(
-              'قوالب إشعارات سريعة (بضغطة زر واحدة)',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: colorScheme.onSurface,
+            Expanded(
+              child: Text(
+                'قوالب إشعارات سريعة (بضغطة زر واحدة)',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: colorScheme.onSurface,
+                ),
               ),
             ),
           ],
@@ -428,7 +430,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               // TAS-268: app update templates are for global staff only.
               if (_isGlobalSender) ...[
                 _buildPresetChip(
-                  label: '🚀 تحديث إلزامي فوري',
+                  icon: Icons.system_update_rounded,
+                  label: 'تحديث إلزامي فوري',
                   colorScheme: colorScheme,
                   onTap: () => _applyPreset(
                     title: 'تحديث إلزامي جديد متوفر للتطبيق 🚀',
@@ -439,7 +442,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 ),
                 const SizedBox(width: 8),
                 _buildPresetChip(
-                  label: '✨ إصدار جديد ومميزات',
+                  icon: Icons.auto_awesome_rounded,
+                  label: 'إصدار جديد ومميزات',
                   colorScheme: colorScheme,
                   onTap: () => _applyPreset(
                     title: 'إصدار جديد متاح الآن ✨',
@@ -451,7 +455,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 const SizedBox(width: 8),
               ],
               _buildPresetChip(
-                label: '⚙️ صيانة مجدولة',
+                icon: Icons.build_rounded,
+                label: 'صيانة مجدولة',
                 colorScheme: colorScheme,
                 onTap: () => _applyPreset(
                   title: 'تنبيه: صيانة دورية مجدولة ⚙️',
@@ -462,7 +467,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               ),
               const SizedBox(width: 8),
               _buildPresetChip(
-                label: '📢 تعميم إداري عام',
+                icon: Icons.campaign_rounded,
+                label: 'تعميم إداري عام',
                 colorScheme: colorScheme,
                 onTap: () => _applyPreset(
                   title: 'تعميم إداري هام 📋',
@@ -479,12 +485,16 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
   }
 
   Widget _buildPresetChip({
+    required IconData icon,
     required String label,
     required ColorScheme colorScheme,
     required VoidCallback onTap,
   }) {
+    // An icon, not an emoji in the label: the browser loads the emoji font
+    // late and cut the end of the label (TAS-1176).
     return ActionChip(
       onPressed: onTap,
+      avatar: Icon(icon, color: colorScheme.primary),
       label: Text(
         label,
         style: TextStyle(
@@ -940,7 +950,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         title,
@@ -952,8 +964,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                               : colorScheme.onSurface,
                         ),
                       ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 8),
+                      if (badge != null)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -972,7 +983,6 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   Text(
@@ -1000,16 +1010,21 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       children: [
         // Preview Header + Toggle between Android and iOS
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: colorScheme.outlineVariant),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.remove_red_eye_rounded,
@@ -1017,9 +1032,14 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                     color: colorScheme.primary,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'معاينة حية للموبايل',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  const Flexible(
+                    child: Text(
+                      'معاينة حية للموبايل',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
                 ],
               ),

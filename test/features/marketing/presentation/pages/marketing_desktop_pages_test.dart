@@ -182,7 +182,9 @@ PenaltyEntity _penalty(
   String company, {
   PenaltyStatus? status,
   double? fine,
+  bool secret = false,
 }) => PenaltyEntity(
+  isConfidential: secret,
   penaltyId: 'p$i',
   companyId: company,
   companyName: company,
@@ -536,6 +538,34 @@ void main() {
     expect(find.byType(DelegateTasksScreen), findsOneWidget);
   });
 
+  testWidgets('a resize keeps what was typed in the open page', (tester) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 3);
+    await tester.enterText(find.byType(TextField).first, '9001');
+    tester.view.physicalSize = const Size(400, 900);
+    await settle(tester);
+    expect(find.byType(MarketingSearchScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(1440, 900);
+    await settle(tester);
+    expect(find.text('9001'), findsOneWidget);
+  });
+
+  testWidgets('a tab picked in a narrow window stays when it widens', (
+    tester,
+  ) async {
+    await pump(tester, const Size(1440, 900));
+    await goTo(tester, 4);
+    tester.view.physicalSize = const Size(700, 900);
+    await settle(tester);
+    await tester.tap(find.byType(NavigationDestination).at(2));
+    await settle(tester);
+    tester.view.physicalSize = const Size(1440, 900);
+    await settle(tester);
+    expect(find.byType(DelegateTasksScreen), findsNothing);
+    expect(railWidget(tester).selectedIndex, 2);
+  });
+
   testWidgets('the phone still pushes a page with its own app bar', (
     tester,
   ) async {
@@ -879,6 +909,34 @@ void main() {
             .onPressed,
         isNull,
       );
+    });
+
+    testWidgets('home never shows a confidential penalty (TAS-1177)', (
+      tester,
+    ) async {
+      final shown = penalties.state as PenaltyLoadedState;
+      final states = StreamController<PenaltyState>.broadcast();
+      addTearDown(states.close);
+      whenListen(penalties, states.stream, initialState: shown);
+      await open(tester, const Size(1440, 900));
+      states.add(
+        PenaltyLoadedState(
+          penalties: [
+            ...shown.penalties,
+            _penalty(
+              9,
+              'co',
+              status: PenaltyStatus.pendingBranchesMarketing,
+              secret: true,
+            ),
+          ],
+          totalFineAmount: 0,
+          deductedAmount: 0,
+        ),
+      );
+      await settle(tester);
+      expect(find.byKey(const Key('manager_home_approve_p2')), findsOneWidget);
+      expect(find.byKey(const Key('manager_home_approve_p9')), findsNothing);
     });
 
     testWidgets('home asks why before it rejects', (tester) async {

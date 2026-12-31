@@ -68,7 +68,7 @@ matches the page to these IDs, compares, and records the result.
 | C-21 | Top app bar | components/top-app-bar | official `AppBar` | `playground_test.dart` | التنقل / شريط التطبيق | Components | 2026-11-26 |
 | C-22 | Cards | components/cards | official `Card` | `playground_test.dart` | الحاويات / الكروت | Components | 2026-11-26 |
 | C-23 | Lists | components/lists | official `ListTile` | `playground_test.dart` | الحاويات / القوائم | Components | 2026-11-26 |
-| C-24 | Data table (reports; desktop record lists) | components/lists | official `DataTable` for reports, `widgets/desktop_table.dart` for desktop record lists with actions | `playground_test.dart`, `desktop_table_test.dart`, `marketing_desktop_pages_test.dart` | الحاويات / جدول البيانات | Components | 2026-12-31 |
+| C-24 | Data table (reports; desktop record lists) | components/lists | official `DataTable` for reports, `widgets/desktop_table.dart` for desktop record lists and the photo permissions report (TAS-1174) | `playground_test.dart`, `desktop_table_test.dart`, `marketing_desktop_pages_test.dart`, `permissions_report_export_test.dart` | الحاويات / جدول البيانات | Components | 2026-12-31 |
 | C-25 | Badges | components/badges | official `Badge` | `grid_density_rtl_test.dart` | الحاويات / الشارات | Components | 2026-11-26 |
 | C-26 | Dividers | components/divider/guidelines | `tokens.dart` (`TashilDividerInset`) | `divider_test.dart` | الحاويات / الفواصل | Dividers | 2026-11-26 |
 | C-27 | Basic + full-screen dialogs | components/dialogs/guidelines | `widgets/dialogs.dart` | `dialogs_test.dart` | التنبيهات / حوار أساسي, حوار بملء الشاشة | Dialogs | 2026-11-26 |
@@ -93,7 +93,7 @@ matches the page to these IDs, compares, and records the result.
 | P-04 | NumericKeypad (7-8-9 on top) | C-01 | `widgets/pos_widgets.dart` | `playground_test.dart` | مكونات تسهيل / NumericKeypad | Components | 2026-11-26 |
 | P-05 | ReceiptPreview 58mm | F-05, F-13 | `widgets/receipt_preview.dart` | `playground_test.dart` | مكونات تسهيل / ReceiptPreview | Money and numbers | 2026-11-26 |
 | P-06 | EmptyState (empty list, and a failed load with retry) | foundations | `widgets/empty_state.dart` (app; m3-kit: `widgets/pos_widgets.dart`) | `playground_test.dart` | مكونات تسهيل / EmptyState | Components | 2026-11-26 |
-| P-10 | Desktop page kit for the web shell: DesktopContent (centred, 1200dp lists / 720dp reading), DesktopToolbar (one row, wraps), desktopCardColumns + desktopCardRow, showDesktopPageDialog, useDesktopShell (branch marketing and the branches marketing manager) | F-07, F-11, C-27 | `widgets/desktop_page.dart` (hand-built composition, TAS-1162, TAS-1167) | `marketing_desktop_pages_test.dart` | — | — | 2026-12-31 |
+| P-10 | Desktop page kit for the web shell: DesktopContent (centred, 1200dp lists / 720dp reading), DesktopToolbar (one row, wraps), desktopCardColumns + desktopCardRow, showDesktopPageDialog, useDesktopShell (branch marketing and the branches marketing manager) | F-07, F-11, C-27 | `widgets/desktop_page.dart` (hand-built composition, TAS-1162, TAS-1167, TAS-1174) | `marketing_desktop_pages_test.dart`, `permissions_report_export_test.dart` | — | — | 2026-12-31 |
 
 ## Open gaps
 

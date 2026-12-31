@@ -22480,6 +22480,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Company name,Company code,Monthly subscription'**
   String get permReportCsvHeader;
+
+  /// No description provided for @penCreatedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation recorded.'**
+  String get penCreatedDone;
+
+  /// No description provided for @penUpdatedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation saved.'**
+  String get penUpdatedDone;
+
+  /// No description provided for @penStatusUpdatedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation status updated.'**
+  String get penStatusUpdatedDone;
+
+  /// No description provided for @penDeletedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation deleted.'**
+  String get penDeletedDone;
+
+  /// No description provided for @penSavedUploadsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Violation saved, but some attachments did not upload ({count}). Open it and edit it to add them.'**
+  String penSavedUploadsFailed(int count);
 }
 
 class _AppLocalizationsDelegate

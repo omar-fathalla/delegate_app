@@ -79,17 +79,17 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
   }
 
   void _onScroll() {
-    if (_isBottom) {
-      context.read<DelegateTasksBloc>().add(
-        LoadMoreDelegateTasksRequested(
-          organizationId: widget.delegate.organizationUID,
-          delegateId: widget.delegate.uid,
-          companyId: widget.delegate.companyUID,
-          delegateRoleName: widget.delegate.role.name,
-        ),
-      );
-    }
+    if (_isBottom) _loadMore();
   }
+
+  void _loadMore() => context.read<DelegateTasksBloc>().add(
+    LoadMoreDelegateTasksRequested(
+      organizationId: widget.delegate.organizationUID,
+      delegateId: widget.delegate.uid,
+      companyId: widget.delegate.companyUID,
+      delegateRoleName: widget.delegate.role.name,
+    ),
+  );
 
   bool get _isBottom {
     if (!_scrollController.hasClients) return false;
@@ -329,7 +329,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
 
         return PullToRefresh(
           onRefresh: _refresh,
-          child: items.isEmpty
+          child: items.isEmpty && state.hasReachedMax
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
@@ -352,12 +352,27 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
                     TashilSpacing.xxl,
                   ),
                   itemCount: items.length + (state.hasReachedMax ? 0 : 1),
-                  itemBuilder: (context, i) => i < items.length
-                      ? items[i]
-                      : const Padding(
-                          padding: EdgeInsets.all(TashilSpacing.lg),
-                          child: Center(child: DelayedLoadingIndicator()),
+                  itemBuilder: (context, i) {
+                    if (i < items.length) return items[i];
+                    // TAS-1175: the filter is local, so a page may add too
+                    // few rows (or none) to scroll. Seeing the end loads the
+                    // next page by itself.
+                    if (state.loadMoreFailed) {
+                      return Center(
+                        child: TextButton.icon(
+                          key: const Key('tasks_more_retry'),
+                          onPressed: _loadMore,
+                          icon: const Icon(Symbols.refresh_rounded),
+                          label: Text(l10n.retry),
                         ),
+                      );
+                    }
+                    if (!state.isLoadingMore) _loadMore();
+                    return const Padding(
+                      padding: EdgeInsets.all(TashilSpacing.lg),
+                      child: Center(child: DelayedLoadingIndicator()),
+                    );
+                  },
                 ),
         );
       },
