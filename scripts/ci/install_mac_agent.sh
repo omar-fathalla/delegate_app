@@ -25,6 +25,26 @@ if [[ "${1:-}" != "--remove" ]]; then
     git -C "$REPO" checkout --quiet --detach origin/dev
   fi
 fi
+# A clean checkout has no gitignored keys: local_ci.sh takes them from
+# ~/.tashil-ci-files (values are never printed). ProcessType below is Standard:
+# as Background, macOS throttled the Xcode build to 43 minutes.
+if [[ "${1:-}" != "--remove" ]]; then
+  FILES="$HOME/.tashil-ci-files"
+  mkdir -p "$FILES" && chmod 700 "$FILES"
+  keep() { # <file in a checkout> <name in $FILES> <text it must hold>
+    [[ -f "$FILES/$2" ]] && return 0
+    local d
+    while IFS= read -r d; do
+      if grep -q "$3" "$d/$1" 2>/dev/null; then
+        cp "$d/$1" "$FILES/$2" && chmod 600 "$FILES/$2"
+        return 0
+      fi
+    done < <(git -C "$MAIN" worktree list --porcelain | sed -n 's/^worktree //p')
+    echo "WARNING: no $1 found; put it at $FILES/$2 or the mac-gate build fails" >&2
+  }
+  keep ios/config/dev/GoogleService-Info.plist ios-dev-GoogleService-Info.plist tashil-dev
+  keep android/local.properties android-local.properties '^devMapsAndroidKey='
+fi
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
 if [[ "${1:-}" == "--remove" ]]; then
   rm -f "$PLIST"
@@ -54,7 +74,7 @@ cat >"$PLIST" <<PLIST
 	</dict>
 	<key>StartInterval</key><integer>600</integer>
 	<key>RunAtLoad</key><true/>
-	<key>ProcessType</key><string>Background</string>
+	<key>ProcessType</key><string>Standard</string>
 	<key>StandardOutPath</key><string>/Users/Shared/tashil-ci/state/mac_agent.stdout.log</string>
 	<key>StandardErrorPath</key><string>/Users/Shared/tashil-ci/state/mac_agent.stderr.log</string>
 </dict>
