@@ -7,21 +7,33 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../domain/entities/photo_geo.dart';
+import 'photo_stamp_map.dart';
 
-/// TAS-1149: the address of one spot, which needs the internet.
-///
-/// No map picture: the Google Maps Platform terms (3.2.3) do not allow map
-/// images to be stored or shared outside the maps SDK. The photo's details
-/// page draws a live map from the stored position instead.
+/// TAS-1149: what the internet knows about one spot: its address and a map
+/// picture of the streets around it. Either may still be missing.
 @immutable
 class PhotoStampPlace {
-  const PhotoStampPlace({required this.at, required this.address});
+  const PhotoStampPlace({required this.at, this.address, this.map});
 
-  /// The position the address was looked up for.
+  /// The position the place was looked up for.
   final PhotoGeo at;
-  final String address;
+  final String? address;
+  final PhotoStampMap? map;
 
-  /// Photos this close share the address.
+  /// This place with whatever [other] knows and it does not; the same object
+  /// when that is nothing.
+  PhotoStampPlace filledFrom(PhotoStampPlace other) {
+    final addsAddress = address == null && other.address != null;
+    final addsMap = map == null && other.map != null;
+    if (!addsAddress && !addsMap) return this;
+    return PhotoStampPlace(
+      at: at,
+      address: address ?? other.address,
+      map: map ?? other.map,
+    );
+  }
+
+  /// Photos this close share the place.
   static const double reuseMeters = 30;
 
   bool covers(PhotoGeo geo) =>
@@ -42,6 +54,7 @@ class PhotoLocationReader {
     AttendanceLocationFetcher? fetcher,
     Future<bool> Function()? ensurePermission,
     Future<List<Placemark>> Function(double lat, double lng)? lookUp,
+    PhotoStampMapLoader? maps,
     DateTime Function()? now,
   }) : _fetcher =
            fetcher ??
@@ -51,11 +64,13 @@ class PhotoLocationReader {
            ),
        _ensurePermission = ensurePermission,
        _lookUp = lookUp,
+       _maps = maps ?? PhotoStampMapLoader(),
        _now = now ?? DateTime.now;
 
   final AttendanceLocationFetcher _fetcher;
   final Future<bool> Function()? _ensurePermission;
   final Future<List<Placemark>> Function(double lat, double lng)? _lookUp;
+  final PhotoStampMapLoader _maps;
   final DateTime Function() _now;
 
   /// How long one good reading serves the next photos.
@@ -125,6 +140,9 @@ class PhotoLocationReader {
     }
     return p == LocationPermission.always || p == LocationPermission.whileInUse;
   }
+
+  /// The streets around [geo]; null when there is no map (offline).
+  Future<PhotoStampMap?> map(PhotoGeo geo) => _maps.load(geo);
 
   /// The address of [geo] from the phone's geocoder; null offline.
   Future<String?> address(PhotoGeo geo) async {

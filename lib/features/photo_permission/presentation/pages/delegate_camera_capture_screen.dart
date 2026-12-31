@@ -129,11 +129,12 @@ class _DelegateCameraCaptureScreenState
   List<File> get _capturedPhotos => [for (final s in _shots) s.stamped];
   bool _isStamping = false;
 
-  /// TAS-1149: the last position read, and the address around it.
+  /// TAS-1149: the last position read, and what is known about the places
+  /// the photos were taken at.
   late final PhotoLocationReader _location =
       widget.locationReader ?? PhotoLocationReader();
   PhotoGeo? _geo;
-  PhotoStampPlace? _place;
+  final List<PhotoStampPlace> _places = [];
   bool _locating = false;
 
   /// The photos are on their way: their files must not change any more.
@@ -157,22 +158,45 @@ class _DelegateCameraCaptureScreenState
     return geo;
   }
 
+  /// Looks up the address and the map, each on its own: the map may take much
+  /// longer.
   Future<void> _loadPlace(PhotoGeo geo) async {
-    if (_place?.covers(geo) ?? false) return;
-    final address = await _location.address(geo);
-    if (address == null || !mounted) return;
-    setState(() => _place = PhotoStampPlace(at: geo, address: address));
+    final known = _placeFor(geo);
+    await Future.wait([
+      if (known?.address == null)
+        _location
+            .address(geo)
+            .then((a) => _learn(PhotoStampPlace(at: geo, address: a))),
+      if (known?.map == null)
+        _location
+            .map(geo)
+            .then((m) => _learn(PhotoStampPlace(at: geo, map: m))),
+    ]);
+  }
+
+  void _learn(PhotoStampPlace found) {
+    if (!mounted || (found.address == null && found.map == null)) return;
+    final i = _places.indexWhere((p) => p.covers(found.at));
+    setState(() {
+      if (i < 0) {
+        _places.add(found);
+      } else {
+        _places[i] = _places[i].filledFrom(found);
+      }
+    });
     unawaited(_refreshStamps());
   }
 
-  /// The address for [geo], if it is known. A photo that [had] one keeps it.
+  /// What is known about [geo]. A photo keeps the address and map it [had]
+  /// and only gains what it lacks.
   PhotoStampPlace? _placeFor(PhotoGeo? geo, [PhotoStampPlace? had]) {
-    if (had != null || geo == null || !geo.isPrecise) return had;
-    final place = _place;
-    return place != null && place.covers(geo) ? place : null;
+    if (geo == null || !geo.isPrecise) return had;
+    final place = _places.where((p) => p.covers(geo)).firstOrNull;
+    if (place == null) return had;
+    return had?.filledFrom(place) ?? place;
   }
 
-  /// Stamps again the photos taken before the address arrived.
+  /// Stamps again the photos taken before the address or map arrived.
   Future<void> _refreshStamps() async {
     if (_isStamping || _sending || !mounted) return;
     await _restamp();
@@ -1153,7 +1177,7 @@ class _StampedShot {
   final bool timeTrusted;
 
   /// TAS-1149: where the photo was taken (null: no position) and the address
-  /// its stamp carries. Kept when it is stamped again.
+  /// and map its stamp carries. Kept when it is stamped again.
   final PhotoGeo? geo;
   final PhotoStampPlace? place;
   const _StampedShot(

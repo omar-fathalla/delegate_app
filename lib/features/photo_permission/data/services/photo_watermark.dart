@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:delegate_app/core/design/bidi.dart';
@@ -8,10 +9,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/photo_geo.dart';
 import 'photo_location_service.dart';
+import 'photo_stamp_map.dart';
 
 /// TAS-302: burns the branch name and the capture date/time into a field
 /// photo. TAS-1149: with the position (coordinates, altitude, accuracy), and
-/// the address when the phone was online.
+/// the address and a small map when the phone was online.
 ///
 /// The stamp is part of the JPEG pixels, so every place that shows, downloads
 /// or shares the uploaded file carries it, with no change on the viewer side.
@@ -126,8 +128,22 @@ class PhotoWatermark {
     '${_weekdays[capturedAt.weekday - 1]}  ${formatStamp(capturedAt)}',
   ];
 
+  static TextStyle _text(
+    Color color,
+    double size,
+    FontWeight weight, [
+    double height = 1.35,
+  ]) => TextStyle(
+    color: color,
+    fontFamily: 'Cairo', // bundled app font: same look on every phone
+    fontSize: size,
+    fontWeight: weight,
+    height: height,
+  );
+
   /// The stamp as a picture as wide as the photo: a dark rounded panel with
-  /// the text, and a red pin at its left end when there is a position.
+  /// the text and, at its left when there is a position, a small map with a
+  /// red pin (or the pin alone when there is no map).
   static Future<img.Image> _renderStrip({
     required int width,
     required String branchName,
@@ -139,22 +155,17 @@ class PhotoWatermark {
     final margin = base * 0.7;
     final padding = base * 0.7;
     final radius = Radius.circular(base * 0.5);
-    // A pin at the left end when there is a position.
-    final pinSpace = geo == null || geo.isMocked ? 0.0 : base * 2.7;
-    final maxTextWidth = width - (margin + padding) * 2 - pinSpace;
+    final hasPosition = geo != null && !geo.isMocked;
+    final map = hasPosition ? await _decodeMap(place?.map) : null;
+    final mapSide = base * 8;
+    // The map stands beside the panel, the pin alone inside it.
+    final panelLeft = map == null ? margin : margin + mapSide + base * 0.4;
+    final pinSpace = hasPosition && map == null ? base * 2.7 : 0.0;
+    final maxTextWidth = width - panelLeft - margin - padding * 2 - pinSpace;
 
     TextPainter painter(String text, FontWeight weight, double size) {
       return TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            color: Colors.white,
-            fontFamily: 'Cairo', // bundled app font: same look on every phone
-            fontSize: size,
-            fontWeight: weight,
-            height: 1.35,
-          ),
-        ),
+        text: TextSpan(text: text, style: _text(Colors.white, size, weight)),
         textDirection: TextDirection.rtl,
         textAlign: TextAlign.right,
         maxLines: 2,
@@ -173,7 +184,10 @@ class PhotoWatermark {
         painter(line, FontWeight.w500, base * 0.85),
     ];
     final textHeight = lines.fold<double>(0, (h, p) => h + p.height);
-    final panelHeight = textHeight + padding * 2;
+    final panelHeight = math.max(
+      textHeight + padding * 2,
+      map == null ? 0.0 : mapSide,
+    );
     final height = (panelHeight + margin).ceil();
 
     final recorder = ui.PictureRecorder();
@@ -181,12 +195,24 @@ class PhotoWatermark {
     final panel = Paint()..color = Colors.black.withValues(alpha: 0.6);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTRB(margin, 0, width - margin, panelHeight),
+        Rect.fromLTRB(panelLeft, 0, width - margin, panelHeight),
         radius,
       ),
       panel,
     );
-    if (geo != null && !geo.isMocked) {
+    if (map != null) {
+      _drawMap(
+        canvas,
+        map,
+        place!.map!.pixelOf(geo!),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(margin, 0, mapSide, panelHeight),
+          radius,
+        ),
+        base,
+      );
+      map.dispose();
+    } else if (hasPosition) {
       final pin = base * 3;
       _drawPin(
         canvas,
@@ -220,6 +246,80 @@ class PhotoWatermark {
     } finally {
       image.dispose();
     }
+  }
+
+  /// Null when there is no map or its file is damaged: the photo is still
+  /// stamped.
+  static Future<ui.Image?> _decodeMap(PhotoStampMap? map) async {
+    if (map == null) return null;
+    try {
+      final codec = await ui.instantiateImageCodec(map.bytes);
+      try {
+        final image = (await codec.getNextFrame()).image;
+        if (image.width == PhotoStampMap.width &&
+            image.height == PhotoStampMap.height) {
+          return image;
+        }
+        image.dispose();
+      } finally {
+        codec.dispose();
+      }
+    } catch (e) {
+      debugPrint('TAS-1149: unreadable map: ${e.runtimeType}');
+    }
+    return null;
+  }
+
+  /// Map pixels shown along the longer side of the map on the stamp.
+  static const double _mapPixels = 340;
+
+  /// The part of [map] around [at] in [box], with the pin on [at] and the
+  /// credit line the provider asks for.
+  static void _drawMap(
+    Canvas canvas,
+    ui.Image map,
+    Offset at,
+    RRect box,
+    double base,
+  ) {
+    final scale = _mapPixels / box.outerRect.longestSide;
+    final size = box.outerRect.size * scale;
+    final maxTop = map.height - PhotoStampMap.creditRows - size.height;
+    final source =
+        Offset(
+          (at.dx - size.width / 2).clamp(0.0, map.width - size.width),
+          (at.dy - size.height / 2).clamp(0.0, maxTop),
+        ) &
+        size;
+    final credit = TextPainter(
+      text: TextSpan(
+        text: PhotoStampMap.attribution,
+        style: _text(Colors.black, base * 0.38, FontWeight.w400, 1.2),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: box.width);
+    canvas
+      ..save()
+      ..clipRRect(box)
+      ..drawImageRect(
+        map,
+        source,
+        box.outerRect,
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    _drawPin(
+      canvas,
+      box.outerRect.topLeft + (at - source.topLeft) / scale,
+      base * 2,
+    );
+    final creditTop = box.bottom - credit.height;
+    canvas.drawRect(
+      Rect.fromLTRB(box.left, creditTop, box.right, box.bottom),
+      Paint()..color = Colors.white.withValues(alpha: 0.8),
+    );
+    credit.paint(canvas, Offset(box.left + base * 0.3, creditTop));
+    canvas.restore();
+    credit.dispose();
   }
 
   /// A red map pin whose tip is on [tip].

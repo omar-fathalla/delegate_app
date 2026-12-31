@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
 import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/features/photo_permission/data/services/photo_location_service.dart';
+import 'package:delegate_app/features/photo_permission/data/services/photo_stamp_map.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_geo.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
@@ -108,6 +110,11 @@ class _FakeLocation extends PhotoLocationReader {
 
   @override
   Future<String?> address(PhotoGeo geo) => addressReady.future;
+
+  final mapReady = Completer<PhotoStampMap?>();
+
+  @override
+  Future<PhotoStampMap?> map(PhotoGeo geo) => mapReady.future;
 }
 
 void main() {
@@ -217,6 +224,29 @@ void main() {
     await t.pumpAndSettle();
     expect(stamps, hasLength(2));
     expect(stamps.last.place?.address, 'Fake Street');
+    expect((await send(t)).file.path, 'seed-fake-shot_2.jpg');
+  });
+
+  testWidgets('a map that arrives after the address is added to it', (t) async {
+    final map = PhotoStampMap(
+      bytes: Uint8List(0),
+      latitude: 30.1,
+      longitude: 31.2,
+    );
+    final location = _FakeLocation(here);
+    location.addressReady.complete('Fake Street');
+    await open(t, location);
+    await t.tap(find.byKey(const Key('capture_first_photo')));
+    await t.pumpAndSettle();
+    expect(stamps.single.place?.address, 'Fake Street');
+    expect(stamps.single.place?.map, isNull);
+
+    location.mapReady.complete(map);
+    await t.pumpAndSettle();
+    expect(stamps, hasLength(2));
+    expect(stamps.last.place?.address, 'Fake Street');
+    expect(stamps.last.place?.map, same(map));
+    expect(stamps.last.at, stamps.first.at);
     expect((await send(t)).file.path, 'seed-fake-shot_2.jpg');
   });
 
