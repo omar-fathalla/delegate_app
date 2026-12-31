@@ -32,14 +32,21 @@ class FathallaReceiptCodes {
   }
 
   /// Reserves [codes] for [requestId] in one transaction, all or none. A code
-  /// this request already holds (an earlier try) stays its own.
+  /// this request already holds (an earlier try) stays its own, and so does
+  /// one of [delegateUid], the delegate the request is about.
   /// Throws [receiptCodeUsedFailure] or [receiptCheckFailedFailure].
   Future<void> reserve(
     List<String> codes, {
     required String requestId,
     required Map<String, dynamic> owner,
+    String delegateUid = '',
   }) async {
     if (codes.isEmpty) return;
+    bool taken(Map<String, dynamic>? data) => receiptCodeTakenByOther(
+      data,
+      requestId: requestId,
+      delegateUid: delegateUid,
+    );
     try {
       await _db.runTransaction((tx) async {
         final free = <String>[];
@@ -47,7 +54,7 @@ class FathallaReceiptCodes {
           final snap = await tx.get(_ref(code));
           if (!snap.exists) {
             free.add(code);
-          } else if (!receiptCodeHeldBy(snap.data(), requestId)) {
+          } else if (taken(snap.data())) {
             throw receiptCodeUsedFailure;
           }
         }
@@ -75,7 +82,7 @@ class FathallaReceiptCodes {
             code,
           ).get(const GetOptions(source: Source.server));
           if (!snap.exists) continue;
-          if (!receiptCodeHeldBy(snap.data(), requestId)) {
+          if (taken(snap.data())) {
             throw receiptCodeUsedFailure;
           }
           ours++;
@@ -102,6 +109,19 @@ class FathallaReceiptCodes {
       } catch (e) {
         debugPrint('TAS-1190 receipt code not released: $e');
       }
+    }
+  }
+
+  /// Gives back every code [requestId] still holds as `reserved`. Never throws.
+  Future<void> releaseAll(String requestId) async {
+    try {
+      final held = await _db
+          .collection('used_receipt_codes')
+          .where('requestId', isEqualTo: requestId)
+          .get();
+      await release([for (final d in held.docs) d.id], requestId);
+    } catch (e) {
+      debugPrint('TAS-1191 receipt codes not released: $e');
     }
   }
 }

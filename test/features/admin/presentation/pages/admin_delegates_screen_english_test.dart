@@ -9,6 +9,8 @@ import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_ev
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_state.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/fathalla_requests/data/fathalla_followup_repository.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_delegate_requests.dart';
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
@@ -16,6 +18,7 @@ import 'package:firebase_core/firebase_core.dart';
 // Transitive test helper of firebase_core (fake Firebase app, no network).
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -143,6 +146,10 @@ void main() {
   });
 
   setUp(() {
+    // TAS-1191: no base chain here, so edit and delete open the general way.
+    FathallaDelegate.debugRepository = () =>
+        FathallaFollowupRepository(firestore: FakeFirebaseFirestore());
+    addTearDown(() => FathallaDelegate.debugRepository = null);
     bloc = _FakeBloc();
     whenListen(
       bloc,

@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_delegate_requests.dart';
+import 'package:delegate_app/features/fathalla_requests/domain/fathalla_request.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
@@ -446,7 +448,13 @@ class _ProfileBody extends StatelessWidget {
         ),
         if (_canRequestDelete(context, delegate)) ...[
           const SizedBox(height: 20),
-          _buildDeleteRequestSection(context),
+          // TAS-1191: a delegate with papers at the base chain gets all its
+          // requests there instead.
+          FathallaDelegateSection(
+            supervisor: _viewer(context)!,
+            delegateUid: delegate.uid,
+            general: _buildDeleteRequestSection(context),
+          ),
         ] else if (_canDeleteDelegate(context, delegate)) ...[
           const SizedBox(height: 20),
           _buildDeleteDelegateSection(context, l10n),
@@ -475,10 +483,16 @@ class _ProfileBody extends StatelessWidget {
   Future<void> _openDeleteRequest(BuildContext context) async {
     final viewer = _viewer(context);
     if (viewer == null) return;
-    await DeleteDelegateRequestSheet.show(
+    await openDelegateRequest(
       context,
-      delegate: delegate,
       supervisor: viewer,
+      delegateUid: delegate.uid,
+      action: FathallaAction.delete,
+      general: () => DeleteDelegateRequestSheet.show(
+        context,
+        delegate: delegate,
+        supervisor: viewer,
+      ),
     );
   }
 

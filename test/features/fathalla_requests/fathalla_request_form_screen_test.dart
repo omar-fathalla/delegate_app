@@ -10,7 +10,7 @@ import 'package:delegate_app/features/fathalla_requests/data/fathalla_draft_stor
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_repository.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
 import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_request_form_screen.dart';
-import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_paper_picker.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
@@ -20,39 +20,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fathalla_test_data.dart';
-
-final _supervisor = Delegate(
-  uid: 'sup',
-  firstName: 'Fake',
-  middleName: '',
-  lastName: 'Supervisor',
-  fullName: 'Fake Supervisor',
-  nationalityID: '',
-  motherName: '',
-  city: '',
-  phoneNumber: '01000000000',
-  gender: DelegateGender.male,
-  position: DelegatePosition.supervisor,
-  birthDate: DateTime(1990),
-  organizationUID: 'other',
-  organizationName: 'Fake Org',
-  companyUID: 'co1',
-  companyName: 'Fake Co',
-  status: DelegateStatus.approved,
-  delegatePublicId: '',
-  allReceiptCodes: const [],
-  createdAt: DateTime(2026),
-  createdBy: 'test',
-  hasPendingUpdate: false,
-  isDeductedFromCompany: false,
-  isPrinted: false,
-  isProfileComplete: true,
-  numberOfDocuments: 0,
-  paymentAmount: 0,
-  version: 1,
-  documents: const [],
-  role: UserRole.admin,
-);
 
 const _next = ValueKey('fathalla_next');
 
@@ -120,7 +87,7 @@ void main() {
                 context,
                 MaterialPageRoute(
                   builder: (_) => FathallaRequestFormScreen(
-                    supervisor: _supervisor,
+                    supervisor: fakeSupervisor,
                     chain: const BaseChain(uid: 'base', name: 'Fathalla Fake'),
                     draftStore: draft,
                     picker: picker,

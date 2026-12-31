@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:delegate_app/features/fathalla_requests/data/fathalla_followup_repository.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
@@ -130,6 +131,9 @@ class _AdminMainScreenState extends State<AdminMainScreen>
   // tabs (one is a kept widget, the other a pushed route).
   final ValueNotifier<int> _pendingLeaves = ValueNotifier(0);
   final ValueNotifier<int> _pendingSubscriptions = ValueNotifier(0);
+
+  /// TAS-1191: requests the base chain's admin sent back to the company.
+  final ValueNotifier<int> _pendingFathalla = ValueNotifier(0);
   final ValueNotifier<int> _pendingUnbinds = ValueNotifier(0);
 
   /// The open tab of the supervisor's «الطلبات».
@@ -306,6 +310,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
             section: _requestsSection,
             pendingLeaves: _pendingLeaves,
             pendingSubscriptions: _pendingSubscriptions,
+            pendingFathalla: _pendingFathalla,
           )
         else
           HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
@@ -337,6 +342,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     }
     _pendingLeaves.dispose();
     _pendingSubscriptions.dispose();
+    _pendingFathalla.dispose();
     _pendingUnbinds.dispose();
     _requestsSection.dispose();
     _attendanceSection.dispose();
@@ -364,6 +370,20 @@ class _AdminMainScreenState extends State<AdminMainScreen>
     .map((s) => s.docs.where((d) => shownToScopedStaff(d.data())).length);
   }
 
+  /// TAS-1191: counts what waits for the supervisor, not what waits for the
+  /// base chain's admin.
+  Stream<int> _fathallaToFix() async* {
+    final override = AdminMainScreen.debugPendingCounts;
+    if (override != null) {
+      yield* override('fathalla_requests');
+      return;
+    }
+    final repo = FathallaFollowupRepository();
+    final chain = await repo.baseChain();
+    if (chain == null) return;
+    yield* repo.watchActionRequired(chain.uid, widget.delegate.companyUID);
+  }
+
   void _listenSupervisorBadges() {
     if (!usesSupervisorDrawer(widget.delegate) ||
         widget.delegate.companyUID.isEmpty) {
@@ -385,6 +405,11 @@ class _AdminMainScreenState extends State<AdminMainScreen>
           _pendingCount('device_unbind_requests').listen((n) {
             if (mounted) setState(() => _pendingUnbinds.value = n);
           }, onError: (Object _) {}),
+        )
+        ..add(
+          _fathallaToFix().listen((n) {
+            if (mounted) setState(() => _pendingFathalla.value = n);
+          }, onError: (Object _) {}),
         );
     } catch (_) {
       // No Firebase (widget tests without an override): no counts.
@@ -403,6 +428,7 @@ class _AdminMainScreenState extends State<AdminMainScreen>
       l10n,
       pendingLeaves: _pendingLeaves.value,
       pendingSubscriptions: _pendingSubscriptions.value,
+      pendingFathalla: _pendingFathalla.value,
     );
     final entries = companySupervisorMenuEntries(
       delegate: delegate,

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_docs.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_repository.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
 /// Fake data only (TAS-1190). Matches test/fixtures/fathalla_create_request.json.
@@ -29,6 +30,39 @@ const fakeContext = FathallaRequestContext(
   companyType: 'Product',
   staffUid: 'sup',
   staffName: 'Fake Supervisor',
+);
+
+final fakeSupervisor = Delegate(
+  uid: 'sup',
+  firstName: 'Fake',
+  middleName: '',
+  lastName: 'Supervisor',
+  fullName: 'Fake Supervisor',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000000',
+  gender: DelegateGender.male,
+  position: DelegatePosition.supervisor,
+  birthDate: DateTime(1990),
+  organizationUID: 'other',
+  organizationName: 'Fake Org',
+  companyUID: 'co1',
+  companyName: 'Fake Co',
+  status: DelegateStatus.approved,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'test',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.admin,
 );
 
 FathallaPaperFile fakeFile(String name, {bool second = false}) =>
@@ -65,7 +99,8 @@ class FakeFileStore implements FathallaFileStore {
     await onUpload?.call();
     if (failOn != null && path.contains(failOn!)) throw StateError('offline');
     stored[path] = type;
-    return 'https://fake/${path.split('/')[6]}';
+    // staging/requests/{id}/{key}/… or …/delegates/{uid}/{key}/…
+    return 'https://fake/${path.split('/')[path.startsWith('staging/') ? 3 : 6]}';
   }
 
   @override

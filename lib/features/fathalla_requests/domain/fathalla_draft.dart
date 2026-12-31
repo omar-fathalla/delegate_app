@@ -65,17 +65,13 @@ String fathallaFileExtension(String name) {
 
 enum FathallaFileProblem { type, size, empty }
 
-/// Why [name] with [bytes] cannot be used for [paper], or null.
-FathallaFileProblem? fathallaFileProblem(
-  FathallaPaper paper,
-  String name,
-  int bytes,
-) {
+/// Why [name] with [bytes] cannot be used where [maxMb] is the limit, or null.
+FathallaFileProblem? fathallaFileProblem(int maxMb, String name, int bytes) {
   if (!kFathallaPaperExtensions.contains(fathallaFileExtension(name))) {
     return FathallaFileProblem.type;
   }
   if (bytes <= 0) return FathallaFileProblem.empty;
-  if (bytes > paper.maxMb * 1024 * 1024) return FathallaFileProblem.size;
+  if (bytes > maxMb * 1024 * 1024) return FathallaFileProblem.size;
   return null;
 }
 

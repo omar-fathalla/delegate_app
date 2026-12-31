@@ -14023,4 +14023,234 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fatReviewDeducted => 'خصم من الشركة';
+
+  @override
+  String get fatTab => 'فتح الله';
+
+  @override
+  String get fatSearch => 'بحث باسم المندوب أو كوده';
+
+  @override
+  String fatFilterAll(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String fatFilterFix(int count) {
+    return 'مطلوب تعديل ($count)';
+  }
+
+  @override
+  String fatFilterPending(int count) {
+    return 'قيد المراجعة ($count)';
+  }
+
+  @override
+  String get fatStatusPending => 'قيد المراجعة';
+
+  @override
+  String get fatStatusFix => 'مطلوب تعديل';
+
+  @override
+  String get fatStatusApproved => 'اتوافق عليه';
+
+  @override
+  String get fatStatusRejected => 'مرفوض';
+
+  @override
+  String get fatStatusCancelled => 'ملغي';
+
+  @override
+  String get fatStatusOther => 'حالة تانية';
+
+  @override
+  String get fatActionCreate => 'مندوب جديد';
+
+  @override
+  String get fatActionUpdate => 'تعديل بيانات أو ورق';
+
+  @override
+  String get fatActionSuspend => 'إيقاف مندوب';
+
+  @override
+  String get fatActionActivate => 'تفعيل مندوب';
+
+  @override
+  String get fatActionDelete => 'حذف مندوب';
+
+  @override
+  String get fatActionNewCard => 'كارنيه جديد';
+
+  @override
+  String get fatActionLostCard => 'بدل فاقد';
+
+  @override
+  String get fatActionOther => 'طلب';
+
+  @override
+  String fatAdminReason(String reason) {
+    return 'الأدمن: $reason';
+  }
+
+  @override
+  String get fatFixAndResend => 'عدّل وابعت تاني';
+
+  @override
+  String get fatNoRequests => 'مفيش طلبات عند فتح الله';
+
+  @override
+  String get fatNoRequestsHint =>
+      'الطلبات اللي تبعتها لأدمن فتح الله هتظهر هنا.';
+
+  @override
+  String get fatNoMatches => 'مفيش طلبات بالبحث ده';
+
+  @override
+  String get fatLoadFailed =>
+      'ماقدرناش نحمّل الطلبات. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get fatCancelRequest => 'إلغاء الطلب';
+
+  @override
+  String get fatCancelTitle => 'تلغي الطلب؟';
+
+  @override
+  String get fatCancelBody => 'أدمن فتح الله مش هيشوف الطلب ده تاني.';
+
+  @override
+  String get fatCancelCreateBody =>
+      'المندوب وورقه هيتشالوا من فتح الله، ولازم تقدّمه من الأول لو احتجته.';
+
+  @override
+  String get fatKeepRequest => 'سيبه';
+
+  @override
+  String get fatCancelled => 'الطلب اتلغى';
+
+  @override
+  String get fatEditTitle => 'تعديل الطلب';
+
+  @override
+  String get fatUpdateTitle => 'تعديل بيانات أو ورق';
+
+  @override
+  String get fatAdminAsked => 'أدمن فتح الله طلب تعديل';
+
+  @override
+  String get fatNeedsChange => 'محتاج يتغيّر';
+
+  @override
+  String get fatOtherPapers => 'باقي الورق';
+
+  @override
+  String get fatAllPapers => 'الورق';
+
+  @override
+  String get fatEditInfo => 'تعديل البيانات';
+
+  @override
+  String get fatPaperStored => 'موجود عند فتح الله';
+
+  @override
+  String fatPaperRefused(String reason) {
+    return 'مرفوض: $reason';
+  }
+
+  @override
+  String get fatPaperRefusedNoReason => 'الأدمن رفض الورقة دي';
+
+  @override
+  String get fatPaperNeedsNew => 'ارفع ملف جديد للورقة دي';
+
+  @override
+  String fatChangeFor(String paper) {
+    return 'تغيير $paper';
+  }
+
+  @override
+  String get fatResend => 'إعادة الإرسال';
+
+  @override
+  String get fatNothingChanged => 'لسه ماغيرتش حاجة';
+
+  @override
+  String get fatResent => 'الطلب رجع لأدمن فتح الله';
+
+  @override
+  String get fatLostTitle => 'بدل فاقد';
+
+  @override
+  String get fatLostReceipt => 'إيصال بدل الفاقد';
+
+  @override
+  String get fatDelegateSection => 'طلبات لأدمن فتح الله';
+
+  @override
+  String get fatDelegateSectionHint => 'بتتنفذ بعد موافقة أدمن فتح الله';
+
+  @override
+  String get fatDoUpdate => 'تعديل البيانات أو الورق';
+
+  @override
+  String get fatDoNewCard => 'كارنيه جديد';
+
+  @override
+  String get fatDoLostCard => 'بدل فاقد';
+
+  @override
+  String get fatDoSuspend => 'إيقاف المندوب';
+
+  @override
+  String get fatDoActivate => 'تفعيل المندوب';
+
+  @override
+  String get fatDoDelete => 'حذف المندوب';
+
+  @override
+  String get fatAskNewCard => 'تطلب كارنيه جديد؟';
+
+  @override
+  String get fatAskSuspend => 'تطلب إيقاف المندوب؟';
+
+  @override
+  String get fatAskActivate => 'تطلب تفعيل المندوب؟';
+
+  @override
+  String get fatAskDelete => 'تطلب حذف المندوب؟';
+
+  @override
+  String get fatAskBody =>
+      'الطلب هيروح لأدمن فتح الله، ومش هيتنفذ غير بموافقته.';
+
+  @override
+  String get fatAskDeleteBody =>
+      'بعد موافقة أدمن فتح الله المندوب بيتحذف من فتح الله بس. لو مسجل في سلاسل تانية بيفضل فيها.';
+
+  @override
+  String get fatReasonOptional => 'السبب (اختياري)';
+
+  @override
+  String fatOpenRequestNote(String action, String status) {
+    return 'فيه طلب مفتوح: $action · $status';
+  }
+
+  @override
+  String get fatOpenRequest =>
+      'فيه طلب مفتوح للمندوب ده. تابعه من «الطلبات»، تاب «فتح الله».';
+
+  @override
+  String get fatRequestClosed => 'الطلب ده الأدمن خلّص فيه أو اتلغى.';
+
+  @override
+  String get fatNoAccess =>
+      'حسابك مالوش صلاحية على طلبات الشركة عند فتح الله. كلّم أدمن فتح الله يراجع حسابك.';
+
+  @override
+  String get fatFollowupUnconfirmed =>
+      'النت قطع وإحنا بنبعت. بص على الطلب في تاب «فتح الله» قبل ما تبعت تاني.';
+
+  @override
+  String get fatFollowupMaintenance =>
+      'فتح الله واقفة مؤقتاً للصيانة. جرّب بعدين.';
 }

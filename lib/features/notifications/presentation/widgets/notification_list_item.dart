@@ -451,6 +451,12 @@ class _NotificationListItemState extends State<NotificationListItem> {
         return Icons.event_available_rounded;
       case 'subscription_rejected':
         return Icons.person_off_rounded;
+      case 'fathalla_request_approved':
+        return Icons.how_to_reg_rounded;
+      case 'fathalla_request_rejected':
+        return Icons.person_off_rounded;
+      case 'fathalla_request_changes':
+        return Icons.feedback_rounded;
       case 'leave_approved':
         return Icons.event_available_rounded;
       case 'leave_rejected':
@@ -533,6 +539,8 @@ _Kind _kindOf(BuildContext context, String type, AppLocalizations l10n) {
     // Needs attention: something against the delegate or refused.
     case 'penalty':
     case 'leave_rejected':
+    case 'fathalla_request_rejected':
+    case 'fathalla_request_changes':
     case 'subscription_rejected':
     case 'device_unbind_rejected':
     case 'geofence_violation':
@@ -546,6 +554,7 @@ _Kind _kindOf(BuildContext context, String type, AppLocalizations l10n) {
       );
     // Done in the delegate's favour.
     case 'leave_approved':
+    case 'fathalla_request_approved':
     case 'subscription_approved':
     case 'wallet_payout':
     case 'wallet_allocation':

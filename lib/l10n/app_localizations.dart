@@ -23674,6 +23674,420 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Charged to the company'**
   String get fatReviewDeducted;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla'**
+  String get fatTab;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or code'**
+  String get fatSearch;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String fatFilterAll(int count);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Changes needed ({count})'**
+  String fatFilterFix(int count);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'In review ({count})'**
+  String fatFilterPending(int count);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'In review'**
+  String get fatStatusPending;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Changes needed'**
+  String get fatStatusFix;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get fatStatusApproved;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get fatStatusRejected;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get fatStatusCancelled;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Other status'**
+  String get fatStatusOther;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'New delegate'**
+  String get fatActionCreate;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Change of details or papers'**
+  String get fatActionUpdate;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend delegate'**
+  String get fatActionSuspend;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Reactivate delegate'**
+  String get fatActionActivate;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Remove delegate'**
+  String get fatActionDelete;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'New card'**
+  String get fatActionNewCard;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement card'**
+  String get fatActionLostCard;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get fatActionOther;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Admin: {reason}'**
+  String fatAdminReason(String reason);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Fix and resend'**
+  String get fatFixAndResend;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'No requests at Fathalla'**
+  String get fatNoRequests;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Requests you send to the Fathalla admin appear here.'**
+  String get fatNoRequestsHint;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'No requests match'**
+  String get fatNoMatches;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the requests. Check the connection and try again.'**
+  String get fatLoadFailed;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request'**
+  String get fatCancelRequest;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this request?'**
+  String get fatCancelTitle;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The Fathalla admin will no longer see this request.'**
+  String get fatCancelBody;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate and the papers are removed from Fathalla. You would have to apply again.'**
+  String get fatCancelCreateBody;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get fatKeepRequest;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Request cancelled'**
+  String get fatCancelled;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Edit request'**
+  String get fatEditTitle;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Change details or papers'**
+  String get fatUpdateTitle;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The Fathalla admin asked for changes'**
+  String get fatAdminAsked;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a change'**
+  String get fatNeedsChange;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Other papers'**
+  String get fatOtherPapers;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Papers'**
+  String get fatAllPapers;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Edit details'**
+  String get fatEditInfo;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'On file at Fathalla'**
+  String get fatPaperStored;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Refused: {reason}'**
+  String fatPaperRefused(String reason);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The admin refused this paper'**
+  String get fatPaperRefusedNoReason;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a new file for this paper'**
+  String get fatPaperNeedsNew;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Change {paper}'**
+  String fatChangeFor(String paper);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get fatResend;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed yet'**
+  String get fatNothingChanged;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The request is back with the Fathalla admin'**
+  String get fatResent;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement card'**
+  String get fatLostTitle;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement card receipt'**
+  String get fatLostReceipt;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Requests to the Fathalla admin'**
+  String get fatDelegateSection;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'They take effect after the Fathalla admin approves'**
+  String get fatDelegateSectionHint;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Change details or papers'**
+  String get fatDoUpdate;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'New card'**
+  String get fatDoNewCard;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement card'**
+  String get fatDoLostCard;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend delegate'**
+  String get fatDoSuspend;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Reactivate delegate'**
+  String get fatDoActivate;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Remove delegate'**
+  String get fatDoDelete;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a new card?'**
+  String get fatAskNewCard;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to suspend the delegate?'**
+  String get fatAskSuspend;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to reactivate the delegate?'**
+  String get fatAskActivate;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to remove the delegate?'**
+  String get fatAskDelete;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The request goes to the Fathalla admin and takes effect only after approval.'**
+  String get fatAskBody;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'After the Fathalla admin approves, the delegate is removed from Fathalla only and stays in any other chain.'**
+  String get fatAskDeleteBody;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get fatReasonOptional;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Open request: {action} · {status}'**
+  String fatOpenRequestNote(String action, String status);
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate already has an open request. Follow it in Requests, on the Fathalla tab.'**
+  String get fatOpenRequest;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'This request was already decided or cancelled.'**
+  String get fatRequestClosed;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has no access to the company\'s Fathalla requests. Ask the Fathalla admin to check it.'**
+  String get fatNoAccess;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'The connection dropped while sending. Check the request on the Fathalla tab before sending again.'**
+  String get fatFollowupUnconfirmed;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla is closed for maintenance. Try again later.'**
+  String get fatFollowupMaintenance;
 }
 
 class _AppLocalizationsDelegate
