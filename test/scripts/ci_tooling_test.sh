@@ -296,4 +296,37 @@ mg_run 'lib/features/hr/a.dart\n' '1\nlib/core/x.dart\n' || true
 [[ -s "$mg_dir/edit" ]] && fail "a feature PR joined the merge queue"
 rm -rf "$mg_dir"
 
+# TAS-1142: the Mac agent moves its own clean detached checkout to origin/dev and
+# runs the new version; a branch or local changes stay; a red gate is recorded.
+ma="$tmp/mac-agent"; mkdir -p "$ma/state"
+ma_git() { git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -C "$@"; }
+git init -q -b dev "$ma/origin"
+mkdir -p "$ma/origin/scripts/ci"
+cp scripts/ci/mac_agent.sh "$ma/origin/scripts/ci/"
+printf 'echo "old $*" >>"$MA_OUT"\n' >"$ma/origin/scripts/local_ci.sh"
+ma_git "$ma/origin" add -A; ma_git "$ma/origin" commit -qm one
+git clone -q "$ma/origin" "$ma/repo"
+git -C "$ma/repo" checkout -q --detach origin/dev
+printf 'echo "new" >>"$MA_OUT"; exit "${MA_RC:-0}"\n' >"$ma/origin/scripts/local_ci.sh"
+ma_git "$ma/origin" commit -qam two
+ma_run() { MA_OUT="$ma/out" TASHIL_CI_REPO="$ma/repo" TASHIL_CI_STATE="$ma/state" MAC_AGENT_ONLY=gate \
+  bash "$ma/repo/scripts/ci/mac_agent.sh" >/dev/null 2>&1; }
+MA_RC=1 ma_run
+[[ "$(cat "$ma/out")" == new ]] || fail "mac_agent ran the old checkout: $(cat "$ma/out")"
+ma_two="$(git -C "$ma/origin" rev-parse HEAD)"
+[[ "$(git -C "$ma/repo" rev-parse HEAD)" == "$ma_two" ]] || fail "mac_agent did not update itself"
+[[ "$(cut -d' ' -f1,2,4 "$ma/state/mac-gate-red")" == "1 $ma_two $ma_two" ]] || fail "a red mac-gate was not recorded"
+ma_git "$ma/origin" commit -q --allow-empty -m three
+MA_RC=1 ma_run
+[[ "$(cut -d' ' -f1,2 "$ma/state/mac-gate-red")" == "2 $ma_two" ]] || fail "red mac-gate count is wrong"
+ma_git "$ma/origin" commit -q --allow-empty -m four
+ma_run
+[[ ! -e "$ma/state/mac-gate-red" ]] || fail "a green mac-gate did not clear the notice"
+ma_git "$ma/origin" commit -q --allow-empty -m five
+echo '# local' >>"$ma/repo/scripts/local_ci.sh"
+ma_before="$(git -C "$ma/repo" rev-parse HEAD)"
+ma_run
+[[ "$(git -C "$ma/repo" rev-parse HEAD)" == "$ma_before" ]] || fail "mac_agent moved a checkout with local changes"
+grep -q '^# local' "$ma/repo/scripts/local_ci.sh" || fail "mac_agent dropped local changes"
+
 echo "OK test/scripts/ci_tooling_test.sh"

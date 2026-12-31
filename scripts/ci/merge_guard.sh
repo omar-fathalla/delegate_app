@@ -44,6 +44,14 @@ read -r sha base state draft < <(gh pr view "$PR" -R "$GH_REPO" --json headRefOi
 [[ "$draft" == false ]] || { echo "PR #$PR is a draft" >&2; exit 1; }
 echo "PR #$PR -> $base @ ${sha:0:8}"
 
+# TAS-1142: the iPhone journeys run after the merge, on this Mac only, so a red
+# mac-gate went unseen for ten days. A notice, never a block: it is about dev.
+mac_red="${TASHIL_CI_STATE:-/Users/Shared/tashil-ci/state}/mac-gate-red"
+if [[ "$base" == dev && -f "$mac_red" ]]; then
+  read -r red_n red_first red_since red_last <"$mac_red" || true
+  echo "  NOTICE           mac-gate (iPhone journeys) is failing on dev: ${red_n:-?} in a row since ${red_since:-?} (first ${red_first:0:8}, last ${red_last:0:8}; /tmp/local-ci.noindex/${red_last:-}/SUMMARY.md)" >&2
+fi
+
 checks="$(gh api "repos/${GH_REPO}/commits/${sha}/check-runs?per_page=100" \
   -q '.check_runs[] | "\(.name)|\(.status)|\(.conclusion)"')"
 statuses="$(gh api "repos/${GH_REPO}/commits/${sha}/status" -q '.statuses[] | "\(.context)|\(.state)"')"
