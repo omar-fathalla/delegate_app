@@ -22972,6 +22972,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Promotion marketing staff'**
   String get ctPromotionMarketer;
+
+  /// No description provided for @salaryEstimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get salaryEstimated;
+
+  /// No description provided for @salaryEstimateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an estimate. HR sets the final amount at the end of the month'**
+  String get salaryEstimateNote;
+
+  /// No description provided for @salaryPreviousMonthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate, it may differ from what was paid'**
+  String get salaryPreviousMonthNote;
+
+  /// No description provided for @salaryLoadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s not you. Try again in a minute'**
+  String get salaryLoadFailedBody;
+
+  /// No description provided for @salaryExpectedNet.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected net pay'**
+  String get salaryExpectedNet;
+
+  /// No description provided for @salaryAttendedDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days worked'**
+  String get salaryAttendedDays;
+
+  /// No description provided for @salaryWorkHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours worked'**
+  String get salaryWorkHours;
+
+  /// No description provided for @salaryPaidLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid leave'**
+  String get salaryPaidLeave;
+
+  /// No description provided for @salaryUnpaidLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid leave'**
+  String get salaryUnpaidLeave;
+
+  /// No description provided for @salaryAbsence.
+  ///
+  /// In en, this message translates to:
+  /// **'Absence'**
+  String get salaryAbsence;
+
+  /// No description provided for @salaryPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties to be deducted'**
+  String get salaryPenalties;
+
+  /// TAS-1147: «مرتبي» screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String salaryDays(int count);
+
+  /// TAS-1147: «مرتبي» screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day has no check-out, so its hours are not counted until HR records them. Talk to your supervisor} other{{count} days have no check-out, so their hours are not counted until HR records them. Talk to your supervisor}}'**
+  String salaryForgottenDays(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -13736,4 +13736,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ctPromotionMarketer => 'Promotion marketing staff';
+
+  @override
+  String get salaryEstimated => 'Estimate';
+
+  @override
+  String get salaryEstimateNote =>
+      'This is an estimate. HR sets the final amount at the end of the month';
+
+  @override
+  String get salaryPreviousMonthNote =>
+      'Estimate, it may differ from what was paid';
+
+  @override
+  String get salaryLoadFailedBody => 'It\'s not you. Try again in a minute';
+
+  @override
+  String get salaryExpectedNet => 'Expected net pay';
+
+  @override
+  String get salaryAttendedDays => 'Days worked';
+
+  @override
+  String get salaryWorkHours => 'Hours worked';
+
+  @override
+  String get salaryPaidLeave => 'Paid leave';
+
+  @override
+  String get salaryUnpaidLeave => 'Unpaid leave';
+
+  @override
+  String get salaryAbsence => 'Absence';
+
+  @override
+  String get salaryPenalties => 'Penalties to be deducted';
+
+  @override
+  String salaryDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String salaryForgottenDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count days have no check-out, so their hours are not counted until HR records them. Talk to your supervisor',
+      one:
+          '1 day has no check-out, so its hours are not counted until HR records them. Talk to your supervisor',
+    );
+    return '$_temp0';
+  }
 }

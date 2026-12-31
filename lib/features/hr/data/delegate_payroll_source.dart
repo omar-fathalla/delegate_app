@@ -4,6 +4,7 @@ import 'package:delegate_app/features/attendance/domain/attendance_session_pairi
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/data/models/company_payroll_config_model.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -15,10 +16,14 @@ class DelegatePayrollEstimate {
   const DelegatePayrollEstimate({
     required this.current,
     required this.previous,
+    this.currency = PayrollCurrency.egp,
   });
 
   final DelegatePayrollItem current;
   final DelegatePayrollItem previous;
+
+  /// The company's payroll currency (TAS-1147).
+  final PayrollCurrency currency;
 }
 
 /// TAS-366: reads only the delegate's own documents (the rules allow
@@ -100,6 +105,7 @@ class DelegatePayrollSource {
     return DelegatePayrollEstimate(
       current: month(currentMonth),
       previous: month(previousMonth),
+      currency: config.currency,
     );
   }
 
