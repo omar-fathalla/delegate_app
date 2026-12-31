@@ -1,4 +1,4 @@
-// TAS-1177, TAS-1178, TAS-1179: what a branch marketing account and the
+// TAS-1177, TAS-1178, TAS-1179, TAS-1183: what a branch marketing account and the
 // branches marketing manager see of other companies, chains and secrets.
 import 'package:bloc_test/bloc_test.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
@@ -6,6 +6,7 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.d
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/admin_create_penalty_page.dart';
+import 'package:delegate_app/features/penalties/presentation/pages/admin_penalties_list_page.dart';
 import 'package:delegate_app/features/penalties/presentation/pages/company_penalties_settings_page.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_visibility.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -113,6 +114,31 @@ void main() {
     expect(find.text('فرع أ'), findsOneWidget);
     expect(find.text('فرع ب'), findsNothing);
   });
+
+  // TAS-1183: the staff page has its own loader.
+  for (final (role, seesOther) in [
+    (UserRole.hr, false),
+    (UserRole.admin, false),
+    (UserRole.organizationAdmin, false),
+    (UserRole.superAdmin, true),
+    (UserRole.technicalSupport, true),
+  ]) {
+    testWidgets('staff page as ${role.name}: other chains shown = $seesOther', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        AdminPenaltiesListPage(
+          adminDelegate: _user(role, company: 'co-1'),
+          firestore: db,
+        ),
+      );
+      await tester.tap(find.text('جميع الفروع (الكل)').first);
+      await tester.pumpAndSettle();
+      expect(find.text('فرع أ'), findsOneWidget);
+      expect(find.text('فرع ب'), seesOther ? findsOneWidget : findsNothing);
+    });
+  }
 
   testWidgets('a company account records on its own company only', (
     tester,
