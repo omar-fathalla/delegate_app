@@ -633,6 +633,7 @@ class _BranchesMarketingHomeDesktopState
               : taskAssigneeLabel(
                   assignedTo: task.assignedTo,
                   assignedToName: task.assignedToName,
+                  l10n: l10n,
                 ),
         ]),
         trailing: TaskStatusLabel(status: task.status),

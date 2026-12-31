@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/org/org_scope.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
@@ -6,6 +8,7 @@ import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_p
 import 'package:delegate_app/features/photo_permission/presentation/pages/super_admin_permissions_report_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Delegate _user(UserRole role, {String org = 'org-a'}) => Delegate(
@@ -79,6 +82,7 @@ void main() {
   group('TAS-268 send error message', () {
     test('permission-denied is a clear Arabic message', () {
       final msg = sendNotificationErrorMessage(
+        lookupAppLocalizations(const Locale('ar')),
         FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
       );
       expect(msg, contains('صلاحية'));
@@ -86,7 +90,10 @@ void main() {
     });
 
     test('unknown errors never leak the raw exception', () {
-      final msg = sendNotificationErrorMessage(Exception('boom'));
+      final msg = sendNotificationErrorMessage(
+        lookupAppLocalizations(const Locale('ar')),
+        Exception('boom'),
+      );
       expect(msg, isNot(contains('boom')));
     });
   });

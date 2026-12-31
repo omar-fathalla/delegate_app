@@ -66,6 +66,23 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
   final ScrollController _scrollController = ScrollController();
   _TaskFilter _filter = _TaskFilter.open;
 
+  /// Statuses sent and not answered yet, by task: a second press on the same
+  /// button must not save (and notify the sender) twice (TAS-1182).
+  final Map<String, TaskStatus> _saving = {};
+
+  void _updateStatus(TaskEntity task, TaskStatus newStatus) {
+    if (_saving[task.uid] == newStatus) return;
+    _saving[task.uid] = newStatus;
+    context.read<DelegateTasksBloc>().add(
+      UpdateTaskStatusRequested(
+        organizationId: widget.delegate.organizationUID,
+        taskId: task.uid,
+        newStatus: newStatus,
+        task: task,
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +118,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
   /// TAS-387: always load every status; the filter is local, so «المفتوحة»
   /// can hold pending and in-progress together.
   void _loadTasks() {
+    _saving.clear();
     context.read<DelegateTasksBloc>().add(
       LoadDelegateTasksRequested(
         organizationId: widget.delegate.organizationUID,
@@ -231,6 +249,10 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
       buildWhen: (previous, current) =>
           !(current is DelegateTasksError && current.fromSave),
       listener: (context, state) {
+        if (state is TaskStatusUpdateSuccess ||
+            (state is DelegateTasksError && state.fromSave)) {
+          _saving.clear();
+        }
         if (state is TaskStatusUpdateSuccess) {
           showTashilSnackBar(
             context,
@@ -301,6 +323,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
                 _TaskCard(
                   key: ValueKey('task_row_${t.uid}'),
                   task: t,
+                  onStatus: _updateStatus,
                   delegate: widget.delegate,
                   organizationId: widget.delegate.organizationUID,
                   tableColumns: tableColumns,
@@ -318,6 +341,7 @@ class _DelegateTasksScreenState extends State<DelegateTasksScreen> {
                   for (final t in row)
                     _TaskCard(
                       task: t,
+                      onStatus: _updateStatus,
                       delegate: widget.delegate,
                       organizationId: widget.delegate.organizationUID,
                     ),
@@ -477,6 +501,7 @@ class _TaskCard extends StatelessWidget {
   /// Set on a wide desktop page: the task is one line of a table (TAS-1166).
   final List<DesktopTableColumn>? tableColumns;
   final bool lastRow;
+  final void Function(TaskEntity task, TaskStatus newStatus) onStatus;
 
   const _TaskCard({
     super.key,
@@ -485,6 +510,7 @@ class _TaskCard extends StatelessWidget {
     required this.task,
     required this.delegate,
     required this.organizationId,
+    required this.onStatus,
   });
 
   @override
@@ -618,7 +644,7 @@ class _TaskCard extends StatelessWidget {
           else
             FilledButton.tonalIcon(
               key: ValueKey('task_quick_${next.name}_${task.uid}'),
-              onPressed: () => _updateStatus(context, next),
+              onPressed: () => onStatus(task, next),
               icon: Icon(
                 next == TaskStatus.completed
                     ? Symbols.task_alt_rounded
@@ -703,7 +729,7 @@ class _TaskCard extends StatelessWidget {
                         ? Symbols.task_alt_rounded
                         : Symbols.play_arrow_rounded,
                   ),
-                  onPressed: () => _updateStatus(context, next),
+                  onPressed: () => onStatus(task, next),
                   child: Text(
                     next == TaskStatus.completed
                         ? l10n.taskFinish
@@ -739,17 +765,6 @@ class _TaskCard extends StatelessWidget {
         ),
       );
     }
-  }
-
-  void _updateStatus(BuildContext context, TaskStatus newStatus) {
-    context.read<DelegateTasksBloc>().add(
-      UpdateTaskStatusRequested(
-        organizationId: delegate.organizationUID,
-        taskId: task.uid,
-        newStatus: newStatus,
-        task: task,
-      ),
-    );
   }
 }
 

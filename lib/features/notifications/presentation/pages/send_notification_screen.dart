@@ -1,19 +1,29 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:intl/intl.dart';
-import 'package:delegate_app/core/org/org_scope.dart';
 import 'package:delegate_app/core/constants/cloud_functions.dart';
+import 'package:delegate_app/core/design/bidi.dart';
+import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/design/widgets/desktop_page.dart';
+import 'package:delegate_app/core/design/widgets/desktop_table.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/menus.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
+import 'package:delegate_app/core/l10n/short_time.dart';
+import 'package:delegate_app/core/org/org_scope.dart';
+import 'package:delegate_app/core/utils/day_label.dart';
+import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/features/notifications/data/send_staff_notification_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:delegate_app/core/design/widgets/snackbars.dart';
-
-/// مركز بث وإرسال الإشعارات السحابية الشامل
-/// يتيح للسوبر أدمن والدعم الفني إرسال إشعارات فورية لجميع الأجهزة (Android & iOS)
-/// مع محاكي حي لشكل الإشعار وقوالب جاهزة للتحديثات والصيانة.
 /// Sent-log time for newest-first sorting; pending server timestamps first.
 @visibleForTesting
 DateTime sentAtOf(QueryDocumentSnapshot doc) {
@@ -22,14 +32,20 @@ DateTime sentAtOf(QueryDocumentSnapshot doc) {
   return t is Timestamp ? t.toDate() : DateTime(9999);
 }
 
+/// Staff compose a push notification, see it as it lands on a phone, and
+/// find what they sent (TAS-1181).
 class SendNotificationScreen extends StatefulWidget {
   final Delegate senderDelegate;
   final bool showAppBar;
+
+  @visibleForTesting
+  final FirebaseFirestore? firestore;
 
   const SendNotificationScreen({
     super.key,
     required this.senderDelegate,
     this.showAppBar = true,
+    this.firestore,
   });
 
   @override
@@ -38,6 +54,8 @@ class SendNotificationScreen extends StatefulWidget {
 
 class _SendNotificationScreenState extends State<SendNotificationScreen>
     with SingleTickerProviderStateMixin {
+  FirebaseFirestore get _db => widget.firestore ?? FirebaseFirestore.instance;
+
   late final TabController _tabController;
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
@@ -46,12 +64,17 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
 
   String _targetAudience = 'all'; // 'all', 'org', 'role', 'user'
   String _selectedType = 'update'; // 'update', 'announcement', 'support_alert'
-  String _selectedRole = 'delegate'; // 'delegate', 'supervisor', 'marketing'
+  String _selectedRole = 'delegate'; // + 'supervisor', 'marketing', 'admin'
   String? _selectedOrgUID;
   List<Map<String, dynamic>> _organizations = [];
   bool _isLoadingOrgs = true;
   bool _isSending = false;
-  bool _isPreviewAndroid = true; // true for Android, false for iOS
+
+  /// A new value subscribes to the sent log again (retry).
+  int _logTry = 0;
+
+  /// Form and preview side by side from this content width.
+  static const _twoColumns = 920.0;
 
   @override
   void initState() {
@@ -59,13 +82,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     // App update notices are for global staff only (TAS-268).
     if (!_isGlobalSender) _selectedType = 'announcement';
     _tabController = TabController(length: 2, vsync: this);
-    _titleController.addListener(_onTextChanged);
-    _bodyController.addListener(_onTextChanged);
     _fetchOrganizations();
-  }
-
-  void _onTextChanged() {
-    if (mounted) setState(() {});
   }
 
   /// TAS-268: null for global staff (super admin / technical support);
@@ -82,8 +99,6 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
   @override
   void dispose() {
     _tabController.dispose();
-    _titleController.removeListener(_onTextChanged);
-    _bodyController.removeListener(_onTextChanged);
     _titleController.dispose();
     _bodyController.dispose();
     _phoneController.dispose();
@@ -99,10 +114,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
         if (scope.isEmpty) {
           orgs = [];
         } else {
-          final doc = await FirebaseFirestore.instance
-              .collection('organizations')
-              .doc(scope)
-              .get();
+          final doc = await _db.collection('organizations').doc(scope).get();
           final data = doc.data() ?? const <String, dynamic>{};
           orgs = [
             {
@@ -116,9 +128,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           ];
         }
       } else {
-        final snap = await FirebaseFirestore.instance
-            .collection('organizations')
-            .get();
+        final snap = await _db.collection('organizations').get();
         orgs = snap.docs.map((doc) {
           final data = doc.data();
           return {
@@ -131,8 +141,12 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       if (mounted) {
         setState(() {
           _organizations = orgs;
-          if (_organizations.isNotEmpty) {
-            _selectedOrgUID = _organizations.first['uid'];
+          // An entry sent again while this loaded has chosen one already;
+          // if it is gone the sender chooses, never another by default.
+          if (_selectedOrgUID == null) {
+            _selectedOrgUID = _organizations.firstOrNull?['uid'];
+          } else if (!_knownOrg(_selectedOrgUID)) {
+            _selectedOrgUID = null;
           }
           _isLoadingOrgs = false;
         });
@@ -160,29 +174,102 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     }
   }
 
-  void _applyPreset({
-    required String title,
-    required String body,
-    required String type,
-    String audience = 'all',
-  }) {
+  void _applyTemplate(_Template t) {
     setState(() {
-      _titleController.text = title;
-      _bodyController.text = body;
-      _selectedType = (!_isGlobalSender && type == 'update')
-          ? 'announcement'
-          : type;
-      _targetAudience = audience;
+      _titleController.text = t.title;
+      _bodyController.text = t.body;
+      _selectedType = t.type;
+      _targetAudience = 'all';
     });
-    showTashilSnackBar(context, 'تم تطبيق قالب: $title');
   }
 
+  /// Fills the form from a sent entry, with the same people: the role or the
+  /// organization of the entry, not the one left in the form.
+  void _resend(Map<String, dynamic> data) {
+    final type = data['type'] as String? ?? 'update';
+    final kind = data['targetAudience'] as String? ?? 'all';
+    final org = data['targetOrgId'] as String?;
+    final role = data['targetRole'] as String?;
+    setState(() {
+      _titleController.text = data['title'] as String? ?? '';
+      _bodyController.text = data['body'] as String? ?? '';
+      _selectedType = !_isGlobalSender && type == 'update'
+          ? 'announcement'
+          : type;
+      // The server logs "everyone" of a company sender as `company`. A
+      // global sender cannot choose a company: its organization, never the
+      // whole app.
+      _targetAudience = switch (kind) {
+        'company' => _isGlobalSender ? 'org' : 'all',
+        'org' || 'role' || 'user' => kind,
+        _ => 'all',
+      };
+      if (role != null && _roles.contains(role)) _selectedRole = role;
+      if (_targetAudience == 'org') {
+        _selectedOrgUID = _isLoadingOrgs || _knownOrg(org) ? org : null;
+      }
+      _phoneController.text = kind != 'user'
+          ? ''
+          : data['targetPhone'] as String? ??
+                RegExp(
+                  r'\+?\d{10,14}',
+                ).firstMatch(data['targetName'] as String? ?? '')?.group(0) ??
+                '';
+    });
+    _tabController.animateTo(0);
+  }
+
+  bool _knownOrg(String? uid) => _organizations.any((o) => o['uid'] == uid);
+
+  static const _roles = ['delegate', 'supervisor', 'marketing', 'admin'];
+
+  String _everyone(AppLocalizations l10n) => _isGlobalSender
+      ? l10n.sndAllApp
+      : _isCompanySender
+      ? l10n.sndAllCompany
+      : l10n.sndAllOrg;
+
+  /// Who the form sends to now, for the confirmation.
+  String _audienceName(AppLocalizations l10n) => switch (_targetAudience) {
+    'role' => _roleName(l10n, _selectedRole),
+    'org' =>
+      _organizations
+              .where((o) => o['uid'] == _selectedOrgUID)
+              .map((o) => '${o['name']}')
+              .firstOrNull ??
+          '',
+    'user' => Bidi.ltr(_phoneController.text.trim()),
+    _ => _everyone(l10n),
+  };
+
   Future<void> _sendNotification() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSending || !_formKey.currentState!.validate()) return;
+    final l10n = AppLocalizations.of(context)!;
+    // A notification cannot be taken back.
+    final confirmed = await showTashilDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.sndConfirmTitle),
+        content: Text(l10n.sndConfirmBody(_audienceName(l10n))),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: const Key('send_notification_confirm'),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l10n.sendAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _isSending) return;
     setState(() => _isSending = true);
 
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
+    final audience = _audienceName(l10n);
 
     try {
       // TAS-216: targeting and writes run in the scoped callable. The
@@ -207,15 +294,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           ? Map<String, dynamic>.from(result.data as Map)
           : const <String, dynamic>{};
       final sentCount = (data['sent'] as num?)?.toInt() ?? 0;
-      final targetName = (data['targetName'] as String?) ?? '';
 
       if (sentCount == 0) {
-        if (mounted) {
-          showTashilSnackBar(
-            context,
-            'لم يتم العثور على مستلمين لهذا الاختيار داخل نطاقك.',
-          );
-        }
+        if (mounted) showTashilSnackBar(context, l10n.sndNobody);
         return;
       }
 
@@ -244,12 +325,14 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
         _titleController.clear();
         _bodyController.clear();
         _phoneController.clear();
-
+        // One person: their name from the server, not the typed number.
+        final person = _targetAudience == 'user'
+            ? (data['targetName'] as String?)?.trim() ?? ''
+            : '';
         showTashilSnackBar(
           context,
-          'تم إرسال الإشعار السحابي بنجاح إلى $targetName',
+          l10n.sndSentTo(person.isEmpty ? audience : person),
         );
-
         _tabController.animateTo(1);
       }
     } on FirebaseFunctionsException catch (e) {
@@ -258,13 +341,13 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       if (mounted) {
         showTashilSnackBar(
           context,
-          sendStaffNotificationErrorMessage(e.code, reason),
+          sendStaffNotificationErrorMessage(l10n, e.code, reason),
         );
       }
     } catch (e, st) {
       debugPrint('SendNotificationScreen: send failed: $e\n$st');
       if (mounted) {
-        showTashilSnackBar(context, sendNotificationErrorMessage(e));
+        showTashilSnackBar(context, sendNotificationErrorMessage(l10n, e));
       }
     } finally {
       if (mounted) setState(() => _isSending = false);
@@ -273,1550 +356,668 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
     final tabBar = TabBar(
       controller: _tabController,
-      indicatorColor: colorScheme.primary,
-      indicatorWeight: 3,
-      labelColor: colorScheme.primary,
-      unselectedLabelColor: colorScheme.onSurfaceVariant,
-      labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-      tabs: const [
-        Tab(icon: Icon(Icons.send_rounded), text: 'إنشاء وبث إشعار جديد'),
-        Tab(icon: Icon(Icons.outbox_rounded), text: 'سجل الحملات الصادرة'),
+      tabs: [
+        Tab(text: l10n.sndTabNew),
+        Tab(text: l10n.sndTabSent),
       ],
+    );
+    final pages = TabBarView(
+      controller: _tabController,
+      children: [_compose(l10n), _sentLog(l10n)],
     );
 
     if (!widget.showAppBar) {
       return Column(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainer,
-              border: Border(
-                bottom: BorderSide(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                  width: 0.8,
-                ),
-              ),
-            ),
-            child: tabBar,
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildComposeTab(theme, colorScheme),
-                _buildSentHistoryTab(),
-              ],
-            ),
-          ),
+          Material(color: scheme.surfaceContainer, child: tabBar),
+          Expanded(child: pages),
         ],
       );
     }
-
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          children: [
-            const Text(
-              'مركز بث الإشعارات السحابية',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            Text(
-              'بث فوري لجميع الأجهزة (Android & iOS)',
-              style: TextStyle(
-                fontSize: 11,
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-        centerTitle: true,
-        bottom: tabBar,
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildComposeTab(theme, colorScheme),
-          _buildSentHistoryTab(),
-        ],
-      ),
+      appBar: AppBar(title: Text(l10n.sndTitle), bottom: tabBar),
+      body: pages,
     );
   }
 
-  Widget _buildComposeTab(ThemeData theme, ColorScheme colorScheme) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= 920;
-
-        if (isDesktop) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Left Column (in RTL: inputs column)
-              Expanded(
-                flex: 6,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24.0),
-                  child: _buildComposerForm(theme, colorScheme),
-                ),
-              ),
-              // Vertical Divider
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-              ),
-              // Right Column (in RTL: Device Live Mockup Preview)
-              Expanded(
-                flex: 4,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24.0),
-                  child: _buildDevicePreviewColumn(theme, colorScheme),
-                ),
-              ),
-            ],
+  Widget _compose(AppLocalizations l10n) {
+    return SnackBarClearance(
+      builder: (context, clearance) => LayoutBuilder(
+        builder: (context, constraints) {
+          final wide =
+              constraints.maxWidth >=
+              MediaQuery.textScalerOf(context).scale(_twoColumns);
+          final form = Form(key: _formKey, child: _fields(l10n));
+          final preview = ListenableBuilder(
+            listenable: Listenable.merge([_titleController, _bodyController]),
+            builder: (context, _) => _PhonePreview(
+              title: _titleController.text.trim(),
+              body: _bodyController.text.trim(),
+              isUpdate: _selectedType == 'update',
+            ),
           );
-        }
-
-        // Mobile Layout: Stacked with Collapsible Mockup
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildPresetsBar(colorScheme),
-              const SizedBox(height: 16),
-              // Mobile Mockup Preview Card
-              _buildDevicePreviewCardMobile(theme, colorScheme),
-              const SizedBox(height: 16),
-              _buildComposerForm(theme, colorScheme, showPresets: false),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildPresetsBar(ColorScheme colorScheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.bolt_rounded, size: 18, color: colorScheme.primary),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'قوالب إشعارات سريعة (بضغطة زر واحدة)',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: colorScheme.onSurface,
-                ),
+          if (!wide) {
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                TashilSpacing.lg,
+                TashilSpacing.lg,
+                TashilSpacing.lg,
+                TashilSpacing.lg + clearance,
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              // TAS-268: app update templates are for global staff only.
-              if (_isGlobalSender) ...[
-                _buildPresetChip(
-                  icon: Icons.system_update_rounded,
-                  label: 'تحديث إلزامي فوري',
-                  colorScheme: colorScheme,
-                  onTap: () => _applyPreset(
-                    title: 'تحديث إلزامي جديد متوفر للتطبيق 🚀',
-                    body:
-                        'يرجى تحديث التطبيق الآن فوراً من المتجر (Google Play أو App Store) لضمان استمرار الخدمة وتجنب أي انقطاع.',
-                    type: 'update',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _buildPresetChip(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'إصدار جديد ومميزات',
-                  colorScheme: colorScheme,
-                  onTap: () => _applyPreset(
-                    title: 'إصدار جديد متاح الآن ✨',
-                    body:
-                        'تم إطلاق إصدار جديد يضم ميزات وتحسينات جديدة للأداء. حدّث تطبيقك الآن لتجربة أسرع وأسهل.',
-                    type: 'update',
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              _buildPresetChip(
-                icon: Icons.build_rounded,
-                label: 'صيانة مجدولة',
-                colorScheme: colorScheme,
-                onTap: () => _applyPreset(
-                  title: 'تنبيه: صيانة دورية مجدولة ⚙️',
-                  body:
-                      'نود إحاطتكم علماً بوجود أعمال صيانة دورية لتحسين كفاءة الخوادم، قد يحدث بطء طفيف لعدة دقائق.',
-                  type: 'announcement',
-                ),
-              ),
-              const SizedBox(width: 8),
-              _buildPresetChip(
-                icon: Icons.campaign_rounded,
-                label: 'تعميم إداري عام',
-                colorScheme: colorScheme,
-                onTap: () => _applyPreset(
-                  title: 'تعميم إداري هام 📋',
-                  body:
-                      'تنبيه لجميع منسوبي العمل، يرجى الالتزام بالتعليمات والمهام الموكلة إليكم والتحقق من الحضور اليومي بدقة.',
-                  type: 'announcement',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPresetChip({
-    required IconData icon,
-    required String label,
-    required ColorScheme colorScheme,
-    required VoidCallback onTap,
-  }) {
-    // An icon, not an emoji in the label: the browser loads the emoji font
-    // late and cut the end of the label (TAS-1176).
-    return ActionChip(
-      onPressed: onTap,
-      avatar: Icon(icon, color: colorScheme.primary),
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
-        ),
-      ),
-      backgroundColor: colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildComposerForm(
-    ThemeData theme,
-    ColorScheme colorScheme, {
-    bool showPresets = true,
-  }) {
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (showPresets) ...[
-            _buildPresetsBar(colorScheme),
-            const SizedBox(height: 20),
-          ],
-
-          // Notification Type Selector Chips
-          Text(
-            'نوع الإشعار',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 13.5,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (_isGlobalSender) ...[
-                Expanded(
-                  child: _buildTypeSelectTile(
-                    title: 'تحديث تطبيق',
-                    subtitle: 'مع زر للمتجر',
-                    value: 'update',
-                    icon: Icons.system_update_rounded,
-                    colorScheme: colorScheme,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: _buildTypeSelectTile(
-                  title: 'إعلان عام',
-                  subtitle: 'تعميم إداري',
-                  value: 'announcement',
-                  icon: Icons.campaign_rounded,
-                  colorScheme: colorScheme,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildTypeSelectTile(
-                  title: 'تنبيه نظام',
-                  subtitle: 'دعم فني',
-                  value: 'support_alert',
-                  icon: Icons.notifications_active_rounded,
-                  colorScheme: colorScheme,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          // Title Field
-          Text(
-            'عنوان الإشعار',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _titleController,
-            decoration: InputDecoration(
-              hintText: 'مثال: تحديث إلزامي جديد متوفر للتطبيق 🚀',
-              prefixIcon: const Icon(Icons.title_rounded),
-              filled: true,
-              fillColor: colorScheme.surfaceContainerLow,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colorScheme.primary, width: 2),
-              ),
-            ),
-            validator: (v) => v == null || v.trim().isEmpty
-                ? 'يرجى إدخال عنوان الإشعار'
-                : null,
-          ),
-          const SizedBox(height: 18),
-
-          // Body Field
-          Text(
-            'نص ومحتوى الإشعار',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _bodyController,
-            maxLines: 4,
-            decoration: InputDecoration(
-              hintText:
-                  'اكتب نص الإشعار هنا بالتفصيل ليظهر على شاشات المستخدمين...',
-              prefixIcon: const Padding(
-                padding: EdgeInsets.only(bottom: 55),
-                child: Icon(Icons.notes_rounded),
-              ),
-              filled: true,
-              fillColor: colorScheme.surfaceContainerLow,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: colorScheme.primary, width: 2),
-              ),
-            ),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'يرجى إدخال نص الإشعار' : null,
-          ),
-          const SizedBox(height: 20),
-
-          // Target Audience Selection
-          Text(
-            'الجمهور المستهدف بالإشعار',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colorScheme.outlineVariant),
-            ),
-            child: Column(
-              children: [
-                _buildAudienceOptionTile(
-                  title: _isGlobalSender
-                      ? 'جميع مستخدمي التطبيق (بث شامل)'
-                      : (_isCompanySender
-                            ? 'جميع مستخدمي شركتك'
-                            : 'جميع مستخدمي منظمتك'),
-                  subtitle: _isGlobalSender
-                      ? 'يصل فورياً لجميع هواتف Android و iOS عبر موضوع app_updates'
-                      : 'الإرسال داخل نطاقك فقط',
-                  value: 'all',
-                  icon: Icons.public_rounded,
-                  badge: 'الأشمل',
-                ),
-                const Divider(height: 1),
-                _buildAudienceOptionTile(
-                  title: 'حسب الدور الوظيفي (فئة محددة)',
-                  subtitle: 'مناديب فقط، مشرفين، أو مسؤولي تسويق',
-                  value: 'role',
-                  icon: Icons.groups_rounded,
-                ),
-                const Divider(height: 1),
-                _buildAudienceOptionTile(
-                  title: 'قطاع / منظمة محددة',
-                  subtitle: 'تخصيص الإشعار لمنظمة معينة',
-                  value: 'org',
-                  icon: Icons.corporate_fare_rounded,
-                ),
-                const Divider(height: 1),
-                _buildAudienceOptionTile(
-                  title: 'مستخدم فردي (برقم الهاتف)',
-                  subtitle: 'إرسال الإشعار لشخص واحد بالهاتف',
-                  value: 'user',
-                  icon: Icons.person_rounded,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // Conditional Target Sub-forms
-          if (_targetAudience == 'role') ...[
-            Text(
-              'اختر الفئة الوظيفية المستهدفة',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedRole,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: colorScheme.surfaceContainerLow,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
-                ),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: 'delegate',
-                  child: Text('جميع المناديب والمروجين'),
-                ),
-                DropdownMenuItem(
-                  value: 'supervisor',
-                  child: Text('جميع المشرفين'),
-                ),
-                DropdownMenuItem(
-                  value: 'marketing',
-                  child: Text('مسؤولو تسويق الفروع'),
-                ),
-                DropdownMenuItem(
-                  value: 'admin',
-                  child: Text('مشرفو ومسؤولو الشركات'),
-                ),
-              ],
-              onChanged: (val) {
-                if (val != null) setState(() => _selectedRole = val);
-              },
-            ),
-            const SizedBox(height: 18),
-          ],
-
-          if (_targetAudience == 'org') ...[
-            Text(
-              'اختر المنظمة المستهدفة',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _isLoadingOrgs
-                ? const Center(child: CircularProgressIndicator())
-                : DropdownButtonFormField<String>(
-                    initialValue: _selectedOrgUID,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: colorScheme.surfaceContainerLow,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(
-                          color: colorScheme.outlineVariant,
-                        ),
-                      ),
-                    ),
-                    items: _organizations.map((org) {
-                      return DropdownMenuItem<String>(
-                        value: org['uid'] as String,
-                        child: Text(org['name'] as String),
-                      );
-                    }).toList(),
-                    onChanged: (val) => setState(() => _selectedOrgUID = val),
-                  ),
-            const SizedBox(height: 18),
-          ],
-
-          if (_targetAudience == 'user') ...[
-            Text(
-              'رقم هاتف المستخدم المستهدف',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                hintText: 'مثال: 01012345678',
-                prefixIcon: const Icon(Icons.phone_rounded),
-                filled: true,
-                fillColor: colorScheme.surfaceContainerLow,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colorScheme.outlineVariant),
-                ),
-              ),
-              validator: (v) =>
-                  _targetAudience == 'user' && (v == null || v.trim().isEmpty)
-                  ? 'يرجى إدخال رقم هاتف المستخدم'
-                  : null,
-            ),
-            const SizedBox(height: 18),
-          ],
-
-          const SizedBox(height: 12),
-
-          // Broadcast Action Button
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: _isSending ? null : _sendNotification,
-              icon: _isSending
-                  ? SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        color: colorScheme.onPrimary,
-                        strokeWidth: 2.2,
-                      ),
-                    )
-                  : const Icon(Icons.campaign_rounded, size: 22),
-              label: Text(
-                _isSending
-                    ? 'جاري البث والإرسال لجميع الأجهزة...'
-                    : 'بث وإرسال الإشعار الآن 🚀',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTypeSelectTile({
-    required String title,
-    required String subtitle,
-    required String value,
-    required IconData icon,
-    required ColorScheme colorScheme,
-  }) {
-    final isSelected = _selectedType == value;
-    return InkWell(
-      onTap: () => setState(() => _selectedType = value),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? colorScheme.primaryContainer.withValues(alpha: 0.6)
-              : colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isSelected
-                ? colorScheme.primary
-                : colorScheme.outlineVariant.withValues(alpha: 0.6),
-            width: isSelected ? 1.8 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              color: isSelected
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
-              size: 24,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                color: isSelected ? colorScheme.primary : colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 10,
-                color: isSelected
-                    ? colorScheme.onPrimaryContainer
-                    : colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAudienceOptionTile({
-    required String title,
-    required String subtitle,
-    required String value,
-    required IconData icon,
-    String? badge,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isSelected = _targetAudience == value;
-
-    return InkWell(
-      onTap: () => setState(() => _targetAudience = value),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Row(
-          children: [
-            Icon(
-              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: isSelected
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              icon,
-              color: isSelected
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
-              size: 22,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13.5,
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurface,
-                        ),
-                      ),
-                      if (badge != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            badge,
-                            style: TextStyle(
-                              color: colorScheme.onPrimary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  form,
+                  const SizedBox(height: TashilSpacing.xl),
+                  preview,
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ----------------------------------------------------
-  // Live Device Mockup Preview Column (Desktop/Web)
-  // ----------------------------------------------------
-  Widget _buildDevicePreviewColumn(ThemeData theme, ColorScheme colorScheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        // Preview Header + Toggle between Android and iOS
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colorScheme.outlineVariant),
-          ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.remove_red_eye_rounded,
-                    size: 18,
-                    color: colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  const Flexible(
-                    child: Text(
-                      'معاينة حية للموبايل',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment<bool>(
-                    value: true,
-                    label: Text('Android', style: TextStyle(fontSize: 11)),
-                    icon: Icon(Icons.android_rounded, size: 14),
-                  ),
-                  ButtonSegment<bool>(
-                    value: false,
-                    label: Text('iOS', style: TextStyle(fontSize: 11)),
-                    icon: Icon(Icons.apple_rounded, size: 14),
-                  ),
-                ],
-                selected: {_isPreviewAndroid},
-                onSelectionChanged: (set) {
-                  setState(() => _isPreviewAndroid = set.first);
-                },
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-
-        // Realistic Phone Mockup Frame
-        _buildPhoneFrame(colorScheme),
-      ],
-    );
-  }
-
-  Widget _buildDevicePreviewCardMobile(
-    ThemeData theme,
-    ColorScheme colorScheme,
-  ) {
-    return ExpansionTile(
-      initiallyExpanded: false,
-      collapsedBackgroundColor: colorScheme.surfaceContainerLow,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      collapsedShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      leading: Icon(Icons.phone_android_rounded, color: colorScheme.primary),
-      title: const Text(
-        'معاينة شكل الإشعار على الهاتف',
-        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-      ),
-      subtitle: Text(
-        'اضغط لمشاهدة كيف سيظهر التنبيه للمستخدمين',
-        style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
-      ),
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: _buildDevicePreviewColumn(theme, colorScheme),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPhoneFrame(ColorScheme colorScheme) {
-    final title = _titleController.text.trim().isEmpty
-        ? 'عنوان الإشعار سيظهر هنا...'
-        : _titleController.text.trim();
-    final body = _bodyController.text.trim().isEmpty
-        ? 'نص ومحتوى الرسالة سيظهر هنا بشكل واضح على شاشة قفل هاتف المستخدم...'
-        : _bodyController.text.trim();
-
-    return Container(
-      width: 320,
-      decoration: BoxDecoration(
-        color: const Color(0xFF121316),
-        borderRadius: BorderRadius.circular(36),
-        border: Border.all(color: const Color(0xFF2C2D32), width: 5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Top Speaker / Dynamic Island or Notch
-          Container(
-            width: _isPreviewAndroid ? 50 : 80,
-            height: _isPreviewAndroid ? 4 : 14,
-            decoration: BoxDecoration(
-              color: const Color(0xFF28292E),
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Status Bar
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                DateFormat('hh:mm').format(DateTime.now()),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Row(
-                children: [
-                  Icon(Icons.wifi_rounded, color: Colors.white, size: 14),
-                  SizedBox(width: 4),
-                  Icon(
-                    Icons.signal_cellular_alt_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
-                  SizedBox(width: 4),
-                  Icon(
-                    Icons.battery_full_rounded,
-                    color: Colors.white,
-                    size: 14,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          // Notification Banner on Phone Screen
-          if (_isPreviewAndroid)
-            _buildAndroidNotificationCard(title, body, colorScheme)
-          else
-            _buildIosNotificationCard(title, body, colorScheme),
-
-          const SizedBox(height: 50),
-
-          // Bottom Home Indicator Bar
-          Container(
-            width: 100,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 6),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAndroidNotificationCard(
-    String title,
-    String body,
-    ColorScheme colorScheme,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2024),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // App Header Row
-          Row(
-            children: [
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: const Icon(
-                  Icons.send_rounded,
-                  color: Colors.white,
-                  size: 11,
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'تساهيل',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Text(
-                '• الآن',
-                style: TextStyle(color: Colors.white38, fontSize: 10),
-              ),
-              const Spacer(),
-              const Icon(
-                Icons.expand_more_rounded,
-                color: Colors.white38,
-                size: 16,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Title
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 3),
-
-          // Body
-          Text(
-            body,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 11.5,
-              height: 1.3,
-            ),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-
-          // If Type is Update -> Action Button
-          if (_selectedType == 'update') ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.4),
-                ),
+            );
+          }
+          return DesktopContent(
+            builder: (context, margin, _) => SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                margin,
+                TashilSpacing.xl,
+                margin,
+                TashilSpacing.xl + clearance,
               ),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.system_update_rounded,
-                    size: 13,
-                    color: colorScheme.primary,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'تحديث التطبيق الآن',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
-                    ),
-                  ),
+                  Expanded(flex: 3, child: form),
+                  const SizedBox(width: TashilSpacing.xxl),
+                  Expanded(flex: 2, child: preview),
                 ],
               ),
             ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildIosNotificationCard(
-    String title,
-    String body,
-    ColorScheme colorScheme,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF24262B).withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  Widget _fields(AppLocalizations l10n) {
+    const gap = SizedBox(height: TashilSpacing.lg);
+    const section = SizedBox(height: TashilSpacing.xl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(l10n.sndTemplates),
+        Wrap(
+          spacing: TashilSpacing.sm,
+          runSpacing: TashilSpacing.xs,
+          children: [
+            for (final t in _templates(l10n))
+              // An icon, not an emoji in the label: the browser loads the
+              // emoji font late and cut the end of the label (TAS-1176).
+              ActionChip(
+                avatar: Icon(t.icon),
+                label: Text(t.label),
+                onPressed: _isSending ? null : () => _applyTemplate(t),
+              ),
+          ],
+        ),
+        section,
+        _SectionTitle(l10n.sndType),
+        ButtonGroup<String>(
+          variant: ButtonGroupVariant.connected,
+          expand: true,
+          selected: {_selectedType},
+          onSelectionChanged: (v) => setState(() => _selectedType = v.first),
+          items: [
+            for (final type in [
+              if (_isGlobalSender) 'update',
+              'announcement',
+              'support_alert',
+            ])
+              ButtonGroupItem(value: type, label: _typeName(l10n, type)),
+          ],
+        ),
+        section,
+        TashilTextFormField(
+          key: const Key('send_notification_title'),
+          label: l10n.sndFieldTitle,
+          controller: _titleController,
+          isRequired: true,
+          enabled: !_isSending,
+          textInputAction: TextInputAction.next,
+          validator: (v) =>
+              v == null || v.trim().isEmpty ? l10n.sndTitleRequired : null,
+        ),
+        gap,
+        TashilTextFormField(
+          key: const Key('send_notification_body'),
+          label: l10n.sndFieldBody,
+          controller: _bodyController,
+          isRequired: true,
+          enabled: !_isSending,
+          lines: TextFieldLines.area,
+          validator: (v) =>
+              v == null || v.trim().isEmpty ? l10n.sndBodyRequired : null,
+        ),
+        section,
+        _SectionTitle(l10n.sndAudience),
+        RadioGroup<String>(
+          groupValue: _targetAudience,
+          onChanged: (v) => setState(() => _targetAudience = v!),
+          child: Column(
             children: [
-              Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(6),
+              for (final (value, label) in [
+                ('all', _everyone(l10n)),
+                ('role', l10n.sndByRole),
+                ('org', l10n.sndByOrg),
+                ('user', l10n.sndByUser),
+              ])
+                RadioListTile<String>(
+                  key: ValueKey('send_notification_to_$value'),
+                  value: value,
+                  contentPadding: EdgeInsetsDirectional.zero,
+                  title: Text(label),
                 ),
-                child: const Icon(
-                  Icons.send_rounded,
-                  color: Colors.white,
-                  size: 12,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                'تساهيل',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              const Text(
-                'الآن',
-                style: TextStyle(color: Colors.white38, fontSize: 10),
-              ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+        ),
+        if (_targetAudience == 'role') ...[
+          const SizedBox(height: TashilSpacing.sm),
+          MenuSelectField<String>(
+            key: const Key('send_notification_role'),
+            value: _selectedRole,
+            hintText: l10n.sndRole,
+            options: [
+              for (final r in _roles)
+                MenuSelectOption(value: r, label: _roleName(l10n, r)),
+            ],
+            onChanged: (v) => setState(() => _selectedRole = v),
           ),
-          const SizedBox(height: 4),
-          Text(
-            body,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 11.5,
-              height: 1.3,
-            ),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (_selectedType == 'update') ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text(
-                      'فتح المتجر للتحديث',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
-      ),
+        if (_targetAudience == 'org') ...[
+          const SizedBox(height: TashilSpacing.sm),
+          if (_isLoadingOrgs)
+            const Center(child: DelayedLoadingIndicator())
+          else
+            MenuSelectField<String>(
+              key: const Key('send_notification_org'),
+              value: _selectedOrgUID,
+              hintText: l10n.selectOrganization,
+              options: [
+                for (final org in _organizations)
+                  MenuSelectOption(
+                    value: org['uid'] as String,
+                    label: '${org['name']}',
+                  ),
+              ],
+              onChanged: (v) => setState(() => _selectedOrgUID = v),
+              validator: (v) => v == null ? l10n.selectOrganization : null,
+            ),
+        ],
+        if (_targetAudience == 'user') ...[
+          const SizedBox(height: TashilSpacing.sm),
+          TashilTextFormField(
+            key: const Key('send_notification_phone'),
+            label: l10n.phoneNumberLabel,
+            controller: _phoneController,
+            isRequired: true,
+            enabled: !_isSending,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? l10n.sndPhoneRequired : null,
+          ),
+        ],
+        section,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            key: const Key('send_notification_submit'),
+            onPressed: _isSending ? null : _sendNotification,
+            icon: _isSending
+                ? const TashilLoadingIndicator(size: 24)
+                : const Icon(Icons.send_rounded),
+            label: Text(_isSending ? l10n.sndSendingNow : l10n.sndTitle),
+          ),
+        ),
+      ],
     );
   }
 
-  // ----------------------------------------------------
-  // Sent History / Outbox Tab with Realtime Read Status
-  // ----------------------------------------------------
-  /// The outbox lists the most recent sent notifications only (TAS-90).
+  // The text goes to Arabic-speaking staff, so it stays Arabic in both
+  // languages; only the label follows the app language.
+  List<_Template> _templates(AppLocalizations l10n) => [
+    // TAS-268: app update templates are for global staff only.
+    if (_isGlobalSender) ...[
+      _Template(
+        icon: Icons.system_update_rounded,
+        label: l10n.sndTplUpdate,
+        title: 'تحديث إلزامي جديد متوفر للتطبيق 🚀',
+        body:
+            'يرجى تحديث التطبيق الآن فوراً من المتجر (Google Play أو App Store) لضمان استمرار الخدمة وتجنب أي انقطاع.',
+        type: 'update',
+      ),
+      _Template(
+        icon: Icons.auto_awesome_rounded,
+        label: l10n.sndTplRelease,
+        title: 'إصدار جديد متاح الآن ✨',
+        body:
+            'تم إطلاق إصدار جديد يضم ميزات وتحسينات جديدة للأداء. حدّث تطبيقك الآن لتجربة أسرع وأسهل.',
+        type: 'update',
+      ),
+    ],
+    _Template(
+      icon: Icons.build_rounded,
+      label: l10n.sndTplMaintenance,
+      title: 'تنبيه: صيانة دورية مجدولة ⚙️',
+      body:
+          'نود إحاطتكم علماً بوجود أعمال صيانة دورية لتحسين كفاءة الخوادم، قد يحدث بطء طفيف لعدة دقائق.',
+      type: 'announcement',
+    ),
+    _Template(
+      icon: Icons.campaign_rounded,
+      label: l10n.sndTplNotice,
+      title: 'تعميم إداري هام 📋',
+      body:
+          'تنبيه لجميع منسوبي العمل، يرجى الالتزام بالتعليمات والمهام الموكلة إليكم والتحقق من الحضور اليومي بدقة.',
+      type: 'announcement',
+    ),
+  ];
+
+  /// The log lists the most recent sent notifications only (TAS-90).
   static const int _sentHistoryLimit = 50;
 
-  Widget _buildSentHistoryTab() {
-    // Subscribed once, not on every build: the compose form calls setState
-    // on every keystroke (TAS-90).
+  Widget _sentLog(AppLocalizations l10n) {
+    // Subscribed once, not on every build (TAS-90).
     return KeyedStreamBuilder<QuerySnapshot>(
-      streamKey: 'sent_notifications',
+      streamKey: _logTry,
       // TAS-268: non-global senders see only what they sent (the rules allow
       // reading own entries only). Sorted on the client so no
       // senderUid+createdAt index is needed.
       create: () => _isGlobalSender
-          ? FirebaseFirestore.instance
+          ? _db
                 .collection('sent_notifications')
                 .orderBy('createdAt', descending: true)
                 .limit(_sentHistoryLimit)
                 .snapshots()
-          : FirebaseFirestore.instance
+          : _db
                 .collection('sent_notifications')
                 .where('senderUid', isEqualTo: widget.senderDelegate.uid)
                 .limit(_sentHistoryLimit)
                 .snapshots(),
       builder: (context, snapshot) {
-        final colorScheme = Theme.of(context).colorScheme;
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
         if (snapshot.hasError) {
+          debugPrint('SendNotificationScreen: log failed: ${snapshot.error}');
           return Center(
-            child: Text(
-              'حدث خطأ في تحميل السجل: ${snapshot.error}',
-              style: TextStyle(color: colorScheme.error),
+            child: SingleChildScrollView(
+              child: EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: l10n.sndLoadError,
+                action: FilledButton.tonalIcon(
+                  onPressed: () => setState(() => _logTry++),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(l10n.retry),
+                ),
+              ),
             ),
           );
         }
-
+        final waiting = snapshot.connectionState == ConnectionState.waiting;
         final docs = [...?snapshot.data?.docs]
           ..sort((a, b) => sentAtOf(b).compareTo(sentAtOf(a)));
-        if (docs.isEmpty) {
+        if (!waiting && docs.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.outbox_rounded,
-                  size: 64,
-                  color: colorScheme.outlineVariant,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'لا توجد إشعارات مرسلة حتى الآن',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'أي إشعار ستقوم ببثه سيظهر هنا في السجل مع إمكانية إعادة إرساله بنقرة واحدة.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+            child: SingleChildScrollView(
+              child: EmptyState(
+                icon: Icons.outbox_rounded,
+                title: l10n.sndEmpty,
+                message: l10n.sndEmptyHint,
+              ),
             ),
           );
         }
-
-        return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          itemCount: docs.length,
-          itemBuilder: (context, index) {
-            final doc = docs[index];
-            final data = doc.data() as Map<String, dynamic>;
-            return _SentNotificationCard(
-              docId: doc.id,
-              data: data,
-              onResend: (t, b, type, aud, ph) {
-                _titleController.text = t;
-                _bodyController.text = b;
-                _selectedType = (!_isGlobalSender && type == 'update')
-                    ? 'announcement'
-                    : type;
-                _targetAudience = aud;
-                _phoneController.text = ph;
-                _tabController.animateTo(0);
-                setState(() {});
-              },
-            );
-          },
+        return SentNotificationsList(
+          entries: waiting
+              ? null
+              : [for (final d in docs) d.data() as Map<String, dynamic>],
+          showSender: _isGlobalSender,
+          onResend: _resend,
         );
       },
     );
   }
 }
 
-class _SentNotificationCard extends StatelessWidget {
-  final String docId;
-  final Map<String, dynamic> data;
-  final void Function(
-    String title,
-    String body,
-    String type,
-    String audience,
-    String phone,
-  )
-  onResend;
-
-  const _SentNotificationCard({
-    required this.docId,
-    required this.data,
-    required this.onResend,
+class _Template {
+  const _Template({
+    required this.icon,
+    required this.label,
+    required this.title,
+    required this.body,
+    required this.type,
   });
+
+  final IconData icon;
+  final String label;
+  final String title;
+  final String body;
+  final String type;
+}
+
+String _roleName(AppLocalizations l10n, String role) => switch (role) {
+  'supervisor' => l10n.sndRoleSupervisors,
+  'marketing' => l10n.sndRoleMarketing,
+  'admin' => l10n.sndRoleAdmins,
+  _ => l10n.sndRoleDelegates,
+};
+
+String _typeName(AppLocalizations l10n, String type) => switch (type) {
+  'update' => l10n.sndTypeUpdate,
+  'announcement' => l10n.sndTypeAnnouncement,
+  _ => l10n.sndTypeAlert,
+};
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+    ),
+  );
+}
+
+/// The notification as it lands on a lock screen, following the form.
+class _PhonePreview extends StatelessWidget {
+  const _PhonePreview({
+    required this.title,
+    required this.body,
+    required this.isUpdate,
+  });
+
+  final String title;
+  final String body;
+  final bool isUpdate;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final title = data['title'] as String? ?? 'بدون عنوان';
-    final body = data['body'] as String? ?? '';
-    final type = data['type'] as String? ?? 'update';
-    final rawTargetName = data['targetName'] as String? ?? 'الجميع';
-    final targetName = rawTargetName
-        .replaceAll(RegExp(r'\s*\(\+?\d+\)\s*'), '')
-        .trim();
-    final senderName = data['senderName'] as String? ?? 'الدعم الفني';
-    final timestamp = data['createdAt'] as Timestamp?;
-    final dateStr = timestamp != null
-        ? DateFormat('dd/MM/yyyy • hh:mm a').format(timestamp.toDate())
-        : 'الآن';
-
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _showNotificationDetails(context, dateStr),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    final muted = scheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(l10n.sndPreview),
+        Container(
+          padding: const EdgeInsets.fromLTRB(
+            TashilSpacing.lg,
+            TashilSpacing.xl,
+            TashilSpacing.lg,
+            TashilSpacing.xxl,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Icon Avatar
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: _getTypeBackgroundColor(type, colorScheme),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Center(
-                  child: Icon(
-                    _getTypeIcon(type),
-                    color: _getTypeColor(type, colorScheme),
-                    size: 22,
-                  ),
-                ),
+              Text(
+                l10n.sndPreviewHint,
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: muted),
               ),
-              const SizedBox(width: 12),
-
-              // 2. Middle Details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            targetName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13.5,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getTypeColor(
-                              type,
-                              colorScheme,
-                            ).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            _getTypeLabel(type),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: _getTypeColor(type, colorScheme),
+              const SizedBox(height: TashilSpacing.lg),
+              Card.filled(
+                margin: EdgeInsets.zero,
+                color: scheme.surface,
+                child: Padding(
+                  padding: const EdgeInsets.all(TashilSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 12,
+                            backgroundColor: scheme.primary,
+                            child: Icon(
+                              Icons.notifications_rounded,
+                              size: 16,
+                              color: scheme.onPrimary,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-
-                    Text(
-                      body.isNotEmpty ? '$title: $body' : title,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 12,
-                          color: colorScheme.outline,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          dateStr,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: colorScheme.outline,
-                          ),
-                        ),
-                        if (senderName.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Flexible(
+                          const SizedBox(width: TashilSpacing.sm),
+                          Expanded(
                             child: Text(
-                              '• $senderName',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: colorScheme.outline,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              '${l10n.sndAppName} • ${l10n.sndNow}',
+                              style: text.labelMedium?.copyWith(color: muted),
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: TashilSpacing.sm),
+                      Text(
+                        title.isEmpty ? l10n.sndPreviewTitle : title,
+                        style: text.titleSmall?.copyWith(
+                          color: title.isEmpty ? muted : null,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: TashilSpacing.xs),
+                      Text(
+                        body.isEmpty ? l10n.sndPreviewBody : body,
+                        style: text.bodyMedium?.copyWith(color: muted),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (isUpdate) ...[
+                        const SizedBox(height: TashilSpacing.md),
+                        // A picture of the button, not a button.
+                        Text(
+                          l10n.sndUpdateNow,
+                          style: text.labelLarge?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
                       ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-
-              // 3. Actions: Resend Button & Details Button
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton.filled(
-                    style: IconButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.all(8),
-                    ),
-                    icon: const Icon(Icons.repeat_rounded, size: 18),
-                    tooltip: 'إعادة إرسال نفس الإشعار',
-                    onPressed: () {
-                      final targetAudience =
-                          data['targetAudience'] as String? ?? 'all';
-                      final targetName = data['targetName'] as String? ?? '';
-                      String phone = '';
-                      if (targetAudience == 'user') {
-                        final match = RegExp(
-                          r'(\+?\d{10,14})',
-                        ).firstMatch(targetName);
-                        if (match != null) phone = match.group(0) ?? '';
-                      }
-                      onResend(title, body, type, targetAudience, phone);
-                    },
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.all(8),
-                    ),
-                    icon: const Icon(Icons.visibility_rounded, size: 18),
-                    tooltip: 'عرض التفاصيل',
-                    onPressed: () => _showNotificationDetails(context, dateStr),
-                  ),
-                ],
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// What was sent: a table on a wide page, cards below it. Null [entries]
+/// while they load.
+@visibleForTesting
+class SentNotificationsList extends StatelessWidget {
+  const SentNotificationsList({
+    super.key,
+    required this.entries,
+    required this.showSender,
+    required this.onResend,
+  });
+
+  final List<Map<String, dynamic>>? entries;
+
+  /// Global staff see every sender's entries; anyone else only their own.
+  final bool showSender;
+  final ValueChanged<Map<String, dynamic>> onResend;
+
+  static String _title(AppLocalizations l10n, Map<String, dynamic> data) {
+    final title = (data['title'] as String? ?? '').trim();
+    return title.isEmpty ? l10n.sndUntitled : title;
+  }
+
+  /// The server stores the audience in Arabic; the fixed ones follow the
+  /// app language, a name stays as it is.
+  static String _to(AppLocalizations l10n, Map<String, dynamic> data) {
+    final role = data['targetRole'] as String?;
+    if (data['targetAudience'] == 'all') return l10n.sndAllApp;
+    if (data['targetAudience'] == 'role' &&
+        _SendNotificationScreenState._roles.contains(role)) {
+      return _roleName(l10n, role!);
+    }
+    return (data['targetName'] as String? ?? '')
+        .replaceAll(RegExp(r'\s*\(\+?\d+\)\s*'), '')
+        .replaceFirst(RegExp(r'^(منظمة|شركة|رقم الهاتف):\s*'), '')
+        .trim();
+  }
+
+  static DateTime? _at(Map<String, dynamic> data) {
+    final t = data['createdAt'];
+    return t is Timestamp ? t.toDate() : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final entries = this.entries;
+    return SnackBarClearance(
+      builder: (context, clearance) => LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= TashilSizes.mediumMax;
+          if (!wide) return _cards(l10n, TashilSpacing.lg, clearance);
+          return DesktopContent(
+            maxWidth: DesktopContent.tableWidth,
+            builder: (context, margin, width) =>
+                entries == null || !DesktopTable.fits(context, width)
+                ? _cards(l10n, margin, clearance)
+                : _table(context, l10n, entries, margin, clearance),
+          );
+        },
       ),
     );
   }
 
-  IconData _getTypeIcon(String type) {
-    switch (type) {
-      case 'update':
-        return Icons.system_update_rounded;
-      case 'announcement':
-        return Icons.campaign_rounded;
-      default:
-        return Icons.notifications_active_rounded;
-    }
-  }
-
-  Color _getTypeColor(String type, ColorScheme colorScheme) {
-    switch (type) {
-      case 'update':
-        return colorScheme.primary;
-      case 'announcement':
-        return colorScheme.tertiary;
-      default:
-        return colorScheme.secondary;
-    }
-  }
-
-  Color _getTypeBackgroundColor(String type, ColorScheme colorScheme) {
-    switch (type) {
-      case 'update':
-        return colorScheme.primaryContainer;
-      case 'announcement':
-        return colorScheme.tertiaryContainer;
-      default:
-        return colorScheme.secondaryContainer;
-    }
-  }
-
-  String _getTypeLabel(String type) {
-    switch (type) {
-      case 'update':
-        return 'تحديث تطبيق';
-      case 'announcement':
-        return 'إعلان عام';
-      default:
-        return 'تنبيه نظام';
-    }
-  }
-
-  void _showNotificationDetails(BuildContext context, String dateStr) {
-    final title = data['title'] as String? ?? '';
-    final body = data['body'] as String? ?? '';
-    final targetDetails =
-        data['targetDetails'] as String? ?? data['targetName'] as String? ?? '';
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Row(
-            children: [
-              Icon(
-                Icons.mark_email_read_rounded,
-                color: Theme.of(ctx).colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'تفاصيل الإشعار المرسل',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-              ),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildDetailRow(ctx, 'العنوان', title),
-                const Divider(),
-                _buildDetailRow(ctx, 'المحتوى', body),
-                const Divider(),
-                _buildDetailRow(ctx, 'المستهدف', targetDetails),
-                const Divider(),
-                _buildDetailRow(ctx, 'المرسل', data['senderName'] ?? ''),
-                const Divider(),
-                _buildDetailRow(ctx, 'تاريخ الإرسال', dateStr),
-              ],
+  Widget _cards(AppLocalizations l10n, double margin, double clearance) {
+    final entries = this.entries;
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+        margin,
+        TashilSpacing.lg,
+        margin,
+        TashilSpacing.lg + clearance,
+      ),
+      itemCount: entries?.length ?? 4,
+      itemBuilder: (context, i) {
+        if (entries == null) return const SummaryCardSkeleton();
+        final data = entries[i];
+        final at = _at(data);
+        final sender = (data['senderName'] as String? ?? '').trim();
+        return SummaryCard(
+          key: ValueKey('sent_notification_$i'),
+          icon: _typeIcon(data['type'] as String?),
+          title: _title(l10n, data),
+          titleMaxLines: 2,
+          subtitle: data['body'] as String? ?? '',
+          subtitleMaxLines: 2,
+          labels: [_TypeLabel(type: data['type'] as String? ?? '')],
+          facts: [
+            SummaryFact(
+              icon: Icons.groups_rounded,
+              label: l10n.sndTo,
+              value: _to(l10n, data),
             ),
+            SummaryFact(
+              icon: Icons.schedule_rounded,
+              label: l10n.sndDate,
+              value: at == null
+                  ? l10n.sndNow
+                  : '${dayLabelFormat(context, [at]).format(at)} • '
+                        '${shortTime(context, at)}',
+            ),
+            if (showSender && sender.isNotEmpty)
+              SummaryFact(
+                icon: Icons.person_rounded,
+                label: l10n.sndBy,
+                value: sender,
+              ),
+          ],
+          action: IconButton.filled(
+            key: ValueKey('resend_notification_$i'),
+            tooltip: l10n.sndResend,
+            icon: const Icon(Icons.repeat_rounded),
+            onPressed: () => onResend(data),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق'),
+          onTap: () => _showDetails(context, data),
+        );
+      },
+    );
+  }
+
+  Widget _table(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<Map<String, dynamic>> entries,
+    double margin,
+    double clearance,
+  ) {
+    final columns = [
+      DesktopTableColumn(l10n.sndFieldTitle, flex: 5),
+      DesktopTableColumn(l10n.sndType, flex: 2),
+      DesktopTableColumn(l10n.sndTo, flex: 3),
+      if (showSender) DesktopTableColumn(l10n.sndBy, flex: 2, showFrom: 960),
+      DesktopTableColumn(l10n.sndDate, flex: 2),
+      const DesktopTableColumn('', width: 168),
+    ];
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+        margin,
+        TashilSpacing.xl,
+        margin,
+        TashilSpacing.xl + clearance,
+      ),
+      itemCount: entries.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) return DesktopTableHeader(columns: columns);
+        final data = entries[i - 1];
+        final at = _at(data);
+        return DesktopTableRow(
+          key: ValueKey('sent_notification_${i - 1}'),
+          columns: columns,
+          last: i == entries.length,
+          onTap: () => _showDetails(context, data),
+          cells: [
+            DesktopTableText(
+              _title(l10n, data),
+              detail: data['body'] as String? ?? '',
+              strong: true,
+            ),
+            _TypeLabel(type: data['type'] as String? ?? ''),
+            DesktopTableText(_to(l10n, data)),
+            if (showSender)
+              DesktopTableText((data['senderName'] as String? ?? '').trim()),
+            if (at == null)
+              DesktopTableText(l10n.sndNow)
+            else
+              DesktopTableText(
+                dayLabelFormat(context, [at]).format(at),
+                detail: shortTime(context, at),
+              ),
+            FilledButton.tonalIcon(
+              key: ValueKey('resend_notification_${i - 1}'),
+              onPressed: () => onResend(data),
+              icon: const Icon(Icons.repeat_rounded),
+              label: Text(
+                l10n.sndResend,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         );
@@ -1824,42 +1025,106 @@ class _SentNotificationCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(BuildContext context, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+  Future<void> _showDetails(
+    BuildContext context,
+    Map<String, dynamic> data,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final at = _at(data);
+    final rows = [
+      (l10n.sndFieldTitle, _title(l10n, data)),
+      (l10n.sndFieldBody, data['body'] as String? ?? ''),
+      (l10n.sndType, _typeName(l10n, data['type'] as String? ?? '')),
+      (l10n.sndTo, _to(l10n, data)),
+      (l10n.sndBy, (data['senderName'] as String? ?? '').trim()),
+      (
+        l10n.sndDate,
+        at == null
+            ? l10n.sndNow
+            : '${dayLabelFormat(context, [at]).format(at)} • '
+                  '${shortTime(context, at)}',
+      ),
+    ];
+    final resend = await showTashilDialog<bool>(
+      context: context,
+      builder: (c) {
+        final text = Theme.of(c).textTheme;
+        final muted = Theme.of(c).colorScheme.onSurfaceVariant;
+        return AlertDialog(
+          title: Text(l10n.sndDetails),
+          scrollable: true,
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (label, value) in rows)
+                  if (value.isNotEmpty) ...[
+                    Text(
+                      label,
+                      style: text.labelMedium?.copyWith(color: muted),
+                    ),
+                    Text(value, style: text.bodyLarge),
+                    const SizedBox(height: TashilSpacing.md),
+                  ],
+              ],
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(l10n.closeAction),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(l10n.sndResend),
+            ),
+          ],
+        );
+      },
+    );
+    if (resend == true) onResend(data);
+  }
+}
+
+IconData _typeIcon(String? type) => switch (type) {
+  'update' => Icons.system_update_rounded,
+  'announcement' => Icons.campaign_rounded,
+  _ => Icons.notifications_active_rounded,
+};
+
+/// Each notification kind keeps its own role pair (TAS-387).
+class _TypeLabel extends StatelessWidget {
+  const _TypeLabel({required this.type});
+  final String type;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final (container, on) = switch (type) {
+      'update' => (cs.primaryContainer, cs.onPrimaryContainer),
+      'announcement' => (cs.tertiaryContainer, cs.onTertiaryContainer),
+      _ => (cs.secondaryContainer, cs.onSecondaryContainer),
+    };
+    return SummaryLabel(
+      _typeName(AppLocalizations.of(context)!, type),
+      container: container,
+      onContainer: on,
     );
   }
 }
 
-/// TAS-268: a clear Arabic message for a failed send (never the raw error).
+/// TAS-268: a clear message for a failed send (never the raw error).
 @visibleForTesting
-String sendNotificationErrorMessage(Object error) {
+String sendNotificationErrorMessage(AppLocalizations l10n, Object error) {
   if (error is FirebaseException) {
     switch (error.code) {
       case 'permission-denied':
-        return 'ليس لديك صلاحية لإرسال هذا الإشعار لهذه الفئة. تواصل مع الإدارة.';
+        return l10n.sndErrDenied;
       case 'unavailable':
       case 'deadline-exceeded':
-        return 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.';
+        return l10n.sndErrNetwork;
     }
   }
-  return 'تعذّر إرسال الإشعار. حاول مرة أخرى.';
+  return l10n.sndErrFailed;
 }

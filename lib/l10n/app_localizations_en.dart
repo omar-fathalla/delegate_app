@@ -13495,4 +13495,245 @@ class AppLocalizationsEn extends AppLocalizations {
   String penSavedUploadsFailed(int count) {
     return 'Violation saved, but some attachments did not upload ($count). Open it and edit it to add them.';
   }
+
+  @override
+  String get sndTitle => 'Send notification';
+
+  @override
+  String get sndTabNew => 'New notification';
+
+  @override
+  String get sndTabSent => 'Sent';
+
+  @override
+  String get sndTemplates => 'Quick templates';
+
+  @override
+  String get sndTplUpdate => 'Required update';
+
+  @override
+  String get sndTplRelease => 'New version';
+
+  @override
+  String get sndTplMaintenance => 'Scheduled maintenance';
+
+  @override
+  String get sndTplNotice => 'Staff notice';
+
+  @override
+  String get sndType => 'Type';
+
+  @override
+  String get sndTypeUpdate => 'Update';
+
+  @override
+  String get sndTypeAnnouncement => 'Notice';
+
+  @override
+  String get sndTypeAlert => 'Alert';
+
+  @override
+  String get sndFieldTitle => 'Notification title';
+
+  @override
+  String get sndFieldBody => 'Notification text';
+
+  @override
+  String get sndTitleRequired => 'Enter the notification title';
+
+  @override
+  String get sndBodyRequired => 'Enter the notification text';
+
+  @override
+  String get sndAudience => 'Send to';
+
+  @override
+  String get sndAllApp => 'All app users';
+
+  @override
+  String get sndAllCompany => 'Everyone in your company';
+
+  @override
+  String get sndAllOrg => 'Everyone in your organization';
+
+  @override
+  String get sndByRole => 'One job role';
+
+  @override
+  String get sndByOrg => 'One organization';
+
+  @override
+  String get sndByUser => 'One person, by phone number';
+
+  @override
+  String get sndRole => 'Job role';
+
+  @override
+  String get sndRoleDelegates => 'Delegates and promoters';
+
+  @override
+  String get sndRoleSupervisors => 'Supervisors';
+
+  @override
+  String get sndRoleMarketing => 'Branch marketing';
+
+  @override
+  String get sndRoleAdmins => 'Company admins';
+
+  @override
+  String get sndPhoneRequired => 'Enter the phone number';
+
+  @override
+  String get sndSendingNow => 'Sending…';
+
+  @override
+  String get sndConfirmTitle => 'Send this notification?';
+
+  @override
+  String sndConfirmBody(String audience) {
+    return 'It goes to: $audience. It cannot be undone.';
+  }
+
+  @override
+  String get sndNobody => 'No one matches this choice within your scope.';
+
+  @override
+  String sndSentTo(String audience) {
+    return 'Notification sent to $audience';
+  }
+
+  @override
+  String get sndPreview => 'Preview';
+
+  @override
+  String get sndPreviewHint => 'How it looks on a phone';
+
+  @override
+  String get sndPreviewTitle => 'The title shows here';
+
+  @override
+  String get sndPreviewBody => 'The text shows here';
+
+  @override
+  String get sndAppName => 'Tashil';
+
+  @override
+  String get sndNow => 'now';
+
+  @override
+  String get sndUpdateNow => 'Update now';
+
+  @override
+  String get sndLoadError => 'Couldn\'t load the sent notifications';
+
+  @override
+  String get sndEmpty => 'Nothing sent yet';
+
+  @override
+  String get sndEmptyHint =>
+      'Notifications you send show here, ready to send again.';
+
+  @override
+  String get sndUntitled => 'No title';
+
+  @override
+  String get sndTo => 'To';
+
+  @override
+  String get sndBy => 'Sent by';
+
+  @override
+  String get sndDate => 'Sent on';
+
+  @override
+  String get sndResend => 'Send again';
+
+  @override
+  String get sndDetails => 'Notification details';
+
+  @override
+  String get sndErrGlobalOnly =>
+      'Only top management and technical support can send to all users.';
+
+  @override
+  String get sndErrType =>
+      'Only top management and technical support can send app update notifications.';
+
+  @override
+  String get sndErrScope =>
+      'You can\'t send outside your company or organization.';
+
+  @override
+  String get sndErrRole => 'You don\'t have permission to send notifications.';
+
+  @override
+  String get sndErrNotFound => 'No user with this number in your scope.';
+
+  @override
+  String get sndErrPhone => 'The phone number is not valid.';
+
+  @override
+  String get sndErrTooMany =>
+      'Too many recipients for one send. Choose a smaller group.';
+
+  @override
+  String get sndErrTooLong => 'The title or the text is too long.';
+
+  @override
+  String get sndErrDenied => 'You don\'t have permission for this send.';
+
+  @override
+  String get sndErrSignIn => 'Please sign in again.';
+
+  @override
+  String get sndErrNetwork =>
+      'Couldn\'t reach the server. Check your connection and try again.';
+
+  @override
+  String get sndErrFailed => 'Couldn\'t send the notification. Try again.';
+
+  @override
+  String get ctAssigneeTitle => 'Choose who gets the task';
+
+  @override
+  String get ctAssigneeSearch => 'Search by name';
+
+  @override
+  String get ctAssigneeEmpty => 'No matching people or teams';
+
+  @override
+  String get ctTeams => 'Teams';
+
+  @override
+  String get ctBranchMarketing => 'Branch marketing';
+
+  @override
+  String get ctPromotionMarketing => 'Promotion marketing';
+
+  @override
+  String get ctDelegates => 'Delegates';
+
+  @override
+  String get ctTeamBranchMarketing => 'Branch marketing team';
+
+  @override
+  String get ctTeamPromotion => 'Promotion marketing team';
+
+  @override
+  String get ctAllSupervisors => 'All company supervisors';
+
+  @override
+  String get ctAllDelegatesHint => 'Every delegate in the company';
+
+  @override
+  String get ctAllStaffHint => 'Everyone in this team';
+
+  @override
+  String get ctFieldDelegate => 'Field delegate';
+
+  @override
+  String get ctBranchMarketer => 'Branch marketing staff';
+
+  @override
+  String get ctPromotionMarketer => 'Promotion marketing staff';
 }

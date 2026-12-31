@@ -49,10 +49,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.widgetWithText(ActionChip, 'صيانة مجدولة'), findsOneWidget);
-      expect(
-        find.widgetWithText(ActionChip, 'تعميم إداري عام'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(ActionChip, 'تعميم إداري'), findsOneWidget);
     });
   }
 }

@@ -26,12 +26,12 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "تفاصيل المهمة"
     timeout: 30000
-- tapOn: "[\\s\\S]*اختر المندوب[\\s\\S]*"
+- tapOn: "[\\s\\S]*تعيين إلى[\\s\\S]*"
 - extendedWaitUntil:
     visible: "اختر جهة تعيين المهمة"
     timeout: 30000
 - assertVisible: "[\\s\\S]*جميع المناديب[\\s\\S]*"
-- tapOn: "ابحث باسم الموظف أو القطاع[\\s\\S]*"
+- tapOn: "ابحث بالاسم[\\s\\S]*"
 - inputText: "TAS-414"
 - hideKeyboard
 - tapOn: "Fake Delegate TAS-414[\\s\\S]*"
