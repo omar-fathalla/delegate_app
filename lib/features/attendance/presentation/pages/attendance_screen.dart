@@ -337,6 +337,21 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _monthSessionsFor!.year == _selectedMonth.year &&
       _monthSessionsFor!.month == _selectedMonth.month;
 
+  /// The sessions the figures and the day list are built from, one row per
+  /// id (TAS-1146). Once the month is loaded it is the whole month plus the
+  /// loaded pages: a page row wins because it has the latest check-in or
+  /// check-out and the actions still waiting on the phone.
+  List<Attendance> _sessionsForSelectedMonth() {
+    if (!_hasMonthSessionsForSelected) return _rawHistory;
+    return {
+      for (final a in _monthSessions!) a.id: a,
+      for (final a in _rawHistory)
+        if (a.checkInTime.year == _selectedMonth.year &&
+            a.checkInTime.month == _selectedMonth.month)
+          a.id: a,
+    }.values.toList();
+  }
+
   /// Loads every session of the selected month so the month summary and
   /// chain chips never depend on how many history pages were scrolled.
   Future<void> _loadMonthSessions() async {
@@ -680,7 +695,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   void _onScroll() {
-    if (_isBottom) {
+    // The whole month is already here: no page to read (TAS-1146).
+    if (_isBottom && !_hasMonthSessionsForSelected) {
       final state = _attendanceBloc.state;
       if (state is AttendanceHistoryLoaded &&
           !state.isLoadingMore &&
@@ -791,10 +807,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     // Whole-month sessions when loaded; otherwise the loaded page as a
     // temporary preview until the month query returns.
-    final statsSource = _hasMonthSessionsForSelected
-        ? _monthSessions!
-        : _rawHistory;
-    for (final item in statsSource) {
+    final source = _sessionsForSelectedMonth();
+    for (final item in source) {
       if (item.checkInTime.month == _selectedMonth.month &&
           item.checkInTime.year == _selectedMonth.year) {
         final dayKey = DateFormat('yyyy-MM-dd').format(item.checkInTime);
@@ -823,7 +837,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _chainFilter = 'all';
     }
 
-    _filteredHistory = _rawHistory.where((attendance) {
+    _filteredHistory = source.where((attendance) {
       final inMonth =
           attendance.checkInTime.month == _selectedMonth.month &&
           attendance.checkInTime.year == _selectedMonth.year;
@@ -959,6 +973,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             _recomputeFilteredHistory();
 
             if (_filteredHistory.isEmpty &&
+                !_hasMonthSessionsForSelected &&
                 !state.hasReachedMax &&
                 !state.isLoadingMore) {
               // Auto-pagination: If current batch doesn't match selected month, load more automatically.
@@ -1212,11 +1227,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       }
     } catch (_) {}
 
-    final sessions = _hasMonthSessionsForSelected
-        ? _monthSessions!
-        : _rawHistory;
     return MonthlyAttendanceStats.compute(
-      sessions: sessions,
+      sessions: _sessionsForSelectedMonth(),
       month: _selectedMonth,
       now: _getTrustedNow(),
       approvedLeaveDays: _approvedLeavesThisMonth,
@@ -2027,7 +2039,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           ),
           itemCount: _monthLoading
               ? 2 + 3
-              : _dayKeys.length + 2 + (state.hasReachedMax ? 0 : 1),
+              : _dayKeys.length +
+                    2 +
+                    (state.hasReachedMax || _hasMonthSessionsForSelected
+                        ? 0
+                        : 1),
           itemBuilder: (context, index) {
             if (index == 0) {
               return _buildUnifiedAttendanceCard(context);
