@@ -10,7 +10,8 @@ const {getFirestore, Timestamp} = require("../../functions/node_modules/firebase
 let db;
 let C;
 let periodCode;
-const NOW = new Date();
+// Fixed: the delegate price depends on the year (TAS-1184).
+const NOW = new Date("2026-12-15T10:00:00Z");
 const delPath = (org, co, uid) => `organizations/${org}/companies/${co}/delegates/${uid}`;
 const company = async (org, co) => (await db.doc(`organizations/${org}/companies/${co}`).get()).get("totalApprovedDelegates") || 0;
 let ev = 0;
@@ -245,6 +246,17 @@ test("TAS-519 (ب): back from a reset on a web approval (version raised), not de
   assert.equal(l.fee, 500);
   assert.equal(l.feeTargetPath, "organizations/x/companies/c40");
   assert.equal((await db.doc("organizations/x/companies/c40").get()).get("hasDeferredPayment"), true);
+});
+
+test("TAS-1184: the event's Cairo day decides the price", async () => {
+  await setCo("q2", "c70", {type: "Product"});
+  await setCo("q2", "c71", {type: "Advertising"});
+  const go = async (co, uid, iso) => (await fee519(delPath("q2", co, uid), {status: "pending", version: 0},
+    web(uid, {version: 1, isDeductedFromCompany: true}), `t1184-${uid}`,
+    {eventTime: iso, now: new Date("2026-12-31T22:10:00Z")})).fee;
+  assert.equal(await go("c70", "u-old", "2026-12-31T21:59:59Z"), 500, "handled after midnight, approved before it");
+  assert.equal(await go("c70", "u-new", "2026-12-31T22:00:00Z"), 1000);
+  assert.equal(await go("c71", "u-ad", "2026-12-31T22:00:00Z"), 600);
 });
 
 test("TAS-519 (أ): suspended by hand and back in the same period: +0 and +0", async () => {

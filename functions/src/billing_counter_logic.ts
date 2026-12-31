@@ -11,6 +11,7 @@ import {
   inferHoldsFromStatusReason,
   parseHolds,
 } from "./holds";
+import {periodCodeAt} from "./billing_cycle";
 
 export const BILLING_LEDGER = "billing_ledger";
 export const BILLING_CONFIG_DOC = "config/billing";
@@ -115,24 +116,38 @@ export function hadResetHold(before: Data | null | undefined): boolean {
 }
 
 /**
+ * TAS-1184: the delegate price by Cairo year. 2026: Advertising 100, any other
+ * type 500. From 2027: Advertising 600, Product 1000, other types stay 500.
+ * Keep the same as itemPrice (tashil-web functions) and delegateFee (tashil-web).
+ */
+export function defaultDelegateFee(companyType: string, at: Date): number {
+  const from2027 = Number(periodCodeAt(at).slice(0, 4)) >= 2027;
+  const type = str(companyType);
+  if (type === "Advertising") return from2027 ? 600 : 100;
+  return from2027 && type === "Product" ? 1000 : 500;
+}
+
+/**
  * TAS-519: the activation fee the web charged until now, charged here only
  * with a count of this period (decision 1: only on a web approval write,
  * versionRaised). Deducted (the request's value is on `after`, decision 4)
  * or back from a billing-cycle reset (TAS-202). Amount: paymentAmount when
- * above zero, else 100 for Advertising and 500 for any other company type
- * (the delegate's own company, decision 2).
+ * above zero, else defaultDelegateFee of the delegate's own company type
+ * (decision 2) on the day of the activation.
  */
 export function activationFee(input: {
   before: Data | null;
   after: Data;
   versionRaised: boolean;
   companyType: string;
+  /** When the delegate was activated. */
+  at: Date;
 }): number {
   if (!input.versionRaised) return 0;
   if (!parseBool(input.after.isDeductedFromCompany) && !hadResetHold(input.before)) return 0;
   const n = Number(input.after.paymentAmount);
   if (Number.isFinite(n) && n > 0) return n;
-  return str(input.companyType) === "Advertising" ? 100 : 500;
+  return defaultDelegateFee(input.companyType, input.at);
 }
 
 /** TAS-519: lastEventId of every ledger written by seed-billing-ledger.js. */
