@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:delegate_app/features/consent/employee_consent_screen.dart';
 import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -161,17 +162,49 @@ class _DelegateCameraCaptureScreenState
   /// Looks up the address and the map, each on its own: the map may take much
   /// longer.
   Future<void> _loadPlace(PhotoGeo geo) async {
-    final known = _placeFor(geo);
-    await Future.wait([
-      if (known?.address == null)
-        _location
-            .address(geo)
-            .then((a) => _learn(PhotoStampPlace(at: geo, address: a))),
-      if (known?.map == null)
-        _location
-            .map(geo)
-            .then((m) => _learn(PhotoStampPlace(at: geo, map: m))),
-    ]);
+    unawaited(_loadMaps());
+    _useReadyMaps();
+    if (_placeFor(geo)?.address != null) return;
+    final address = await _location.address(geo);
+    _learn(PhotoStampPlace(at: geo, address: address));
+  }
+
+  /// TAS-1187: the chain and branches of the permission in use, the chosen
+  /// branch first.
+  String _mapChain = '';
+  List<String> _mapBranches = const [];
+
+  /// A permission may list many branches; the chosen one and a few more are
+  /// kept ready for work without internet.
+  static const int _maxMaps = 8;
+
+  void _needMapsOf(PhotoPermission perm, String chosen) {
+    final branches = {
+      chosen,
+      for (final b in _branchesOf(perm)) b.key,
+    }.take(_maxMaps).toList();
+    if (listEquals(branches, _mapBranches)) return;
+    _mapChain = perm.organizationUID.trim().isNotEmpty
+        ? perm.organizationUID.trim()
+        : _chain.organizationUID.trim();
+    _mapBranches = branches;
+    unawaited(_loadMaps());
+  }
+
+  /// Asks again only for the maps still missing.
+  Future<void> _loadMaps() => Future.wait([
+    for (final id in _mapBranches)
+      _location.prepareMap(_mapChain, id).then((_) => _useReadyMaps()),
+  ]);
+
+  void _useReadyMaps() {
+    if (!mounted) return;
+    for (final geo in {_geo, for (final s in _shots) s.geo}) {
+      if (geo == null || !geo.isPrecise || _placeFor(geo)?.map != null) {
+        continue;
+      }
+      _learn(PhotoStampPlace(at: geo, map: _location.map(geo)));
+    }
   }
 
   void _learn(PhotoStampPlace found) {
@@ -926,6 +959,7 @@ class _DelegateCameraCaptureScreenState
       ];
     }
 
+    _needMapsOf(perm, branch.key);
     final branchName = branch.value;
     final locationCard = Padding(
       padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.md),

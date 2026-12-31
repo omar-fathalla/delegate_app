@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:delegate_app/features/photo_permission/data/services/photo_location_service.dart';
@@ -26,64 +27,120 @@ void main() {
     expect(p.dy - PhotoStampMap.height / 2, closeTo(-54, 0.8));
   });
 
-  group('PhotoStampMapLoader', () {
-    late List<(String, String)> asked;
-    PhotoStampMapLoader loader({
-      String apiKey = 'fakekey',
-      Uint8List? cached,
-      Future<Uint8List> Function()? answer,
-    }) {
-      asked = [];
-      return PhotoStampMapLoader(
-        apiKey: apiKey,
-        readCache: (_) async => cached,
-        download: (url, key) {
-          asked.add((url, key));
-          return answer?.call() ?? Future.value(bytes);
-        },
-      );
-    }
+  test('a position off the picture is not shown on it', () {
+    final map = PhotoStampMap(
+      bytes: bytes,
+      latitude: 30.0445,
+      longitude: 31.2355,
+    );
+    expect(map.shows(geo), isTrue);
+    expect(
+      map.shows(const PhotoGeo(latitude: 30.0445, longitude: 31.2380)),
+      isFalse,
+    );
+    expect(
+      map.shows(const PhotoGeo(latitude: 30.0425, longitude: 31.2355)),
+      isFalse,
+    );
+  });
 
-    test(
-      'asks for the rounded position; the name on disk has no key',
-      () async {
-        final map = await loader().load(geo);
-        expect(map?.latitude, 30.0445);
-        expect(map?.longitude, 31.2355);
-        final (url, key) = asked.single;
-        final query = Uri.parse(url).queryParameters;
-        expect(query['center'], 'lonlat:31.2355,30.0445');
-        expect(query['apiKey'], 'fakekey');
-        expect(key, 'z16_30.0445_31.2355');
+  group('PhotoStampMapLoader', () {
+    Map<String, Object> answer({double latitude = 30.0445}) => {
+      'map': {
+        'latitude': latitude,
+        'longitude': 31.2355,
+        'data': base64Encode(bytes),
       },
+    };
+    late List<Map<String, dynamic>> asked;
+    late Map<String, String> disk;
+    setUp(() {
+      asked = [];
+      disk = {};
+    });
+    PhotoStampMapLoader loader(
+      Future<Object?> Function() server, {
+      bool fresh = true,
+    }) => PhotoStampMapLoader(
+      call: (request) {
+        asked.add(request);
+        return server();
+      },
+      read: (key) async =>
+          disk[key] == null ? null : StoredStampMap(disk[key]!, isFresh: fresh),
+      write: (key, file) async => disk[key] = utf8.decode(file),
     );
 
-    test('a map on the phone needs neither the internet nor a key', () async {
-      final map = await loader(apiKey: '', cached: bytes).load(geo);
-      expect(map?.bytes, bytes);
-      expect(asked, isEmpty);
+    test('asks our server for the branch only, and keeps the map', () async {
+      final l = loader(() async => answer());
+      expect(l.mapAt(geo), isNull);
+      await l.prepare('o1', 'b1');
+      expect(l.mapAt(geo)?.bytes, bytes);
+      expect(asked, [
+        {'organizationId': 'o1', 'branchId': 'b1'},
+      ]);
+      await l.prepare('o1', 'b1');
+      expect(asked, hasLength(1));
+
+      // The next opening, without internet.
+      final next = loader(() => Future.error(Exception('offline')));
+      await next.prepare('o1', 'b1');
+      expect(next.mapAt(geo)?.bytes, bytes);
+      expect(asked, hasLength(1));
     });
 
-    test('a build without a key asks nobody', () async {
-      expect(await loader(apiKey: '').load(geo), isNull);
-      expect(asked, isEmpty);
+    test('an old map is used at once and replaced when it can be', () async {
+      await loader(() async => answer(latitude: 30.044)).prepare('o1', 'b1');
+      final reply = Completer<Object?>();
+      final l = loader(() => reply.future, fresh: false);
+      await l.prepare('o1', 'b1');
+      expect(l.mapAt(geo)?.latitude, 30.044);
+      reply.complete(answer());
+      await pumpEventQueue();
+      expect(l.mapAt(geo)?.latitude, 30.0445);
     });
 
     test('offline: no map, and the next call tries again', () async {
-      final l = loader(answer: () => Future.error(Exception('offline')));
-      expect(await l.load(geo), isNull);
-      expect(await l.load(geo), isNull);
+      final l = loader(() => Future.error(Exception('offline')));
+      await l.prepare('o1', 'b1');
+      await l.prepare('o1', 'b1');
+      expect(l.mapAt(geo), isNull);
       expect(asked, hasLength(2));
     });
 
-    test('two calls for one place share one request', () async {
-      final answer = Completer<Uint8List>();
-      final l = loader(answer: () => answer.future);
-      final both = Future.wait([l.load(geo), l.load(geo)]);
-      await pumpEventQueue();
-      answer.complete(bytes);
-      expect((await both).map((m) => m?.bytes), [bytes, bytes]);
+    test('a branch without a map is asked for once', () async {
+      final l = loader(() async => {'map': null});
+      await l.prepare('o1', 'b1');
+      await l.prepare('o1', 'b1');
+      expect(l.mapAt(geo), isNull);
       expect(asked, hasLength(1));
+      expect(disk, isEmpty);
+    });
+
+    test('two calls for one branch share one request', () async {
+      final reply = Completer<Object?>();
+      final l = loader(() => reply.future);
+      final both = Future.wait([l.prepare('o1', 'b1'), l.prepare('o1', 'b1')]);
+      await pumpEventQueue();
+      reply.complete(answer());
+      await both;
+      expect(asked, hasLength(1));
+    });
+
+    test('a damaged file on the phone is loaded again', () async {
+      disk['o1_b1'] = '{';
+      final l = loader(() async => answer());
+      await l.prepare('o1', 'b1');
+      expect(l.mapAt(geo)?.bytes, bytes);
+    });
+
+    test('the closest branch map is used', () async {
+      var latitude = 30.0435;
+      final l = loader(() async => answer(latitude: latitude));
+      await l.prepare('o1', 'far');
+      latitude = 30.0445;
+      await l.prepare('o1', 'near');
+      expect(l.mapAt(geo)?.latitude, 30.0445);
     });
   });
 

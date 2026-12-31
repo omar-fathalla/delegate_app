@@ -141,8 +141,12 @@ class PhotoLocationReader {
     return p == LocationPermission.always || p == LocationPermission.whileInUse;
   }
 
-  /// The streets around [geo]; null when there is no map (offline).
-  Future<PhotoStampMap?> map(PhotoGeo geo) => _maps.load(geo);
+  /// Gets the map of a branch ready for [map].
+  Future<void> prepareMap(String organizationId, String branchId) =>
+      _maps.prepare(organizationId, branchId);
+
+  /// The streets around [geo]; null when no ready map shows it.
+  PhotoStampMap? map(PhotoGeo geo) => _maps.mapAt(geo);
 
   /// The address of [geo] from the phone's geocoder; null offline.
   Future<String?> address(PhotoGeo geo) async {

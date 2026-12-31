@@ -422,3 +422,4 @@ export {
 } from "./attendance_regularization";
 export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
 export {onDelegateStatsWrite} from "./delegate_stats";
+export {getBranchStampMap} from "./branch_stamp_map";

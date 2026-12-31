@@ -113,8 +113,17 @@ class _FakeLocation extends PhotoLocationReader {
 
   final mapReady = Completer<PhotoStampMap?>();
 
+  final prepared = <(String, String)>[];
+  PhotoStampMap? _map;
+
   @override
-  Future<PhotoStampMap?> map(PhotoGeo geo) => mapReady.future;
+  Future<void> prepareMap(String organizationId, String branchId) async {
+    prepared.add((organizationId, branchId));
+    _map = await mapReady.future;
+  }
+
+  @override
+  PhotoStampMap? map(PhotoGeo geo) => _map;
 }
 
 void main() {
@@ -241,6 +250,7 @@ void main() {
     expect(stamps.single.place?.address, 'Fake Street');
     expect(stamps.single.place?.map, isNull);
 
+    expect(location.prepared.toSet(), {('seed-fake-org', 'b1')});
     location.mapReady.complete(map);
     await t.pumpAndSettle();
     expect(stamps, hasLength(2));
