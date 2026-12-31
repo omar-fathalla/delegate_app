@@ -169,7 +169,7 @@ export async function countBilledActivation(db: Db, a: CountArgs):
   const feeFor = (own: FirebaseFirestore.DocumentSnapshot | null): number => (own && own.exists ?
     activationFee({before: a.before, after, versionRaised: raised,
       companyType: str(own.get("type")) || str(after.companyType),
-      at: a.eventTime ? new Date(a.eventTime) : now}) : 0);
+      at: Number.isNaN(Date.parse(a.eventTime || "")) ? now : new Date(a.eventTime as string)}) : 0);
   if (!on || eventTooOld(a.eventTime, now)) {
     const fee = raised ? feeFor(await ownCompanyRef.get()) : 0;
     if (!on) {
