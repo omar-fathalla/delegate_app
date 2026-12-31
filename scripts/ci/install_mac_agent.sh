@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
 # Install scripts/ci/mac_agent.sh as a LaunchAgent of the current user (no sudo).
-# It runs every 10 minutes while this user is logged in (the Mac's console user).
+# It runs every 10 minutes while this user is logged in (the Mac's console user),
+# from its own detached worktree on origin/dev, which it keeps up to date by
+# itself (TAS-1142). Default: <main checkout>/../worktrees/ci-agent.
 #
 #   bash scripts/ci/install_mac_agent.sh            # install / update
 #   bash scripts/ci/install_mac_agent.sh --remove
 set -euo pipefail
 LABEL="com.tashil.ci.mac-agent"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+MAIN="$(cd "$(git -C "$SRC" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
+REPO="${TASHIL_CI_AGENT_REPO:-$(dirname "$MAIN")/worktrees/ci-agent}"
 DOMAIN="gui/$(id -u)"
 
+if [[ "${1:-}" != "--remove" ]]; then
+  git -C "$SRC" fetch origin dev --quiet
+  if [[ ! -e "$REPO" ]]; then
+    git -C "$MAIN" worktree add --quiet --detach "$REPO" origin/dev
+  elif git -C "$REPO" symbolic-ref -q HEAD >/dev/null || [[ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]]; then
+    echo "$REPO is on a branch or has local changes; the agent could not update it. Nothing changed." >&2
+    exit 1
+  else
+    git -C "$REPO" checkout --quiet --detach origin/dev
+  fi
+fi
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
 if [[ "${1:-}" == "--remove" ]]; then
   rm -f "$PLIST"

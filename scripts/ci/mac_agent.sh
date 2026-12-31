@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Mac CI agent: one pass every 10 minutes (LaunchAgent, scripts/ci/install_mac_agent.sh).
 #
+#  0. Updates its own checkout to origin/dev (TAS-1142), so a new Flutter pin or
+#     gate step on dev is used at once. Only a clean, detached checkout is moved
+#     (install_mac_agent.sh makes one); a branch or local changes are left alone.
 #  1. Health: notifies when a delegate_app runner has been offline > 15 min,
 #     and again when it is back.
 #  2. After each merge: when origin/dev moves, runs the mac-gate job on the new
 #     SHA (local_ci.sh --jobs mac-gate --post-status) -> commit status local-ci/mac-gate.
+#     While it is failing, $STATE/mac-gate-red says since when; merge_guard.sh prints it.
 #  3. Nightly (first pass after 00:30 Cairo): full local_ci.sh on origin/dev
 #     (--no-apk --post-status), then scripts/ci/cleanup.sh.
 #
@@ -27,6 +31,22 @@ notify() {
   log "NOTIFY: $1"
   osascript -e "display notification \"${1//\"/\'}\" with title \"Tashil CI\"" >/dev/null 2>&1 || true
 }
+# --- 0. self-update ----------------------------------------------------------
+self_update() {
+  [[ -z "${MAC_AGENT_UPDATED:-}" ]] || return 0
+  git -C "$REPO" fetch origin dev --quiet || { log "update: fetch failed"; return 0; }
+  [[ "$(git -C "$REPO" rev-parse HEAD)" != "$(git -C "$REPO" rev-parse origin/dev)" ]] || return 0
+  if git -C "$REPO" symbolic-ref -q HEAD >/dev/null \
+    || [[ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]]; then
+    log "update: SKIPPED, $REPO is on a branch or has local changes (rerun scripts/ci/install_mac_agent.sh)"
+    return 0
+  fi
+  git -C "$REPO" checkout --quiet --detach origin/dev || { log "update: checkout failed"; return 0; }
+  log "update: now at $(git -C "$REPO" rev-parse --short HEAD)"
+  # The rest of the pass runs the new version of this script.
+  MAC_AGENT_UPDATED=1 exec bash "$REPO/scripts/ci/mac_agent.sh"
+}
+
 want() { [[ -z "${MAC_AGENT_ONLY:-}" || "$MAC_AGENT_ONLY" == "$1" ]]; }
 
 # --- 1. runner health --------------------------------------------------------
@@ -63,8 +83,15 @@ gate() {
   log "gate: running mac-gate on dev ${sha:0:8}"
   if bash "$REPO/scripts/local_ci.sh" --jobs mac-gate --post-status "$sha" >>"$LOG" 2>&1; then
     log "gate: PASS ${sha:0:8}"
+    rm -f "$STATE/mac-gate-red"
   else
-    notify "mac-gate FAILED on dev ${sha:0:8}. Summary: /tmp/local-ci.noindex/${sha}/SUMMARY.md"
+    # "<failures in a row> <first failing sha> <date> <last failing sha>"
+    local n=0 first="$sha" since
+    since="$(date +%F)"
+    [[ -f "$STATE/mac-gate-red" ]] && read -r n first since _ <"$STATE/mac-gate-red"
+    n=$((n + 1))
+    echo "$n $first $since $sha" >"$STATE/mac-gate-red"
+    notify "mac-gate FAILED on dev ${sha:0:8} (${n} in a row since $since). Summary: /tmp/local-ci.noindex/${sha}/SUMMARY.md"
   fi
 }
 
@@ -85,6 +112,7 @@ nightly() {
   bash "$REPO/scripts/ci/cleanup.sh" >>"$LOG" 2>&1 || true
 }
 
+self_update
 want health && health
 want gate && gate
 want nightly && nightly
