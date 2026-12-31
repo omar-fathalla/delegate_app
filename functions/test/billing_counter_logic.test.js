@@ -51,7 +51,12 @@ test("ledger id is per company and person", () => {
 // TAS-519: the activation fee moves from the web to the counter, same rules as the web.
 test("activationFee: only on a web approval write (versionRaised), deducted or back from a reset", () => {
   const fee = (over) => L.activationFee({before: {status: "suspended"}, after: {status: "active"},
-    versionRaised: true, companyType: "Product", ...over});
+    versionRaised: true, companyType: "Product", at: new Date("2026-12-31T21:59:59Z"), ...over});
+  const in2027 = {at: new Date("2026-12-31T22:00:00Z"), after: {isDeductedFromCompany: true}};
+  assert.equal(fee(in2027), 1000, "TAS-1184: Product from midnight Cairo");
+  assert.equal(fee({...in2027, companyType: "Advertising"}), 600);
+  assert.equal(fee({...in2027, companyType: "Recruitment"}), 500, "not changed");
+  assert.equal(fee({...in2027, after: {isDeductedFromCompany: true, paymentAmount: 200}}), 200);
   assert.equal(fee({after: {isDeductedFromCompany: true}}), 500, "(ج) deducted, default amount");
   assert.equal(fee({after: {isDeductedFromCompany: "Yes", paymentAmount: 200}}), 200, "web parseBool, paymentAmount");
   assert.equal(fee({after: {isDeductedFromCompany: true}, companyType: "Advertising"}), 100, "(ص) Advertising");

@@ -53,6 +53,12 @@ const co = (db) => doc(db, `organizations/${ORG}/companies/${CO}`);
 const asDelegate = (uid) => env.authenticatedContext(uid, {role: "delegate"}).firestore();
 
 describe("company admin on its own company doc", () => {
+  test("TAS-1185: a company admin cannot move the dates that decide the delegate price", async () => {
+    for (const field of ["periodStartedAt", "createdAt"]) {
+      await assertDeniedByRule(updateDoc(co(as("admin-a")), {[field]: new Date("2026-01-01"), updatedAt: serverTimestamp()}));
+    }
+  });
+
   test("cannot clear its debt", () => assertDeniedByRule(updateDoc(co(as("admin-a")), {deferredPayment: 0, hasDeferredPayment: false})));
   test("cannot bump counters", () => assertDeniedByRule(updateDoc(co(as("admin-a")), {totalApprovedDelegates: increment(10)})));
   test("cannot self-approve", () => assertDeniedByRule(updateDoc(co(as("admin-a")), {status: "Approved"})));

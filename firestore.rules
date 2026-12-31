@@ -1394,7 +1394,8 @@ service cloud.firestore {
               'delegates', 'delegatesCount', 'admins', 'organizationUID', 'organizationName',
               'organizationCode', 'companyCodeInOrg', 'companyCodeInOrgPending', 'registeredVia',
               'uid', 'id', 'delegatesForceLogoutAt', 'forceLogoutReason', 'forceLogoutBy',
-              'documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'status']);
+              'documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'status',
+              'periodStartedAt', 'createdAt']);
         }
 
         function companyDocWriteOk(orgId, compId) {

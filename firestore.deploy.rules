@@ -798,7 +798,8 @@ return !ch.hasAny(['deferredPayment', 'hasDeferredPayment', 'totalApprovedDelega
 'delegates', 'delegatesCount', 'admins', 'organizationUID', 'organizationName',
 'organizationCode', 'companyCodeInOrg', 'companyCodeInOrgPending', 'registeredVia',
 'uid', 'id', 'delegatesForceLogoutAt', 'forceLogoutReason', 'forceLogoutBy',
-'documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'status']);
+'documentUrls', 'commercialRegisterNumber', 'taxCardNumber', 'status',
+'periodStartedAt', 'createdAt']);
 }
 function companyDocWriteOk(orgId, compId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
