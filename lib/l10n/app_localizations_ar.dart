@@ -13634,4 +13634,64 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ctPromotionMarketer => 'موظف تسويق العروض';
+
+  @override
+  String get salaryEstimated => 'تقديري';
+
+  @override
+  String get salaryEstimateNote =>
+      'ده تقدير، والرقم النهائي بيحدده الـ HR آخر الشهر';
+
+  @override
+  String get salaryPreviousMonthNote => 'تقديري، ممكن يختلف عن اللي اتصرف';
+
+  @override
+  String get salaryLoadFailedBody => 'مش منك. جرّب تاني بعد دقيقة';
+
+  @override
+  String get salaryExpectedNet => 'الصافي المتوقع';
+
+  @override
+  String get salaryAttendedDays => 'أيام الحضور';
+
+  @override
+  String get salaryWorkHours => 'ساعات الشغل';
+
+  @override
+  String get salaryPaidLeave => 'إجازات مدفوعة';
+
+  @override
+  String get salaryUnpaidLeave => 'إجازات من غير مرتب';
+
+  @override
+  String get salaryAbsence => 'الغياب';
+
+  @override
+  String get salaryPenalties => 'الجزاءات اللي هتتخصم';
+
+  @override
+  String salaryDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+      few: '$count أيام',
+      two: 'يومين',
+      one: 'يوم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String salaryForgottenDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+      few: '$count أيام',
+      two: 'يومين',
+      one: 'يوم واحد',
+    );
+    return '$_temp0 من غير انصراف، فساعاتهم مش محسوبة لحد ما الـ HR يسجلها. كلّم المشرف';
+  }
 }

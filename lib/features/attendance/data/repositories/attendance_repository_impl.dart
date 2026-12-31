@@ -86,7 +86,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
   /// Validates that the user is within the geofence radius of the given branch.
   /// Uses [BranchModel.fromMap] for data parsing (Separation of Concerns).
-  Future<void> _verifyGeofence({
+  /// Returns the id of the branch it read.
+  Future<String> _verifyGeofence({
     required double userLat,
     required double userLong,
     required AttendanceBranchRef branchRef,
@@ -156,6 +157,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         branchName: branchRef.branchName,
       );
     }
+    return resolved.documentId;
   }
 
   @override
@@ -207,9 +209,10 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       }
 
       // --- Anti-Fraud Geofencing ---
+      var checkedBranchId = branchId;
       if (branchName != null) {
         try {
-          await _verifyGeofence(
+          final resolvedId = await _verifyGeofence(
             userLat: lat,
             userLong: long,
             branchRef: AttendanceBranchRef(
@@ -220,6 +223,13 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
             ),
             isCheckIn: true,
           );
+          // TAS-1151: an old printed QR has the branch name only, and the
+          // server refuses a check-in without the branch id. [qrProof] stays
+          // as scanned: the server still refuses an old QR where a signed one
+          // exists.
+          if (branchId == null || branchId.trim().isEmpty) {
+            checkedBranchId = resolvedId;
+          }
         } on BranchUnreachableFailure {
           // Weak network: the branch could not be read from the server.
           // Save on the phone (geofence on the saved coordinates) instead of
@@ -236,7 +246,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         organizationId: organizationId,
         deviceInfo: deviceInfo,
         branchName: branchName,
-        branchId: branchId,
+        branchId: checkedBranchId,
         branchOrganizationUID: branchOrganizationUID,
         delegateName: delegateName,
         phoneNumber: phoneNumber,

@@ -4653,7 +4653,9 @@ service cloud.firestore {
 
     // TAS-1150: maintenance mode of the companies' web portal. The notice is
     // shown before sign-in, so anyone may get it: nothing secret goes in it.
-    // Written by a super admin or the base (free) chain's admin only.
+    // Written by a super admin, or by the admin of a chain listed by name in
+    // config/subscriptions.portalAdminOrgUids (TAS-1156). Not freeChainOrgUids:
+    // that is a billing list and may hold every chain. No list = super admin only.
     match /system_config/web_portal {
       function webPortalWriterOk() {
         let u = userDataRaw();
@@ -4661,7 +4663,7 @@ service cloud.firestore {
         return r in superAdminRoleList()
           || (r in orgAdminRoleList()
             && u.get('organizationUID', '') in get(/databases/$(database)/documents/config/subscriptions)
-              .data.get('freeChainOrgUids', []));
+              .data.get('portalAdminOrgUids', []));
       }
       function webPortalShapeOk(d) {
         return d.keys().hasOnly(['maintenance', 'reopenDate', 'message', 'updatedAt'])

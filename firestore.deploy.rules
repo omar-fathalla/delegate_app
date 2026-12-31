@@ -2891,7 +2891,7 @@ let r = u.get('role', '');
 return r in superAdminRoleList()
 || (r in orgAdminRoleList()
 && u.get('organizationUID', '') in get(/databases/$(database)/documents/config/subscriptions)
-.data.get('freeChainOrgUids', []));
+.data.get('portalAdminOrgUids', []));
 }
 function webPortalShapeOk(d) {
 return d.keys().hasOnly(['maintenance', 'reopenDate', 'message', 'updatedAt'])
