@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_done_text.dart';
+import 'package:delegate_app/core/org/org_scope.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
@@ -50,7 +51,11 @@ class AdminPenaltiesListPage extends StatefulWidget {
     this.showAppBar = true,
     this.ownPenaltiesOnly = false,
     this.companyViewOnly = false,
+    this.firestore,
   });
+
+  @visibleForTesting
+  final FirebaseFirestore? firestore;
 
   @override
   State<AdminPenaltiesListPage> createState() => _AdminPenaltiesListPageState();
@@ -136,12 +141,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         }
       }
 
-      final snapshot = await FirebaseFirestore.instance
+      final snapshot = await (widget.firestore ?? FirebaseFirestore.instance)
           .collection('branches')
           .get();
       if (!mounted) return;
 
-      final list = snapshot.docs.map((doc) {
+      // TAS-1183: only this organization's branches (global staff see all).
+      final orgScope = orgScopeFor(widget.adminDelegate);
+      final docs = orgScope == null
+          ? snapshot.docs
+          : snapshot.docs.where((d) => branchBelongsToOrg(d.data(), orgScope));
+      final list = docs.map((doc) {
         final data = doc.data();
         final name =
             (data['branchName'] as String?) ??
