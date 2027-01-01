@@ -99,6 +99,10 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "حسنًا|OK"
     timeout: 15000
+# The 1st of last month: «اليوم» is there only for another day, and on the 1st
+# of a month this month's «1» is today (TAS-1199).
+- tapOn: "الشهر السابق|Previous month"
+- waitForAnimationToEnd
 - tapOn: "1, .*"
 - tapOn: "حسنًا|OK"
 - extendedWaitUntil:
