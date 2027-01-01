@@ -1,8 +1,9 @@
 /**
  * onFathallaRequestDecided (TAS-1191): the notification for a decision of the
  * base chain's admin on a company's delegate request. Additive: it reads the
- * website's request document and writes only `notifications`. The push goes
- * out from onNotificationCreated.
+ * website's request document and writes only `notifications`, and on an
+ * approved delete `baseChainExcluded` on the delegate's other copies. The push
+ * goes out from onNotificationCreated.
  *
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:onFathallaRequestDecided
@@ -10,10 +11,26 @@
 import {getApps, initializeApp} from "firebase-admin/app";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {baseChainIdFromConfig} from "./base_chain";
-import {fathallaRequestNotification} from "./fathalla_request_notify_logic";
+import {BASE_CHAIN_EXCLUDED, baseChainIdFromConfig} from "./base_chain";
+import {companyCopies} from "./delete_delegate_all_chains";
+import {fathallaRequestNotification, removedFromBaseChain} from "./fathalla_request_notify_logic";
 
 if (getApps().length === 0) initializeApp();
+
+/**
+ * A delegate removed from the base chain stays active in the company's other
+ * chains, and the daily auto-link would create the removed copy again. The
+ * mark keeps it out (planDelegate); a new papers request brings it back.
+ */
+async function keepOutOfBaseChain(db: FirebaseFirestore.Firestore, orgId: string, companyId: string, uid: string) {
+  const {copies} = await companyCopies(db, companyId, uid);
+  const batch = db.batch();
+  for (const ref of copies) {
+    if (ref.path.split("/")[1] === orgId) continue;
+    batch.update(ref, {[BASE_CHAIN_EXCLUDED]: true, updatedAt: FieldValue.serverTimestamp()});
+  }
+  await batch.commit();
+}
 
 /** Writes the notification once. Exported for the emulator test. */
 export async function notifyFathallaDecision(
@@ -23,11 +40,21 @@ export async function notifyFathallaDecision(
   after: Record<string, unknown> | undefined,
 ): Promise<boolean> {
   const n = fathallaRequestNotification(ids, before, after);
-  if (!n) return false;
+  const removed = removedFromBaseChain(before, after);
+  if (!n && !removed) return false;
   // Other chains have no papers requests; asked last, so a write that is not
   // a decision costs no read.
   const config = await db.doc("config/subscriptions").get();
   if (baseChainIdFromConfig(config.data()) !== ids.orgId) return false;
+  if (removed) {
+    try {
+      await keepOutOfBaseChain(db, ids.orgId, ids.companyId, removed);
+    } catch (e) {
+      // The supervisor still hears the decision.
+      functions.logger.error("fathalla delete: copies not marked", {...ids, delegateId: removed, e: String(e)});
+    }
+  }
+  if (!n) return false;
   try {
     await db.collection("notifications").doc(n.id).create({
       ...n.doc,

@@ -6651,6 +6651,7 @@
   "fatChangeFor": "تغيير {paper}",
   "fatResend": "إعادة الإرسال",
   "fatNothingChanged": "لسه ماغيرتش حاجة",
+  "fatAlreadyChanged": "التعديل ده موجود عند فتح الله خلاص.",
   "fatResent": "الطلب رجع لأدمن فتح الله",
   "fatLostTitle": "بدل فاقد",
   "fatLostReceipt": "إيصال بدل الفاقد",

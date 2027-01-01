@@ -23954,6 +23954,12 @@ abstract class AppLocalizations {
   /// TAS-1191 requests at the base chain
   ///
   /// In en, this message translates to:
+  /// **'This change is already at Fathalla.'**
+  String get fatAlreadyChanged;
+
+  /// TAS-1191 requests at the base chain
+  ///
+  /// In en, this message translates to:
   /// **'The request is back with the Fathalla admin'**
   String get fatResent;
 

@@ -24,6 +24,9 @@ const kFathallaRequestClosed = 'fathalla_request_closed';
 /// The callable refused the account: its token has no company role.
 const kFathallaNoAccess = 'fathalla_no_access';
 
+/// Somebody else already made the same change.
+const kFathallaNothingNew = 'fathalla_nothing_new';
+
 /// The save was sent but its answer did not come back.
 const kFathallaFollowupUnconfirmed = 'fathalla_followup_unconfirmed';
 
@@ -144,6 +147,11 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   static final _closed = submitFailure(
     kFathallaRequestClosed,
     'الطلب ده الأدمن خلّص فيه أو اتلغى. حدّث القايمة.',
+  );
+
+  static final _nothingNew = submitFailure(
+    kFathallaNothingNew,
+    'البيانات دي موجودة عند فتح الله خلاص.',
   );
 
   /// A new request is refused while another one of the same delegate is open:
@@ -279,7 +287,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   Future<bool> sendUpdate({
     required FathallaRequestContext ctx,
     required String delegateUid,
-    required FathallaEdit edit,
+    required FathallaEdit form,
     required String requestId,
   }) => _run(() async {
     final request = _requests(
@@ -289,6 +297,8 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
     if (await savedOnServer(request, unconfirmed: _unconfirmed)) return true;
     final delegate = await _delegateForNew(ctx, delegateUid);
     final base = FathallaEditBase(delegate);
+    final edit = fathallaEditOnto(form, base);
+    if (!fathallaHasChanges(base, edit)) throw _nothingNew;
     await _checkChangedIdentity(base, edit, ctx.companyUID, delegateUid);
     final codes = fathallaChangedCodes(base, edit).values.toSet().toList();
     await codeRegistry.reserve(
@@ -442,9 +452,10 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   Future<void> resend({
     required FathallaRequestContext ctx,
     required FathallaRequest request,
-    required FathallaEdit edit,
+    required FathallaEdit form,
   }) => _run(() async {
     final base = await editBaseOf(request);
+    final edit = fathallaEditOnto(form, base);
     final delegateUid = request.delegateUid;
     await _checkChangedIdentity(base, edit, ctx.companyUID, delegateUid);
     final changed = fathallaChangedCodes(base, edit);
@@ -457,6 +468,17 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
     );
     final uploaded = <String>[];
     Future<void> undo() => _undo(codes, request.id, uploaded);
+    // The numbers it no longer uses. One the delegate had before this request
+    // is not reserved by it, so it stays.
+    final used = {
+      for (final p in FathallaPaper.values)
+        if (p.hasCode) edit.codes[p] ?? base.code(p),
+    };
+    Future<void> landed() => codeRegistry.release([
+      for (final p in changed.keys)
+        if (base.code(p) case final old when old.isNotEmpty)
+          if (!used.contains(old)) old,
+    ], request.id);
     if (request.action == FathallaAction.create) {
       final urls = edit.files.isEmpty
           ? const <FathallaPaper, String>{}
@@ -477,7 +499,8 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
           edit: edit,
           urls: urls,
         ),
-        undo,
+        undo: undo,
+        landed: landed,
       );
     } else {
       final urls = await _stagePapers(
@@ -487,26 +510,23 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
         uploaded: uploaded,
         undo: undo,
       );
-      await _updateRequest(request, {
-        'requestedData': fathallaRequestedData(
-          base: base,
-          edit: edit,
-          urls: urls,
-        ),
-        'status': 'pending',
-        'updatedAt': FieldValue.serverTimestamp(),
-        'review': null,
-        'rejectionReason': null,
-      }, undo);
+      await _updateRequest(
+        request,
+        {
+          'requestedData': fathallaRequestedData(
+            base: base,
+            edit: edit,
+            urls: urls,
+          ),
+          'status': 'pending',
+          'updatedAt': FieldValue.serverTimestamp(),
+          'review': null,
+          'rejectionReason': null,
+        },
+        undo: undo,
+        landed: landed,
+      );
     }
-    // The numbers it no longer uses. One the delegate had before this request
-    // is not reserved by it, so it stays.
-    final used = edit.codes.values.toSet();
-    await codeRegistry.release([
-      for (final p in changed.keys)
-        if (base.code(p) case final old when old.isNotEmpty)
-          if (!used.contains(old)) old,
-    ], request.id);
   });
 
   Future<void> resendLostCard({
@@ -534,32 +554,59 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
             uploaded,
             undo,
           );
-    await _updateRequest(request, {
-      'status': 'pending',
-      'rejectionReason': FieldValue.delete(),
-      'requestedData.lostIdReceiptAmount': kFathallaLostCardFee,
-      'requestedData.lostIdReceiptCode': code,
-      'requestedData.lostIdReceiptUrl': ?url,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, undo);
-    if (code != old && old.isNotEmpty) {
-      await codeRegistry.release([old], request.id);
-    }
+    await _updateRequest(
+      request,
+      {
+        'status': 'pending',
+        'rejectionReason': FieldValue.delete(),
+        'requestedData.lostIdReceiptAmount': kFathallaLostCardFee,
+        'requestedData.lostIdReceiptCode': code,
+        'requestedData.lostIdReceiptUrl': ?url,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      undo: undo,
+      landed: () => codeRegistry.release([
+        if (code != old && old.isNotEmpty) old,
+      ], request.id),
+    );
   });
+
+  /// Waits for [write], then runs [landed]. A write with no answer is still on
+  /// its way: [landed] follows it whenever it arrives, and the send says it is
+  /// not confirmed. [refused] runs when the late answer is a refusal.
+  Future<void> _landed(
+    Future<void> write,
+    Future<void> Function() landed, {
+    Future<void> Function()? refused,
+  }) async {
+    try {
+      await write.timeout(commitTimeout);
+    } on TimeoutException {
+      unawaited(
+        write
+            .then((_) => landed(), onError: (_) => refused?.call())
+            .catchError((Object e) => debugPrint('TAS-1191 late write: $e')),
+      );
+      throw _unconfirmed;
+    }
+    await landed();
+  }
 
   Future<void> _updateRequest(
     FathallaRequest r,
-    Map<String, dynamic> data,
-    Future<void> Function() undo,
-  ) async {
+    Map<String, dynamic> data, {
+    required Future<void> Function() undo,
+    required Future<void> Function() landed,
+  }) async {
     try {
-      await _requests(
-        r.organizationUID,
-        r.companyUID,
-      ).doc(r.id).update(data).timeout(commitTimeout);
-    } on TimeoutException {
+      await _landed(
+        _requests(r.organizationUID, r.companyUID).doc(r.id).update(data),
+        landed,
+        refused: undo,
+      );
+    } on SubscriptionSubmitFailure {
       // Still queued on the phone: its codes and files must stay.
-      throw _unconfirmed;
+      rethrow;
     } catch (e) {
       debugPrint('TAS-1191 request update failed: $e');
       await undo();
@@ -569,13 +616,12 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   }
 
   Future<void> _callOrUndo(
-    Map<String, dynamic> data,
-    Future<void> Function() undo,
-  ) async {
+    Map<String, dynamic> data, {
+    required Future<void> Function() undo,
+    required Future<void> Function() landed,
+  }) async {
     try {
-      await _resubmit(data).timeout(commitTimeout);
-    } on TimeoutException {
-      throw _unconfirmed;
+      await _landed(_resubmit(data), landed);
     } on FirebaseFunctionsException catch (e) {
       debugPrint('TAS-1191 resubmit failed: ${e.code} ${e.message}');
       // The server may still have saved it.
@@ -662,13 +708,12 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
           }
         }
         try {
-          await batch.commit().timeout(commitTimeout);
-        } on TimeoutException {
-          throw _unconfirmed;
+          await _landed(batch.commit(), () => codeRegistry.releaseAll(r.id));
+        } on SubscriptionSubmitFailure {
+          rethrow;
         } catch (e) {
           await refuseInMaintenance();
           throw submitBatchFailure(e, 'الطلب ماتلغاش. جرّب تاني.');
         }
-        await codeRegistry.releaseAll(r.id);
       });
 }

@@ -95,6 +95,34 @@ Map<FathallaPaper, String> fathallaChangedCodes(
     if (c != base.code(p)) p: c,
 };
 
+/// [edit] on top of [fresh], the delegate as it is on the server now: a field
+/// or a number the person did not touch takes the value of [fresh], so an old
+/// form never asks to put an older value back.
+FathallaEdit fathallaEditOnto(FathallaEdit edit, FathallaEditBase fresh) {
+  final mine = fathallaChangedInfo(edit.opened, edit.info);
+  final typed = edit.info;
+  final now = fresh.info;
+  String pick(String key, String a, String b) => mine.containsKey(key) ? a : b;
+  return FathallaEdit(
+    opened: fresh,
+    info: FathallaPersonalInfo(
+      firstName: pick('firstName', typed.firstName, now.firstName),
+      middleName: pick('middleName', typed.middleName, now.middleName),
+      lastName: pick('lastName', typed.lastName, now.lastName),
+      motherName: pick('motherName', typed.motherName, now.motherName),
+      nationalId: pick('nationalityID', typed.nationalId, now.nationalId),
+      phone: pick('phoneNumber', typed.phone, now.phone),
+      gender: pick('gender', typed.gender, now.gender),
+      city: pick('city', typed.city, now.city),
+    ),
+    files: edit.files,
+    codes: {
+      for (final MapEntry(key: p, value: c) in edit.codes.entries)
+        if (c != cleanReceiptCode(edit.opened.code(p))) p: c,
+    },
+  );
+}
+
 bool fathallaHasChanges(FathallaEditBase base, FathallaEdit edit) =>
     edit.files.isNotEmpty ||
     fathallaChangedInfo(base, edit.info).isNotEmpty ||

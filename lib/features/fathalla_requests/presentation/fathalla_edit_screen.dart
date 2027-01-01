@@ -141,6 +141,7 @@ class _FathallaEditScreenState extends State<FathallaEditScreen> {
       : null;
 
   FathallaEdit get _edit => FathallaEdit(
+    opened: _base!,
     info: _infoOpen ? _details.info : _base!.info,
     files: Map.of(_files),
     codes: {
@@ -199,8 +200,9 @@ class _FathallaEditScreenState extends State<FathallaEditScreen> {
     }
     final request = widget.request;
     // The admin may have asked for something that is not on this screen, so a
-    // fix without a refused paper can go back as it is.
-    if (!_dirty && (request == null || _refused.isNotEmpty)) {
+    // fix can go back as it is; a refused paper that needs an answer stopped
+    // above.
+    if (!_dirty && request == null) {
       showTashilSnackBar(context, l.fatNothingChanged);
       return;
     }
@@ -210,13 +212,13 @@ class _FathallaEditScreenState extends State<FathallaEditScreen> {
           ? widget.repository.sendUpdate(
               ctx: widget.ctx,
               delegateUid: widget.delegate!['uid'].toString(),
-              edit: _edit,
+              form: _edit,
               requestId: _newId,
             )
           : widget.repository.resend(
               ctx: widget.ctx,
               request: request,
-              edit: _edit,
+              form: _edit,
             ),
     );
   }

@@ -36,3 +36,32 @@ test("one notification per decision, base chain only", {skip: !live}, async () =
   assert.equal(await notifyFathallaDecision(db, {...ids, orgId: "chainA", requestId: "r3"}, pending, back), true, "explicit id wins");
   assert.equal(await notifyFathallaDecision(db, {...ids, requestId: "r2"}, pending, back), false);
 });
+
+test("an approved delete: the daily link does not bring the copy back", {skip: !live}, async () => {
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1191"});
+  const {notifyFathallaDecision} = require("../lib/fathalla_request_notify");
+  const {reconcileCompanyChainLinks} = require("../lib/company_chain_autolink");
+  const db = getFirestore();
+  await db.doc("config/subscriptions").set({freeChainOrgUids: ["base", "chainA", "chainB"], baseChainOrgUid: "base"});
+  for (const org of ["base", "chainA", "chainB"]) {
+    await db.doc(`organizations/${org}`).set({name: org});
+    await db.doc(`organizations/${org}/companies/co9`).set({name: "co9"});
+  }
+  // Approved at the base chain and linked to chainA; the base copy is gone.
+  const copy = (org) => db.doc(`organizations/${org}/companies/co9/delegates/d9`);
+  await copy("chainA").set({uid: "d9", companyUID: "co9", status: "active", autoLinked: true});
+  const plan = (await reconcileCompanyChainLinks(db, "co9", {dryRun: true})).pairsMissing;
+  assert.equal(plan, 2, "without the mark the base copy comes back");
+
+  const before = {status: "pending", actionType: "delete", targetDelegateId: "d9"};
+  const ids = {orgId: "base", companyId: "co9", requestId: "r9"};
+  // No requester: no notification, the mark is still written.
+  assert.equal(await notifyFathallaDecision(db, {...ids, orgId: "chainB"}, before, {...before, status: "approved"}), false);
+  assert.equal((await copy("chainA").get()).data().baseChainExcluded, undefined, "another chain's request");
+  await notifyFathallaDecision(db, ids, before, {...before, status: "approved"});
+  assert.equal((await copy("chainA").get()).data().baseChainExcluded, true);
+
+  await reconcileCompanyChainLinks(db, "co9");
+  assert.equal((await copy("base").get()).exists, false);
+  assert.equal((await copy("chainB").get()).data().baseChainExcluded, true);
+});

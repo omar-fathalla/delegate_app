@@ -14307,6 +14307,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fatNothingChanged => 'Nothing has changed yet';
 
   @override
+  String get fatAlreadyChanged => 'This change is already at Fathalla.';
+
+  @override
   String get fatResent => 'The request is back with the Fathalla admin';
 
   @override

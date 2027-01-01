@@ -17,6 +17,7 @@ String fathallaFailureText(
   kFathallaOpenRequest => l10n.fatOpenRequest,
   kFathallaRequestClosed => l10n.fatRequestClosed,
   kFathallaNoAccess => l10n.fatNoAccess,
+  kFathallaNothingNew => l10n.fatAlreadyChanged,
   kFathallaFollowupUnconfirmed => l10n.fatFollowupUnconfirmed,
   // A staging upload that was not allowed.
   final r when r.startsWith('intent_') => storageIntentFailureText(

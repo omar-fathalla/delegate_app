@@ -154,6 +154,12 @@ class _RefusingBatch extends Fake implements WriteBatch {
   void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) {}
 
   @override
+  void update<T>(DocumentReference<T> document, T data) {}
+
+  @override
+  void delete(DocumentReference document) {}
+
+  @override
   Future<void> commit() => hang
       ? Future<void>.delayed(const Duration(seconds: 2))
       : Future.error(

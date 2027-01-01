@@ -64,7 +64,12 @@ class _FathallaRequestsTabState extends State<FathallaRequestsTab> {
   }
 
   Future<void> _listen() async {
-    if (_failed) setState(() => _failed = false);
+    if (_failed) {
+      setState(() {
+        _failed = false;
+        _all = null;
+      });
+    }
     await _sub?.cancel();
     try {
       final chain = await (widget.loadChain ?? _repo.baseChain)();
@@ -124,7 +129,9 @@ class _FathallaRequestsTabState extends State<FathallaRequestsTab> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final all = _all;
-    if (_failed && all == null) {
+    // A failed listener never comes back by itself, so an older list is not
+    // shown as if it were current.
+    if (_failed) {
       return Center(
         child: EmptyState(
           icon: Icons.cloud_off_rounded,

@@ -60,11 +60,15 @@ List<Map<String, dynamic>> fathallaStoredDocuments(
   ];
 }
 
-/// Whether [delegate] (its base-chain copy) was sent through the papers form:
-/// only that writes the `documents` list. Delegates added by the general form
-/// or linked automatically have none, and keep the general requests.
+/// Whether [delegate] (its base-chain copy) was sent through the papers form.
+/// The general approval writes a `documents` list too, and the automatic link
+/// copies it, so the list alone is not enough: a copy the app's own
+/// registration made says so, and keeps the general requests.
 bool isFathallaPapersDelegate(Map<String, dynamic>? delegate) =>
-    fathallaStoredDocuments(delegate).isNotEmpty;
+    fathallaStoredDocuments(delegate).isNotEmpty &&
+    delegate!['autoLinked'] != true &&
+    _s(delegate['registeredVia']).isEmpty &&
+    _s(delegate['approvedRequestId']).isEmpty;
 
 /// What the delegate's base-chain copy allows, as on the website.
 List<FathallaAction> fathallaDelegateActions(Map<String, dynamic>? delegate) {
@@ -163,10 +167,15 @@ List<FathallaRequest> sortFathallaRequests(Iterable<FathallaRequest> all) {
 /// chain, or on a request sent back for changes.
 class FathallaEdit {
   const FathallaEdit({
+    required this.opened,
     required this.info,
     this.files = const {},
     this.codes = const {},
   });
+
+  /// What the form was filled from. The delegate may have changed on the
+  /// server since then; only what differs from this is the person's edit.
+  final FathallaEditBase opened;
 
   /// All the details as they are on the form, changed or not.
   final FathallaPersonalInfo info;

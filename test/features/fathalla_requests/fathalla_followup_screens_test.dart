@@ -1,5 +1,6 @@
 // TAS-1191: «فتح الله» in «الطلبات», the fix screen, and which way a request
 // on a delegate goes from its card and its profile. Fake data only.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,6 +33,24 @@ Future<void> _settle(WidgetTester t) async {
 }
 
 Finder _key(String k) => find.byKey(ValueKey(k));
+
+/// A list that loads, then fails when the test says so.
+class _BrokenRepository extends FathallaFollowupRepository {
+  _BrokenRepository(FakeFirebaseFirestore db) : super(firestore: db);
+
+  // `onCancel`: without one, cancel answers outside the test's clock.
+  final requests = StreamController<List<FathallaRequest>>(
+    onCancel: () async {},
+  );
+  bool fixed = false;
+
+  @override
+  Stream<List<FathallaRequest>> watchRequests(String org, String co) {
+    if (fixed) return super.watchRequests(org, co);
+    super.watchRequests(org, co).first.then(requests.add);
+    return requests.stream;
+  }
+}
 
 void main() {
   late FakeFirebaseFirestore db;
@@ -186,8 +205,34 @@ void main() {
     });
   });
 
+  testWidgets('a list whose listener stopped says so, and a retry works', (
+    t,
+  ) async {
+    await request('wait', 'suspend', 'pending');
+    final broken = _BrokenRepository(db);
+    await pump(
+      t,
+      Scaffold(
+        body: FathallaRequestsTab(
+          supervisor: fakeSupervisor,
+          repository: broken,
+        ),
+      ),
+    );
+    expect(_key('fathalla_request_wait'), findsOneWidget);
+    broken.requests.addError(StateError('permission-denied'));
+    await _settle(t);
+    expect(_key('fathalla_request_wait'), findsNothing);
+    broken.fixed = true;
+    await tapOn(t, find.text('إعادة المحاولة'));
+    expect(_key('fathalla_request_wait'), findsOneWidget);
+  });
+
   group('fix a request', () {
-    Future<void> openFix(WidgetTester t) async {
+    Future<void> openFix(
+      WidgetTester t, {
+      String refused = 'nationalityId',
+    }) async {
       await request(
         'back',
         'create',
@@ -196,7 +241,7 @@ void main() {
           'review': {
             'documents': [
               {
-                'documentKey': 'nationalityId',
+                'documentKey': refused,
                 'status': 'rejected',
                 'reason': 'مش واضحة',
               },
@@ -245,6 +290,16 @@ void main() {
       expect(resubmits, hasLength(1));
       expect(find.text('open'), findsOneWidget);
       expect(find.text('الطلب رجع لأدمن فتح الله'), findsOneWidget);
+    });
+
+    testWidgets('a refused receipt the company pays can go back', (t) async {
+      await db.doc('$_co/delegates/$_uid').update({
+        'isDeductedFromCompany': true,
+      });
+      await openFix(t, refused: 'paymentReceipt');
+      await tapOn(t, _key('fathalla_edit_send'));
+      expect(resubmits, hasLength(1));
+      expect(resubmits.single['receiptCode'], '');
     });
 
     testWidgets('leaving with a new file asks first', (t) async {

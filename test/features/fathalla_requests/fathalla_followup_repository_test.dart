@@ -37,12 +37,15 @@ void main() {
   late List<Map<String, dynamic>> resubmits;
   late List<Map<String, dynamic>> checks;
   Object? resubmitError;
+  var resubmitTakes = Duration.zero;
   var intent = const StorageIntentResult.ok();
 
   FathallaFollowupRepository repo([
     FakeFileStore? store,
     FirebaseFirestore? on,
+    Duration timeout = const Duration(seconds: 40),
   ]) => FathallaFollowupRepository(
+    commitTimeout: timeout,
     firestore: on ?? db,
     files: files = store ?? FakeFileStore(),
     duplicateCheck: (d) async {
@@ -52,6 +55,7 @@ void main() {
     resubmit: (d) async {
       resubmits.add(d);
       if (resubmitError != null) throw resubmitError!;
+      await Future<void>.delayed(resubmitTakes);
     },
     uploadIntent: (_, _) async => intent,
   );
@@ -93,6 +97,7 @@ void main() {
     resubmits = [];
     checks = [];
     resubmitError = null;
+    resubmitTakes = Duration.zero;
     intent = const StorageIntentResult.ok();
     await db.doc(_co).set({'name': 'Fake Co', 'type': 'Product'});
     final fixture = jsonDecode(
@@ -116,8 +121,10 @@ void main() {
     Map<FathallaPaper, FathallaPaperFile> files = const {},
     Map<FathallaPaper, String> codes = const {},
   }) async {
-    final i = base((await read(_delegate))!).info;
+    final opened = base((await read(_delegate))!);
+    final i = opened.info;
     return FathallaEdit(
+      opened: opened,
       info: FathallaPersonalInfo(
         firstName: firstName ?? i.firstName,
         middleName: i.middleName,
@@ -229,7 +236,7 @@ void main() {
     await repo().sendUpdate(
       ctx: fakeContext,
       delegateUid: _uid,
-      edit: await edit(
+      form: await edit(
         phone: '01000001199',
         files: {
           FathallaPaper.insurance: fakeFile('s1.jpg', second: true),
@@ -275,7 +282,7 @@ void main() {
     final earlier = await repo().sendUpdate(
       ctx: fakeContext,
       delegateUid: _uid,
-      edit: await edit(phone: '01000001199'),
+      form: await edit(phone: '01000001199'),
       requestId: 'r9',
     );
     expect(earlier, isTrue, reason: 'so the screen says which one was sent');
@@ -288,11 +295,89 @@ void main() {
       repo(null, RefusingFirestore(db, queued: '$_co/requests/r9')).sendUpdate(
         ctx: fakeContext,
         delegateUid: _uid,
-        edit: await edit(phone: '01000001199'),
+        form: await edit(phone: '01000001199'),
         requestId: 'r9',
       ),
       _fails(kFathallaFollowupUnconfirmed),
     );
+  });
+
+  group('the delegate changed after the form opened', () {
+    test('an update asks only for what the person changed', () async {
+      final form = await edit(
+        files: {FathallaPaper.personalPhoto: fakeFile('p.jpg')},
+        codes: {FathallaPaper.electronicReceipt: '11902'},
+      );
+      await db.doc(_delegate).update({
+        'phoneNumber': '01000001177',
+        'documents': [
+          for (final d in (await read(_delegate))!['documents'] as List)
+            {
+              ...d as Map<String, dynamic>,
+              if (d['documentKey'] == 'electronicPaymentReceipt')
+                'receiptCode': '11977',
+            },
+        ],
+      });
+      await repo().sendUpdate(
+        ctx: fakeContext,
+        delegateUid: _uid,
+        form: form,
+        requestId: 'r9',
+      );
+      final asked = (await read('$_co/requests/r9'))!['requestedData'] as Map;
+      expect(asked['personalPhoto'], 'https://fake/personalPhoto');
+      expect(asked.containsKey('phoneNumber'), isFalse);
+      expect(asked.containsKey('electronicPaymentReceipt'), isFalse);
+      expect(checks, isEmpty);
+      expect(await read('used_receipt_codes/11902'), isNull);
+    });
+
+    test('a create sent back keeps the newer details', () async {
+      final r = await seed(FathallaAction.create, 'action_required');
+      final form = await edit(firstName: 'Omar');
+      await db.doc(_delegate).update({'phoneNumber': '01000001177'});
+      await repo().resend(ctx: fakeContext, request: r, form: form);
+      expect(resubmits.single['firstName'], 'omar');
+      expect(resubmits.single['phoneNumber'], '01000001177');
+    });
+
+    test('the same change made elsewhere is not sent twice', () async {
+      final form = await edit(phone: '01000001199');
+      await db.doc(_delegate).update({'phoneNumber': '01000001199'});
+      await expectLater(
+        repo().sendUpdate(
+          ctx: fakeContext,
+          delegateUid: _uid,
+          form: form,
+          requestId: 'r9',
+        ),
+        _fails(kFathallaNothingNew),
+      );
+      expect(await requests(), isEmpty);
+    });
+  });
+
+  test('a slow second send frees the old number when it lands', () async {
+    final r = await seed(FathallaAction.create, 'action_required');
+    await db.doc('used_receipt_codes/11902').set({
+      'receiptCode': '11902',
+      'requestId': 'r1',
+      'status': 'reserved',
+    });
+    resubmitTakes = const Duration(milliseconds: 200);
+    await expectLater(
+      repo(null, null, const Duration(milliseconds: 20)).resend(
+        ctx: fakeContext,
+        request: r,
+        form: await edit(codes: {FathallaPaper.electronicReceipt: '11999'}),
+      ),
+      _fails(kFathallaFollowupUnconfirmed),
+    );
+    expect(await read('used_receipt_codes/11902'), isNotNull);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(await read('used_receipt_codes/11902'), isNull);
+    expect((await read('used_receipt_codes/11999'))!['requestId'], 'r1');
   });
 
   test('one open request at a time', () async {
@@ -313,7 +398,7 @@ void main() {
       repo(FakeFileStore(failOn: 'electronic')).sendUpdate(
         ctx: fakeContext,
         delegateUid: _uid,
-        edit: await edit(
+        form: await edit(
           files: {
             FathallaPaper.personalPhoto: fakeFile('p.jpg'),
             FathallaPaper.electronicReceipt: fakeFile('e.jpg'),
@@ -373,7 +458,7 @@ void main() {
       await repo().resend(
         ctx: fakeContext,
         request: r,
-        edit: await edit(
+        form: await edit(
           firstName: 'Omar',
           files: {FathallaPaper.health: fakeFile('h.jpg', second: true)},
         ),
@@ -431,7 +516,7 @@ void main() {
           repo().resend(
             ctx: fakeContext,
             request: r,
-            edit: await edit(files: {FathallaPaper.health: fakeFile('h.jpg')}),
+            form: await edit(files: {FathallaPaper.health: fakeFile('h.jpg')}),
           ),
           _fails(reason),
         );
@@ -449,7 +534,7 @@ void main() {
         repo().resend(
           ctx: fakeContext,
           request: r,
-          edit: await edit(files: {FathallaPaper.health: fakeFile('h.jpg')}),
+          form: await edit(files: {FathallaPaper.health: fakeFile('h.jpg')}),
         ),
         _fails(kFathallaFollowupUnconfirmed),
       );
@@ -474,7 +559,8 @@ void main() {
       await repo().resend(
         ctx: fakeContext,
         request: r,
-        edit: FathallaEdit(
+        form: FathallaEdit(
+          opened: await repo().editBaseOf(r),
           info: (await repo().editBaseOf(r)).info,
           files: {FathallaPaper.personalPhoto: fakeFile('p.jpg')},
         ),
@@ -546,6 +632,26 @@ void main() {
       );
     });
 
+    test('a slow one frees the code when it lands', () async {
+      final r = await seed(FathallaAction.create, 'pending');
+      await db.doc('used_receipt_codes/11901').set({
+        'receiptCode': '11901',
+        'requestId': 'r1',
+        'status': 'reserved',
+      });
+      await expectLater(
+        repo(
+          null,
+          RefusingFirestore(db, hang: true),
+          const Duration(milliseconds: 20),
+        ).cancel(r, staffUid: 'sup'),
+        _fails(kFathallaFollowupUnconfirmed),
+      );
+      expect(await read('used_receipt_codes/11901'), isNotNull);
+      await Future<void>.delayed(const Duration(milliseconds: 2200));
+      expect(await read('used_receipt_codes/11901'), isNull);
+    });
+
     test('is refused once the admin decided', () async {
       final r = await seed(FathallaAction.suspend, 'pending');
       await db.doc('$_co/requests/r1').update({'status': 'approved'});
@@ -557,7 +663,18 @@ void main() {
   });
 
   test('only the papers form makes a papers delegate', () async {
-    expect(isFathallaPapersDelegate(await read(_delegate)), isTrue);
+    final papers = (await read(_delegate))!;
+    expect(isFathallaPapersDelegate(papers), isTrue);
+    // The general approval writes `documents` too, and the link copies them.
+    for (final general in [
+      {'registeredVia': 'mobile_app'},
+      {'approvedRequestId': 'x'},
+      {'autoLinked': true},
+    ]) {
+      final copy = {...papers, ...general};
+      expect(isFathallaPapersDelegate(copy), isFalse, reason: '$general');
+      expect(fathallaDelegateActions(copy), isEmpty);
+    }
     expect(isFathallaPapersDelegate({'documents': <Object>[]}), isFalse);
     expect(isFathallaPapersDelegate({'uid': 'x'}), isFalse);
     expect(isFathallaPapersDelegate(null), isFalse);

@@ -1,7 +1,7 @@
 /** TAS-1191: which change is a decision, and what the supervisor reads. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {fathallaDecision, fathallaRequestNotification} = require("../lib/fathalla_request_notify_logic");
+const {fathallaDecision, fathallaRequestNotification, removedFromBaseChain} = require("../lib/fathalla_request_notify_logic");
 
 const at = (ms) => ({toMillis: () => ms});
 const IDS = {orgId: "base", companyId: "co1", requestId: "r1"};
@@ -50,6 +50,13 @@ test("sent back twice: two notifications; an unknown action still reads well", (
   assert.notEqual(a.id, b.id);
   assert.equal(decide({status: "approved", actionType: "zzz", targetDelegateName: ""}).doc.body,
     "طلب المندوب اتوافق عليه.");
+});
+
+test("only an approved delete removes the delegate", () => {
+  const del = {...pending, actionType: "delete", targetDelegateId: "d1"};
+  assert.equal(removedFromBaseChain(del, {...del, status: "approved"}), "d1");
+  assert.equal(removedFromBaseChain(del, {...del, status: "rejected"}), "");
+  assert.equal(removedFromBaseChain({...del, actionType: "update"}, {...del, actionType: "update", status: "approved"}), "");
 });
 
 test("no requester: nothing to send", () => {

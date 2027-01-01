@@ -14179,6 +14179,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fatNothingChanged => 'لسه ماغيرتش حاجة';
 
   @override
+  String get fatAlreadyChanged => 'التعديل ده موجود عند فتح الله خلاص.';
+
+  @override
   String get fatResent => 'الطلب رجع لأدمن فتح الله';
 
   @override

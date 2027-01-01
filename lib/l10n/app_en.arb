@@ -12440,6 +12440,8 @@
   "@fatResend": {"description": "TAS-1191 requests at the base chain"},
   "fatNothingChanged": "Nothing has changed yet",
   "@fatNothingChanged": {"description": "TAS-1191 requests at the base chain"},
+  "fatAlreadyChanged": "This change is already at Fathalla.",
+  "@fatAlreadyChanged": {"description": "TAS-1191 requests at the base chain"},
   "fatResent": "The request is back with the Fathalla admin",
   "@fatResent": {"description": "TAS-1191 requests at the base chain"},
   "fatLostTitle": "Replacement card",
