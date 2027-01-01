@@ -257,6 +257,43 @@ void main() {
     expect(files.stored, isEmpty);
   });
 
+  group('clearing the draft', () {
+    Future<void> hold() => db.doc('used_receipt_codes/11901').set({
+      'requestId': fakeIds.request,
+      'status': 'reserved',
+    });
+
+    test('gives back the codes of a request that was never saved', () async {
+      await hold();
+      await repo().discard('base', 'co1', fakeIds);
+      await pumpEventQueue();
+      expect(await code('11901'), isNull);
+    });
+
+    test('a request that arrived keeps its codes', () async {
+      await hold();
+      await db.doc(_request).set({'status': 'pending'});
+      await repo().discard('base', 'co1', fakeIds);
+      await pumpEventQueue();
+      expect(await code('11901'), isNotNull);
+    });
+
+    test('is refused while the request is queued on the phone', () async {
+      await hold();
+      final r = FathallaRequestRepository(
+        firestore: RefusingFirestore(db, queued: _request),
+        files: FakeFileStore(),
+        duplicateCheck: (_) async => const {'duplicate': false},
+      );
+      await expectLater(
+        r.discard('base', 'co1', fakeIds),
+        _fails(kFathallaUnconfirmed),
+      );
+      await pumpEventQueue();
+      expect(await code('11901'), isNotNull);
+    });
+  });
+
   test('the price follows the company record, not the screen', () async {
     await db.doc(_co).update({'type': 'Advertising'});
     await send(repo());

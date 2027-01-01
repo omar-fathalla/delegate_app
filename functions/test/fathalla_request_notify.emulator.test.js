@@ -16,6 +16,8 @@ test("one notification per decision, base chain only", {skip: !live}, async () =
   const db = getFirestore();
   // Every chain is free on prod: the first one is the base chain.
   await db.doc("config/subscriptions").set({freeChainOrgUids: ["base", "chainA"]});
+  await db.doc("users/sup").set({companyUID: "co1"});
+  await db.doc("users/other").set({companyUID: "co2"});
   const pending = {status: "pending", actionType: "suspend", requestedBy: "sup", targetDelegateName: "x"};
   const back = {...pending, status: "action_required", rejectionReason: "r", reviewedAt: Timestamp.fromMillis(5)};
   const ids = {orgId: "base", companyId: "co1", requestId: "r1"};
@@ -26,6 +28,11 @@ test("one notification per decision, base chain only", {skip: !live}, async () =
   assert.equal(await notifyFathallaDecision(db, ids, pending,
     {...back, reviewedAt: Timestamp.fromMillis(9)}), true, "sent back a second time");
   assert.equal(await notifyFathallaDecision(db, {...ids, orgId: "chainA"}, pending, back), false);
+
+  for (const requestedBy of ["other", "nobody"]) {
+    assert.equal(await notifyFathallaDecision(db, ids, {...pending, requestedBy},
+      {...back, requestedBy, reviewedAt: Timestamp.fromMillis(11)}), false, `${requestedBy} is not of the company`);
+  }
 
   const all = await db.collection("notifications").where("requestId", "==", "r1").get();
   assert.deepEqual(all.docs.map((d) => d.id).sort(),

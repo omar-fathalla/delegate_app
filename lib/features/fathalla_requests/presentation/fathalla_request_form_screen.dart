@@ -189,6 +189,10 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
       ),
     );
     if (yes != true || !mounted) return;
+    final ok = await _guard(
+      () => _repo.discard(widget.chain.uid, widget.supervisor.companyUID, _ids),
+    );
+    if (!ok || !mounted) return;
     _saveTimer?.cancel();
     await _store.clear();
     if (!mounted) return;

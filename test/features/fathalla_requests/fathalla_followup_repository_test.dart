@@ -54,8 +54,10 @@ void main() {
     },
     resubmit: (d) async {
       resubmits.add(d);
+      if (resubmitTakes > Duration.zero) {
+        await Future<void>.delayed(resubmitTakes);
+      }
       if (resubmitError != null) throw resubmitError!;
-      await Future<void>.delayed(resubmitTakes);
     },
     uploadIntent: (_, _) async => intent,
   );
@@ -379,6 +381,30 @@ void main() {
     expect(await read('used_receipt_codes/11902'), isNull);
     expect((await read('used_receipt_codes/11999'))!['requestId'], 'r1');
   });
+
+  for (final (code, kept) in [
+    ('failed-precondition', false),
+    ('internal', true),
+  ]) {
+    test(
+      'a late $code: the new number is ${kept ? 'kept' : 'freed'}',
+      () async {
+        final r = await seed(FathallaAction.create, 'action_required');
+        resubmitTakes = const Duration(milliseconds: 100);
+        resubmitError = FirebaseFunctionsException(code: code, message: 'x');
+        await expectLater(
+          repo(null, null, const Duration(milliseconds: 20)).resend(
+            ctx: fakeContext,
+            request: r,
+            form: await edit(codes: {FathallaPaper.electronicReceipt: '11999'}),
+          ),
+          _fails(kFathallaFollowupUnconfirmed),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        expect(await read('used_receipt_codes/11999') != null, kept);
+      },
+    );
+  }
 
   test('one open request at a time', () async {
     await seed(FathallaAction.suspend, 'action_required');

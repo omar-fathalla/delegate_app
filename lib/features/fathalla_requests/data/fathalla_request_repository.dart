@@ -163,6 +163,31 @@ class FathallaRequestRepository {
     if (taken != null) throw receiptCodeUsedFailure;
   }
 
+  /// Gives back the receipt codes of a draft that is being cleared. Throws
+  /// while its request is still queued on the phone: it may be sent any moment.
+  Future<void> discard(String org, String co, FathallaRequestIds ids) async {
+    final request = companyRef(org, co).collection('requests').doc(ids.request);
+    try {
+      final own = await request.get(const GetOptions(source: Source.cache));
+      if (own.exists && own.metadata.hasPendingWrites) throw _unconfirmed;
+    } on FirebaseException {
+      // Not in the cache: nothing is queued.
+    }
+    unawaited(_releaseUnsent(request));
+  }
+
+  Future<void> _releaseUnsent(
+    DocumentReference<Map<String, dynamic>> request,
+  ) async {
+    try {
+      // A request that arrived keeps its codes.
+      if ((await request.get(fromServer)).exists) return;
+      await codeRegistry.releaseAll(request.id);
+    } catch (e) {
+      debugPrint('TAS-1190 draft codes not released: $e');
+    }
+  }
+
   /// Returns true when an earlier try had already saved this request: what was
   /// changed on the form since then is not in it.
   Future<bool> submit({

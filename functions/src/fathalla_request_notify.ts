@@ -20,7 +20,7 @@ if (getApps().length === 0) initializeApp();
 /**
  * A delegate removed from the base chain stays active in the company's other
  * chains, and the daily auto-link would create the removed copy again. The
- * mark keeps it out (planDelegate); a new papers request brings it back.
+ * mark keeps it out (planDelegate).
  */
 async function keepOutOfBaseChain(db: FirebaseFirestore.Firestore, orgId: string, companyId: string, uid: string) {
   const {copies} = await companyCopies(db, companyId, uid);
@@ -55,6 +55,13 @@ export async function notifyFathallaDecision(
     }
   }
   if (!n) return false;
+  // The rules do not tie `requestedBy` to the writer: only someone of the
+  // request's company hears about it.
+  const to = (await db.doc(`users/${n.doc.delegateUid}`).get()).data();
+  if (to?.companyUID !== ids.companyId) {
+    functions.logger.warn("fathalla request: requester is not of the company", ids);
+    return false;
+  }
   try {
     await db.collection("notifications").doc(n.id).create({
       ...n.doc,

@@ -71,7 +71,7 @@ export function fathallaRequestNotification(
   ids: {orgId: string; companyId: string; requestId: string},
   before: Doc,
   after: Doc,
-): {id: string; doc: Record<string, unknown>} | null {
+): {id: string; doc: Record<string, unknown> & {delegateUid: string}} | null {
   const status = fathallaDecision(before, after);
   if (!status) return null;
   const a = after || {};

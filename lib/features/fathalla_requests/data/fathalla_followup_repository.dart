@@ -577,14 +577,14 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
   Future<void> _landed(
     Future<void> write,
     Future<void> Function() landed, {
-    Future<void> Function()? refused,
+    required Future<void> Function(Object error) refused,
   }) async {
     try {
       await write.timeout(commitTimeout);
     } on TimeoutException {
       unawaited(
         write
-            .then((_) => landed(), onError: (_) => refused?.call())
+            .then((_) => landed(), onError: refused)
             .catchError((Object e) => debugPrint('TAS-1191 late write: $e')),
       );
       throw _unconfirmed;
@@ -602,7 +602,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
       await _landed(
         _requests(r.organizationUID, r.companyUID).doc(r.id).update(data),
         landed,
-        refused: undo,
+        refused: (_) => undo(),
       );
     } on SubscriptionSubmitFailure {
       // Still queued on the phone: its codes and files must stay.
@@ -621,22 +621,30 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
     required Future<void> Function() landed,
   }) async {
     try {
-      await _landed(_resubmit(data), landed);
+      await _landed(
+        _resubmit(data),
+        landed,
+        refused: (e) async {
+          if (e is FirebaseFunctionsException && !_mayHaveSaved(e)) {
+            await undo();
+          }
+        },
+      );
     } on FirebaseFunctionsException catch (e) {
       debugPrint('TAS-1191 resubmit failed: ${e.code} ${e.message}');
-      // The server may still have saved it.
-      if (const {
-        'deadline-exceeded',
-        'unavailable',
-        'internal',
-        'unknown',
-      }.contains(e.code)) {
-        throw _unconfirmed;
-      }
+      if (_mayHaveSaved(e)) throw _unconfirmed;
       await undo();
       throw _resubmitFailure(e);
     }
   }
+
+  /// An error that is no answer: the server may still have saved it.
+  static bool _mayHaveSaved(FirebaseFunctionsException e) => const {
+    'deadline-exceeded',
+    'unavailable',
+    'internal',
+    'unknown',
+  }.contains(e.code);
 
   static SubscriptionSubmitFailure _resubmitFailure(
     FirebaseFunctionsException e,
@@ -708,7 +716,11 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
           }
         }
         try {
-          await _landed(batch.commit(), () => codeRegistry.releaseAll(r.id));
+          await _landed(
+            batch.commit(),
+            () => codeRegistry.releaseAll(r.id),
+            refused: (_) async {},
+          );
         } on SubscriptionSubmitFailure {
           rethrow;
         } catch (e) {
