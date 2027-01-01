@@ -4,11 +4,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.dart';
 import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
+import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_receipt_codes.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_docs.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
+import 'package:delegate_app/features/fathalla_requests/domain/fathalla_request.dart';
+import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
+import 'package:delegate_app/injection_container.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
@@ -20,6 +25,31 @@ const kFathallaUploadFailed = 'fathalla_upload_failed';
 /// The save was sent but its answer did not come back. Sending again is safe:
 /// the same ids are used and [FathallaRequestRepository.submit] looks first.
 const kFathallaUnconfirmed = 'fathalla_unconfirmed';
+
+/// TAS-1193: why a delegate of the company's other chains cannot be sent to
+/// the base chain now.
+const kFathallaAlreadyThere = 'fathalla_already_there';
+const kFathallaNotActive = 'fathalla_not_active';
+const kFathallaBadNationalId = 'fathalla_bad_national_id';
+const kFathallaBadPhone = 'fathalla_bad_phone';
+const kFathallaJustRemoved = 'fathalla_just_removed';
+const kFathallaOldAccount = 'fathalla_old_account';
+
+/// TAS-1193: a delegate who already works in the company, to be sent to the
+/// base chain with the same uid.
+class FathallaExistingDelegate {
+  const FathallaExistingDelegate({
+    required this.uid,
+    required this.sourceOrg,
+    required this.info,
+  });
+
+  final String uid;
+
+  /// The chain of the active copy the details come from.
+  final String sourceOrg;
+  final FathallaPersonalInfo info;
+}
 
 /// The ids of one request. They stay the same across retries, so a save whose
 /// answer was lost is found instead of written twice.
@@ -83,14 +113,22 @@ class FathallaRequestRepository {
     this._files,
     FathallaDuplicateCheck? duplicateCheck,
     this.commitTimeout = const Duration(seconds: 40),
+    DateTime Function()? now,
   }) : db = firestore ?? FirebaseFirestore.instance,
-       _duplicateCheck = duplicateCheck ?? _callDuplicate;
+       _duplicateCheck = duplicateCheck ?? _callDuplicate,
+       _now = now ?? _trustedNow;
 
   @protected
   final FirebaseFirestore db;
   FathallaFileStore? _files;
   final FathallaDuplicateCheck _duplicateCheck;
   final Duration commitTimeout;
+  final DateTime Function() _now;
+
+  /// Not the phone's own clock: the wait after a removal depends on it.
+  static DateTime _trustedNow() => sl.isRegistered<TrustedTimeService>()
+      ? sl<TrustedTimeService>().now
+      : DateTime.now();
 
   @protected
   FathallaFileStore get store => _files ??= FirebaseFathallaFileStore();
@@ -113,10 +151,93 @@ class FathallaRequestRepository {
   DocumentReference<Map<String, dynamic>> companyRef(String org, String co) =>
       db.doc('organizations/$org/companies/$co');
 
-  FathallaRequestIds newIds() => FathallaRequestIds(
+  /// [delegate]: the uid of a delegate who already works in the company.
+  FathallaRequestIds newIds({String? delegate}) => FathallaRequestIds(
     request: db.collection('requests').doc().id,
-    delegate: db.collection('delegates').doc().id,
+    delegate: delegate ?? db.collection('delegates').doc().id,
   );
+
+  /// TAS-1193: the delegate [uid] as the papers form starts from it, or a
+  /// [SubscriptionSubmitFailure] with the reason it cannot be sent to [org]
+  /// now. [sourceOrg] is the chain whose copy the caller looks at; another
+  /// active one is used when that copy is not active. All from the server.
+  Future<FathallaExistingDelegate> existingDelegate({
+    required String org,
+    required String co,
+    required String uid,
+    required String sourceOrg,
+  }) async {
+    final company = companyRef(org, co);
+    final [own, companyDoc] = await Future.wait([
+      company.collection('delegates').doc(uid).get(fromServer),
+      company.get(fromServer),
+    ]);
+    if (own.exists) {
+      throw submitFailure(kFathallaAlreadyThere, 'المندوب موجود في فتح الله.');
+    }
+    if (!companyDoc.exists) throw _companyMissing;
+    final requests = await company
+        .collection('requests')
+        .where('targetDelegateId', isEqualTo: uid)
+        .get(fromServer);
+    final now = _now();
+    if (requests.docs.any(
+      (d) => FathallaRequest(d.id, d.data()).removedCopyJustNow(now),
+    )) {
+      throw submitFailure(
+        kFathallaJustRemoved,
+        'المندوب لسه متشال من فتح الله. جرّب بعد 10 دقايق.',
+      );
+    }
+    final copy = await _activeCopy(org, co, uid, sourceOrg);
+    if (copy == null) {
+      throw submitFailure(
+        kFathallaNotActive,
+        'المندوب مش نشط في سلاسل الشركة.',
+      );
+    }
+    final info = fathallaInfoOfGeneral(copy.data()!);
+    if (!isPlausibleNewDelegateId(info.nationalId)) {
+      throw submitFailure(
+        kFathallaBadNationalId,
+        'الرقم القومي المسجل للمندوب مش صحيح.',
+      );
+    }
+    if (!isDelegateMobile(info.phone)) {
+      throw submitFailure(
+        kFathallaBadPhone,
+        'رقم الموبايل المسجل للمندوب مش صحيح.',
+      );
+    }
+    return FathallaExistingDelegate(
+      uid: uid,
+      sourceOrg: copy.reference.path.split('/')[1],
+      info: info,
+    );
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>?> _activeCopy(
+    String org,
+    String co,
+    String uid,
+    String sourceOrg,
+  ) async {
+    bool active(DocumentSnapshot<Map<String, dynamic>> d) => const {
+      'active',
+      'approved',
+    }.contains(d.data()?['status']?.toString().trim().toLowerCase());
+    if (sourceOrg.isNotEmpty && sourceOrg != org) {
+      final copy = await companyRef(
+        sourceOrg,
+        co,
+      ).collection('delegates').doc(uid).get(fromServer);
+      if (active(copy)) return copy;
+    }
+    final all = await findDelegateChainCopies(db, companyUID: co, uid: uid);
+    return all
+        .where((d) => d.reference.path.split('/')[1] != org && active(d))
+        .firstOrNull;
+  }
 
   /// While the website is in maintenance the rules refuse every staff write to
   /// `requests` (TAS-1150), from the app too.
@@ -133,12 +254,33 @@ class FathallaRequestRepository {
 
   /// Throws when the ID or the mobile already belongs to a delegate, or when
   /// that could not be checked.
-  Future<void> checkDuplicate(FathallaPersonalInfo info, String companyUID) =>
-      checkIdentity({
+  /// [existing]: the delegate's own uid, whose records do not count.
+  Future<void> checkDuplicate(
+    FathallaPersonalInfo info,
+    String companyUID, {
+    String? existing,
+  }) async {
+    try {
+      await checkIdentity({
         'nationalId': info.cleanNationalId,
         'phoneNumber': info.cleanPhone,
         'companyUID': companyUID,
+        'excludeDelegateUid': ?existing,
       });
+    } on SubscriptionSubmitFailure catch (f) {
+      // The same person is in this company under another id: an old
+      // registration, or a second account.
+      if (existing != null &&
+          (f.reason == kSubmitDuplicateSameCompany ||
+              f.reason == kSubmitDuplicatePhoneSameCompany)) {
+        throw submitFailure(
+          kFathallaOldAccount,
+          'بيانات المندوب متسجلة مرتين في الشركة. كلّم الدعم الفني.',
+        );
+      }
+      rethrow;
+    }
+  }
 
   @protected
   Future<void> checkIdentity(Map<String, dynamic> request) async {
@@ -189,15 +331,24 @@ class FathallaRequestRepository {
   }
 
   /// Returns true when an earlier try had already saved this request: what was
-  /// changed on the form since then is not in it.
+  /// changed on the form since then is not in it. [existing]: a delegate who
+  /// already works in the company (TAS-1193); [ids] then holds its uid.
   Future<bool> submit({
     required FathallaRequestContext ctx,
     required FathallaPersonalInfo info,
     required FathallaPapers papers,
     required FathallaRequestIds ids,
+    FathallaExistingDelegate? existing,
   }) async {
+    assert(existing == null || existing.uid == ids.delegate);
     try {
-      return await _submit(ctx: ctx, info: info, papers: papers, ids: ids);
+      return await _submit(
+        ctx: ctx,
+        info: info,
+        papers: papers,
+        ids: ids,
+        existing: existing,
+      );
     } on SubscriptionSubmitFailure {
       rethrow;
     } catch (e, st) {
@@ -210,20 +361,29 @@ class FathallaRequestRepository {
     required FathallaPersonalInfo info,
     required FathallaPapers papers,
     required FathallaRequestIds ids,
+    required FathallaExistingDelegate? existing,
   }) async {
     final company = companyRef(ctx.organizationUID, ctx.companyUID);
     final requestRef = company.collection('requests').doc(ids.request);
     // An earlier try whose answer was lost.
     if (await savedOnServer(requestRef)) return true;
     await refuseInMaintenance();
-    await checkDuplicate(info, ctx.companyUID);
-    final companyData = (await company.get(fromServer)).data();
-    if (companyData == null) {
-      throw submitFailure(
-        kFathallaCompanyMissing,
-        'شركتك مش مسجلة في فتح الله.',
+    if (existing != null) {
+      // As it is now: the form may be a draft from days ago.
+      final now = await existingDelegate(
+        org: ctx.organizationUID,
+        co: ctx.companyUID,
+        uid: existing.uid,
+        sourceOrg: existing.sourceOrg,
       );
+      info = info.withIdentityOf(now.info);
+      // Nobody is billed for a delegate registered from the app, so «يخصم من
+      // الشركة» would charge no one (TAS-1193).
+      papers = papers.copyWith(deductedFromCompany: false);
     }
+    await checkDuplicate(info, ctx.companyUID, existing: existing?.uid);
+    final companyData = (await company.get(fromServer)).data();
+    if (companyData == null) throw _companyMissing;
     final name = companyData['name']?.toString().trim() ?? '';
     final type = companyData['type'];
     final fresh = FathallaRequestContext(
@@ -271,6 +431,7 @@ class FathallaRequestRepository {
       delegateUid: ids.delegate,
       requestUid: ids.request,
       now: Timestamp.now(),
+      existing: existing != null,
     );
     final batch = db.batch()
       ..set(company.collection('delegates').doc(ids.delegate), docs.delegate)
@@ -323,6 +484,11 @@ class FathallaRequestRepository {
     if (snap.metadata.hasPendingWrites) throw unconfirmed ?? _unconfirmed;
     return true;
   }
+
+  static final _companyMissing = submitFailure(
+    kFathallaCompanyMissing,
+    'شركتك مش مسجلة في فتح الله.',
+  );
 
   static final _unconfirmed = submitFailure(
     kFathallaUnconfirmed,

@@ -29,12 +29,16 @@ import 'package:material_ui/material_ui.dart';
 /// «ورق فتح الله ماركت» (TAS-1190): the website's three steps (details, seven
 /// papers, review and send) for a new delegate of the base chain. Pops true
 /// when the request was sent. The form is kept on the device until then.
+///
+/// With [existing] the delegate already works in the company's other chains
+/// (TAS-1193): the form starts from their details, and the same uid is sent.
 class FathallaRequestFormScreen extends StatefulWidget {
   const FathallaRequestFormScreen({
     super.key,
     required this.supervisor,
     required this.chain,
     this.inShell = false,
+    this.existing,
     this.repository,
     this.draftStore,
     this.picker,
@@ -43,6 +47,7 @@ class FathallaRequestFormScreen extends StatefulWidget {
   final Delegate supervisor;
   final BaseChain chain;
   final bool inShell;
+  final FathallaExistingDelegate? existing;
 
   /// Tests only.
   final FathallaRequestRepository? repository;
@@ -61,6 +66,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
       FathallaDraftStore(
         userUid: widget.supervisor.uid,
         companyUID: widget.supervisor.companyUID,
+        delegateUid: widget.existing?.uid,
       );
 
   final _infoForm = GlobalKey<FormState>();
@@ -74,7 +80,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
 
   FathallaPapers _papers = const FathallaPapers();
   final _secondOption = <FathallaPaper, bool>{};
-  late FathallaRequestIds _ids = _repo.newIds();
+  late FathallaRequestIds _ids = _newIds();
   String? _companyType;
 
   /// The delegate price of this company; null until its type was read.
@@ -92,6 +98,13 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
   Timer? _saveTimer;
 
   FathallaPersonalInfo get _info => _details.info;
+
+  FathallaRequestIds _newIds() => _repo.newIds(delegate: widget.existing?.uid);
+
+  void _fillEmpty() => _fill(
+    widget.existing?.info ?? const FathallaPersonalInfo(),
+    const FathallaPapers(),
+  );
 
   @override
   void initState() {
@@ -117,10 +130,15 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     if (!mounted) return;
     setState(() {
       _loading = false;
-      if (draft == null) return;
+      if (draft == null) return _fillEmpty();
       _ids = draft.ids;
       _restored = !draft.info.isEmpty || !draft.papers.isEmpty;
-      _fill(draft.info, draft.papers);
+      // The ID and the mobile may have changed since the draft was kept.
+      final now = widget.existing?.info;
+      _fill(
+        now == null ? draft.info : draft.info.withIdentityOf(now),
+        draft.papers,
+      );
     });
     unawaited(_loadCompanyType());
   }
@@ -199,8 +217,8 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     setState(() {
       _restored = false;
       _showPaperErrors = false;
-      _ids = _repo.newIds();
-      _fill(const FathallaPersonalInfo(), const FathallaPapers());
+      _ids = _newIds();
+      _fillEmpty();
     });
     _infoForm.currentState?.reset();
   }
@@ -248,7 +266,11 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
   /// not, because sending checks again.
   Future<void> _checkIdentity() async {
     try {
-      await _repo.checkDuplicate(_info, widget.supervisor.companyUID);
+      await _repo.checkDuplicate(
+        _info,
+        widget.supervisor.companyUID,
+        existing: widget.existing?.uid,
+      );
     } on SubscriptionSubmitFailure catch (f) {
       if (f.reason != kSubmitDuplicateCheckFailed) rethrow;
     }
@@ -296,6 +318,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
         info: _info,
         papers: _papers,
         ids: _ids,
+        existing: widget.existing,
       ),
     );
     if (ok) {
@@ -492,7 +515,11 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
             ],
           ),
         const RequiredFieldsNote(),
-        FathallaInfoFields(controllers: _details, onChanged: _changed),
+        FathallaInfoFields(
+          controllers: _details,
+          onChanged: _changed,
+          lockIdentity: widget.existing != null,
+        ),
         if (!kIsWeb) _note(Icons.save_rounded, l.fatDraftNote),
       ],
     ),
@@ -534,8 +561,9 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
               _papers.copyWith(files: {..._papers.files}..remove(p)),
             ),
             onSecondOption: (v) => _setSecondOption(p, v),
-            onDeducted: (v) =>
-                _setPapers(_papers.copyWith(deductedFromCompany: v)),
+            onDeducted: widget.existing == null
+                ? (v) => _setPapers(_papers.copyWith(deductedFromCompany: v))
+                : null,
             codeController: switch (p) {
               FathallaPaper.paymentReceipt => _receiptCode,
               FathallaPaper.electronicReceipt => _electronicCode,

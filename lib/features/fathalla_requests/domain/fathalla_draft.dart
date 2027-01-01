@@ -113,6 +113,19 @@ class FathallaPersonalInfo {
   final String gender;
   final String city;
 
+  /// These details with the ID and the mobile of [other].
+  FathallaPersonalInfo withIdentityOf(FathallaPersonalInfo other) =>
+      FathallaPersonalInfo(
+        firstName: firstName,
+        middleName: middleName,
+        lastName: lastName,
+        motherName: motherName,
+        nationalId: other.nationalId,
+        phone: other.phone,
+        gender: gender,
+        city: city,
+      );
+
   Map<String, dynamic> toJson() => {
     'firstName': firstName,
     'middleName': middleName,

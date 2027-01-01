@@ -14260,4 +14260,61 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get fatFollowupMaintenance =>
       'فتح الله واقفة مؤقتاً للصيانة. جرّب بعدين.';
+
+  @override
+  String get fatSendPapers => 'تقديم ورق فتح الله';
+
+  @override
+  String get fatSendPapersHint =>
+      'المندوب ده مش في فتح الله. ابعت ورقه لأدمن فتح الله، ويفضل شغال في باقي السلاسل.';
+
+  @override
+  String get fatAlreadyThere => 'المندوب موجود في فتح الله خلاص.';
+
+  @override
+  String get fatNotActive =>
+      'المندوب لازم يكون نشط في سلسلة من سلاسل الشركة الأول.';
+
+  @override
+  String get fatBadNationalId =>
+      'الرقم القومي المسجل للمندوب مش صحيح. كلّم الدعم الفني يصلّحه الأول.';
+
+  @override
+  String get fatBadPhone =>
+      'رقم الموبايل المسجل للمندوب مش صحيح. عدّله من بيانات المندوب الأول.';
+
+  @override
+  String get fatJustRemoved =>
+      'المندوب لسه متشال من فتح الله. جرّب بعد 10 دقايق.';
+
+  @override
+  String get fatOldAccount =>
+      'المندوب متسجل في شركتك بحساب تاني. كلّم الدعم الفني يراجعه الأول.';
+
+  @override
+  String get fatIdentityLocked => 'نفس المسجل للمندوب، ومش بيتغير من هنا';
+
+  @override
+  String get fatWhereEdit => 'تعديل إيه؟';
+
+  @override
+  String get fatWhereDelete => 'حذف من فين؟';
+
+  @override
+  String get fatWhereBase => 'فتح الله بس';
+
+  @override
+  String get fatWhereBaseEdit => 'البيانات أو الورق، بموافقة أدمن فتح الله';
+
+  @override
+  String get fatWhereBaseDelete => 'ويفضل شغال في باقي السلاسل';
+
+  @override
+  String get fatWhereAll => 'كل السلاسل';
+
+  @override
+  String get fatWhereAllEdit => 'الاسم والموبايل والصور في كل السلاسل';
+
+  @override
+  String get fatWhereAllDelete => 'حذف نهائي من الشركة، ومنها فتح الله';
 }

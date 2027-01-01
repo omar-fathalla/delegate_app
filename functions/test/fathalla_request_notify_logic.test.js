@@ -1,7 +1,7 @@
 /** TAS-1191: which change is a decision, and what the supervisor reads. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {fathallaDecision, fathallaRequestNotification, removedFromBaseChain} = require("../lib/fathalla_request_notify_logic");
+const {fathallaDecision, fathallaRequestNotification, baseChainMove} = require("../lib/fathalla_request_notify_logic");
 
 const at = (ms) => ({toMillis: () => ms});
 const IDS = {orgId: "base", companyId: "co1", requestId: "r1"};
@@ -52,11 +52,17 @@ test("sent back twice: two notifications; an unknown action still reads well", (
     "طلب المندوب اتوافق عليه.");
 });
 
-test("only an approved delete removes the delegate", () => {
-  const del = {...pending, actionType: "delete", targetDelegateId: "d1"};
-  assert.equal(removedFromBaseChain(del, {...del, status: "approved"}), "d1");
-  assert.equal(removedFromBaseChain(del, {...del, status: "rejected"}), "");
-  assert.equal(removedFromBaseChain({...del, actionType: "update"}, {...del, actionType: "update", status: "approved"}), "");
+test("only an approved create or delete moves the delegate", () => {
+  const move = (actionType, status, targetDelegateId = "d1") => {
+    const req = {...pending, actionType, targetDelegateId};
+    return baseChainMove(req, {...req, status});
+  };
+  assert.deepEqual(move("delete", "approved"), {uid: "d1", joined: false});
+  assert.deepEqual(move("create", "approved"), {uid: "d1", joined: true});
+  assert.equal(move("delete", "rejected"), null);
+  assert.equal(move("create", "action_required"), null);
+  assert.equal(move("update", "approved"), null);
+  assert.equal(move("create", "approved", ""), null);
 });
 
 test("no requester: nothing to send", () => {

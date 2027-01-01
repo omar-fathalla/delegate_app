@@ -24100,6 +24100,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fathalla is closed for maintenance. Try again later.'**
   String get fatFollowupMaintenance;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Send Fathalla papers'**
+  String get fatSendPapers;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is not at Fathalla. Send the papers to the Fathalla admin; work in the other chains goes on.'**
+  String get fatSendPapersHint;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is already at Fathalla.'**
+  String get fatAlreadyThere;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate must be active in one of the company\'s chains first.'**
+  String get fatNotActive;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate\'s stored national ID is not valid. Ask technical support to correct it first.'**
+  String get fatBadNationalId;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate\'s stored mobile number is not valid. Correct it in the delegate\'s details first.'**
+  String get fatBadPhone;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate was just removed from Fathalla. Try again in 10 minutes.'**
+  String get fatJustRemoved;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate has another account in your company. Ask technical support to check it first.'**
+  String get fatOldAccount;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'As stored for the delegate; it is not changed here'**
+  String get fatIdentityLocked;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Edit what?'**
+  String get fatWhereEdit;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from where?'**
+  String get fatWhereDelete;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Fathalla only'**
+  String get fatWhereBase;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Details or papers, after the Fathalla admin approves'**
+  String get fatWhereBaseEdit;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate stays in the other chains'**
+  String get fatWhereBaseDelete;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'All chains'**
+  String get fatWhereAll;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Name, mobile and photos in every chain'**
+  String get fatWhereAllEdit;
+
+  /// TAS-1193 papers of a delegate who already works in the company
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the company for good, Fathalla included'**
+  String get fatWhereAllDelete;
 }
 
 class _AppLocalizationsDelegate

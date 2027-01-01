@@ -7,6 +7,7 @@ import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
 import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/features/profile/domain/awaiting_chain_copy.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -379,6 +380,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       } else {
         delegatesMap[key] = model;
       }
+    }
+
+    // TAS-1193: a chain that did not approve the delegate yet is not one of
+    // their chains, unless it is all there is.
+    if (!delegatesMap.values.every(isAwaitingChainCopy)) {
+      delegatesMap.removeWhere((_, d) => isAwaitingChainCopy(d));
     }
 
     final allOrgNames = delegatesMap.values

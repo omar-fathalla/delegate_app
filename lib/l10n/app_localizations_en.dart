@@ -14390,4 +14390,64 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get fatFollowupMaintenance =>
       'Fathalla is closed for maintenance. Try again later.';
+
+  @override
+  String get fatSendPapers => 'Send Fathalla papers';
+
+  @override
+  String get fatSendPapersHint =>
+      'This delegate is not at Fathalla. Send the papers to the Fathalla admin; work in the other chains goes on.';
+
+  @override
+  String get fatAlreadyThere => 'This delegate is already at Fathalla.';
+
+  @override
+  String get fatNotActive =>
+      'The delegate must be active in one of the company\'s chains first.';
+
+  @override
+  String get fatBadNationalId =>
+      'The delegate\'s stored national ID is not valid. Ask technical support to correct it first.';
+
+  @override
+  String get fatBadPhone =>
+      'The delegate\'s stored mobile number is not valid. Correct it in the delegate\'s details first.';
+
+  @override
+  String get fatJustRemoved =>
+      'This delegate was just removed from Fathalla. Try again in 10 minutes.';
+
+  @override
+  String get fatOldAccount =>
+      'This delegate has another account in your company. Ask technical support to check it first.';
+
+  @override
+  String get fatIdentityLocked =>
+      'As stored for the delegate; it is not changed here';
+
+  @override
+  String get fatWhereEdit => 'Edit what?';
+
+  @override
+  String get fatWhereDelete => 'Remove from where?';
+
+  @override
+  String get fatWhereBase => 'Fathalla only';
+
+  @override
+  String get fatWhereBaseEdit =>
+      'Details or papers, after the Fathalla admin approves';
+
+  @override
+  String get fatWhereBaseDelete => 'The delegate stays in the other chains';
+
+  @override
+  String get fatWhereAll => 'All chains';
+
+  @override
+  String get fatWhereAllEdit => 'Name, mobile and photos in every chain';
+
+  @override
+  String get fatWhereAllDelete =>
+      'Removed from the company for good, Fathalla included';
 }

@@ -23,13 +23,19 @@ class FathallaSavedDraft {
 
 /// Keeps the form of one user and one company on the device (the website does
 /// the same). The picked files are copied, because the picker's own copies are
-/// temporary. In a browser only the text is kept.
+/// temporary. In a browser only the text is kept. A delegate who already works
+/// in the company ([delegateUid], TAS-1193) has a form of their own.
 class FathallaDraftStore {
   FathallaDraftStore({
     required String userUid,
     required String companyUID,
+    String? delegateUid,
     this.debugDirectory,
-  }) : _id = '${userUid}_$companyUID'.replaceAll(RegExp(r'[^\w-]'), '_');
+  }) : _id = [
+         userUid,
+         companyUID,
+         ?delegateUid,
+       ].join('_').replaceAll(RegExp(r'[^\w-]'), '_');
 
   final String _id;
 
