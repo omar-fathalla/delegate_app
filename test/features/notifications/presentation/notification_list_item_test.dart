@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/notifications/domain/usecases/delete_all_notifications_for_user.dart';
 import 'package:delegate_app/features/notifications/domain/usecases/delete_notification_for_user.dart';
@@ -306,5 +307,10 @@ void main() {
     expect(find.text('محتاج انتباهك'), findsOneWidget);
     expect(await fillFor('task'), cs.primary);
     expect(find.text('مطلوب منك'), findsOneWidget);
+    // TAS-1191: what the base chain decided about a delegate request.
+    expect(await fillFor('fathalla_request_changes'), cs.error);
+    expect(await fillFor('fathalla_request_rejected'), cs.error);
+    final sem = AppTheme.lightTheme().extension<TashilSemanticColors>()!;
+    expect(await fillFor('fathalla_request_approved'), sem.success);
   });
 }
