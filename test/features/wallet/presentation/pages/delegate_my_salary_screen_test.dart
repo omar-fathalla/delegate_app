@@ -11,6 +11,7 @@ import 'package:delegate_app/features/admin/domain/repositories/admin_repository
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
+import 'package:delegate_app/features/hr/domain/weekly_day_off.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart';
@@ -294,10 +295,17 @@ void main() {
 
   for (final mode in ['monthly_with_deductions', 'hourly_rate']) {
     testWidgets('same net as the HR payroll screen ($mode)', (t) async {
+      // TAS-1195: the day off falls on the 7th, never on the 1st. With the
+      // default Friday off, a month that starts on a Friday has no payable day
+      // yet on the 1st, and the penalties bring the net to zero.
+      final now = DateTime.now();
       final wallet = {
         'companyUID': kFakePayrollCompany,
         'monthlyAllocation': 5200,
         'payrollCalculationMode': mode,
+        ...WeeklyDayOff.fixed(
+          DateTime(now.year, now.month, 7).weekday,
+        ).toWallet(),
       };
       final fs = await _seed(wallet: wallet);
 
