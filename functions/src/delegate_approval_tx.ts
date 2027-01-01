@@ -41,6 +41,7 @@ import {
   supervisorAdminRecord,
   supervisorAdminSkip,
 } from "./approve_delegate_documents_logic";
+import {BASE_CHAIN_EXCLUDED, excludesBaseChain} from "./base_chain";
 import {requestTypeOf} from "./request_type";
 
 type Db = Firestore;
@@ -179,6 +180,8 @@ export async function approveRequestTx(
     const u: UpdateData<DocumentData> = {
       ...bound.set,
       ...plan.update,
+      // TAS-1189: a pending copy made by an older staff app has no mark.
+      ...(excludesBaseChain(req) ? {[BASE_CHAIN_EXCLUDED]: true} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     };
     for (const f of bound.del) u[f] = FieldValue.delete();

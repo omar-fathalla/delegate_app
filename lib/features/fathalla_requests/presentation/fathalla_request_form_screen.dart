@@ -4,38 +4,27 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/motion.dart';
 import 'package:delegate_app/core/design/tokens.dart';
-import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
-import 'package:delegate_app/core/design/widgets/menus.dart';
-import 'package:delegate_app/core/design/widgets/sheets.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/admin/data/base_chain.dart';
 import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
-import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_draft_store.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_docs.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_repository.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
 import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_request_failure_text.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/widgets/fathalla_followup_parts.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/widgets/fathalla_info_fields.dart';
 import 'package:delegate_app/features/fathalla_requests/presentation/widgets/fathalla_paper_card.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_paper_picker.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// Where a paper comes from.
-enum FathallaPaperSource { camera, gallery, files }
-
-/// Opens the picker of [source]; null when the person closed it.
-typedef FathallaPaperPicker =
-    Future<FathallaPaperFile?> Function(FathallaPaperSource source);
 
 /// «ورق فتح الله ماركت» (TAS-1190): the website's three steps (details, seven
 /// papers, review and send) for a new delegate of the base chain. Pops true
@@ -76,20 +65,13 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
 
   final _infoForm = GlobalKey<FormState>();
   final _scroll = ScrollController();
-  final _firstName = TextEditingController();
-  final _middleName = TextEditingController();
-  final _lastName = TextEditingController();
-  final _motherName = TextEditingController();
-  final _nationalId = TextEditingController();
-  final _phone = TextEditingController();
+  final _details = FathallaInfoControllers();
   final _receiptCode = TextEditingController();
   final _electronicCode = TextEditingController();
   late final _paperKeys = {
     for (final p in FathallaPaper.values) p: GlobalKey(),
   };
 
-  String _gender = 'Male';
-  String _city = '';
   FathallaPapers _papers = const FathallaPapers();
   final _secondOption = <FathallaPaper, bool>{};
   late FathallaRequestIds _ids = _repo.newIds();
@@ -109,16 +91,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
   bool _done = false;
   Timer? _saveTimer;
 
-  FathallaPersonalInfo get _info => FathallaPersonalInfo(
-    firstName: _firstName.text,
-    middleName: _middleName.text,
-    lastName: _lastName.text,
-    motherName: _motherName.text,
-    nationalId: _nationalId.text,
-    phone: _phone.text,
-    gender: _gender,
-    city: _city,
-  );
+  FathallaPersonalInfo get _info => _details.info;
 
   @override
   void initState() {
@@ -132,18 +105,9 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
       _saveTimer!.cancel();
       _save();
     }
-    for (final c in [
-      _firstName,
-      _middleName,
-      _lastName,
-      _motherName,
-      _nationalId,
-      _phone,
-      _receiptCode,
-      _electronicCode,
-    ]) {
-      c.dispose();
-    }
+    _details.dispose();
+    _receiptCode.dispose();
+    _electronicCode.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -179,14 +143,7 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
   }
 
   void _fill(FathallaPersonalInfo i, FathallaPapers p) {
-    _firstName.text = i.firstName;
-    _middleName.text = i.middleName;
-    _lastName.text = i.lastName;
-    _motherName.text = i.motherName;
-    _nationalId.text = i.nationalId;
-    _phone.text = i.phone;
-    _gender = i.gender;
-    _city = i.city;
+    _details.info = i;
     _papers = p;
     _receiptCode.text = p.receiptCode;
     _electronicCode.text = p.electronicCode;
@@ -232,6 +189,10 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
       ),
     );
     if (yes != true || !mounted) return;
+    final ok = await _guard(
+      () => _repo.discard(widget.chain.uid, widget.supervisor.companyUID, _ids),
+    );
+    if (!ok || !mounted) return;
     _saveTimer?.cancel();
     await _store.clear();
     if (!mounted) return;
@@ -350,48 +311,14 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
 
   Future<void> _pick(FathallaPaper paper) async {
     final l = AppLocalizations.of(context)!;
-    final source = await showActionSheet<FathallaPaperSource>(
-      context: context,
+    final picked = await askForFathallaFile(
+      context,
       title: fathallaPaperTitle(l, paper),
-      groups: [
-        [
-          if (!kIsWeb)
-            SheetAction(
-              label: l.fatFromCamera,
-              value: FathallaPaperSource.camera,
-              icon: Icons.photo_camera_rounded,
-            ),
-          SheetAction(
-            label: l.fatFromGallery,
-            value: FathallaPaperSource.gallery,
-            icon: Icons.photo_library_rounded,
-          ),
-          SheetAction(
-            label: l.fatFromFiles,
-            value: FathallaPaperSource.files,
-            icon: Icons.upload_file_rounded,
-          ),
-        ],
-      ],
+      maxMb: paper.maxMb,
+      picker: widget.picker,
     );
-    if (source == null || !mounted) return;
+    if (picked == null) return;
     try {
-      final picked = await (widget.picker ?? pickFathallaPaper)(source);
-      if (picked == null || !mounted) return;
-      final problem = fathallaFileProblem(
-        paper,
-        picked.name,
-        await picked.file.length(),
-      );
-      if (!mounted) return;
-      if (problem != null) {
-        showTashilSnackBar(context, switch (problem) {
-          FathallaFileProblem.type => l.fatFileType,
-          FathallaFileProblem.size => l.fatFileSize(paper.maxMb),
-          FathallaFileProblem.empty => l.fatFileEmpty,
-        });
-        return;
-      }
       final kept = await _store.keep(
         paper,
         FathallaPaperFile(
@@ -432,47 +359,39 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     final l = AppLocalizations.of(context)!;
     final body = _loading
         ? const Center(child: DelayedLoadingIndicator())
-        : Column(
-            children: [
-              Expanded(
-                child: SnackBarClearance(
-                  builder: (context, clearance) => SingleChildScrollView(
-                    key: const ValueKey('fathalla_form_scroll'),
-                    controller: _scroll,
-                    padding: EdgeInsetsDirectional.only(
-                      start: TashilSpacing.page,
-                      end: TashilSpacing.page,
-                      top: TashilSpacing.page,
-                      bottom: TashilSpacing.xl + clearance,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: HrInnerPageWidth.form,
-                        ),
-                        child: AbsorbPointer(
-                          absorbing: _busy,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _progress(l),
-                              const SizedBox(height: TashilSpacing.lg),
-                              switch (_step) {
-                                0 => _infoStep(l),
-                                1 => _papersStep(l),
-                                _ => _reviewStep(l),
-                              },
-                            ],
-                          ),
-                        ),
-                      ),
+        : SnackBarClearance(
+            builder: (context, clearance) => SingleChildScrollView(
+              key: const ValueKey('fathalla_form_scroll'),
+              controller: _scroll,
+              padding: EdgeInsetsDirectional.only(
+                start: TashilSpacing.page,
+                end: TashilSpacing.page,
+                top: TashilSpacing.page,
+                bottom: TashilSpacing.xl + clearance,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: HrInnerPageWidth.form,
+                  ),
+                  child: AbsorbPointer(
+                    absorbing: _busy,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _progress(l),
+                        const SizedBox(height: TashilSpacing.lg),
+                        switch (_step) {
+                          0 => _infoStep(l),
+                          1 => _papersStep(l),
+                          _ => _reviewStep(l),
+                        },
+                      ],
                     ),
                   ),
                 ),
               ),
-              // Messages open above a Scaffold's own bar, not over it.
-              if (widget.inShell) _bottomBar(l),
-            ],
+            ),
           );
     return PopScope(
       canPop: _step == 0 && !_busy,
@@ -480,17 +399,18 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
         if (!didPop && !_busy && _step > 0) _goTo(_step - 1);
       },
       child: widget.inShell
-          ? Material(type: MaterialType.transparency, child: body)
+          ? Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  Expanded(child: body),
+                  if (!_loading) _bottomBar(l),
+                ],
+              ),
+            )
           : Scaffold(
               appBar: AppBar(title: Text(l.fatTitle)),
-              bottomNavigationBar: _loading
-                  ? null
-                  : Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MediaQuery.viewInsetsOf(context).bottom,
-                      ),
-                      child: SafeArea(top: false, child: _bottomBar(l)),
-                    ),
+              bottomNavigationBar: _loading ? null : _bottomBar(l),
               body: SafeArea(child: body),
             ),
     );
@@ -521,53 +441,20 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     );
   }
 
-  Widget _bottomBar(AppLocalizations l) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(
-      TashilSpacing.page,
-      TashilSpacing.sm,
-      TashilSpacing.page,
-      TashilSpacing.lg,
-    ),
-    child: Center(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: HrInnerPageWidth.form),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: TashilSpacing.sm,
-          children: [
-            if (_sending)
-              Semantics(liveRegion: true, child: Text(l.fatSending)),
-            Row(
-              spacing: TashilSpacing.sm,
-              children: [
-                if (_step > 0)
-                  TextButton(
-                    key: const ValueKey('fathalla_previous'),
-                    onPressed: _busy ? null : () => _goTo(_step - 1),
-                    child: Text(l.fatPrevious),
-                  ),
-                Expanded(
-                  child: FilledButton(
-                    key: const ValueKey('fathalla_next'),
-                    onPressed: _busy ? null : _next,
-                    child: _busy
-                        ? const TashilLoadingIndicator(size: 24)
-                        : Text(
-                            [
-                              l.fatNextPapers,
-                              l.fatNextReview,
-                              l.fatSend,
-                            ][_step],
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
+  Widget _bottomBar(AppLocalizations l) => FathallaActionBar(
+    inBody: widget.inShell,
+    busy: _busy,
+    sending: _sending,
+    actionKey: const ValueKey('fathalla_next'),
+    actionLabel: [l.fatNextPapers, l.fatNextReview, l.fatSend][_step],
+    onAction: _next,
+    secondary: _step == 0
+        ? null
+        : TextButton(
+            key: const ValueKey('fathalla_previous'),
+            onPressed: _busy ? null : () => _goTo(_step - 1),
+            child: Text(l.fatPrevious),
+          ),
   );
 
   Widget _note(IconData icon, String message) {
@@ -588,155 +475,28 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
     );
   }
 
-  Widget _infoStep(AppLocalizations l) {
-    final emirates = _info.isEmirates;
-    String? name(String? v, bool required) =>
-        switch (FathallaPersonalInfo.nameProblem(v ?? '', required: required)) {
-          FathallaNameProblem.missing => l.fatFieldRequired,
-          FathallaNameProblem.short => l.fatNameShort,
-          null => null,
-        };
-    Widget nameField(
-      String key,
-      TextEditingController controller,
-      String label, {
-      bool required = true,
-    }) => TashilTextFormField(
-      key: ValueKey('fathalla_$key'),
-      controller: controller,
-      label: label,
-      isRequired: required,
-      textInputAction: TextInputAction.next,
-      onChanged: (_) => _changed(),
-      validator: (v) => name(v, required),
-    );
-    final labels = Theme.of(context).textTheme.labelLarge;
-    return Form(
-      key: _infoForm,
-      child: FormColumn(
-        maxWidth: HrInnerPageWidth.form,
-        children: [
-          if (_restored)
-            Row(
-              children: [
-                Expanded(
-                  child: _note(Icons.history_rounded, l.fatDraftRestored),
-                ),
-                TextButton(
-                  key: const ValueKey('fathalla_discard_draft'),
-                  onPressed: _discardDraft,
-                  child: Text(l.fatDraftDiscard),
-                ),
-              ],
-            ),
-          const RequiredFieldsNote(),
-          nameField('first_name', _firstName, l.fatFirstName),
-          nameField(
-            'middle_name',
-            _middleName,
-            l.fatMiddleName,
-            required: !emirates,
-          ),
-          nameField('last_name', _lastName, l.fatLastName),
-          nameField(
-            'mother_name',
-            _motherName,
-            l.fatMotherName,
-            required: !emirates,
-          ),
-          TashilTextFormField(
-            key: const ValueKey('fathalla_national_id'),
-            controller: _nationalId,
-            label: l.fatNationalId,
-            isRequired: true,
-            supportingText: l.fatNationalIdHint,
-            keyboardType: TextInputType.number,
-            textDirection: TextDirection.ltr,
-            textInputAction: TextInputAction.next,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹]')),
-              LengthLimitingTextInputFormatter(delegateIdMaxDigits),
-            ],
-            onChanged: (_) {
-              // The Emirates ID turns three fields optional.
-              setState(() {});
-              _changed();
-            },
-            validator: (v) {
-              if ((v ?? '').trim().isEmpty) return l.fatFieldRequired;
-              if (!isValidDelegateId(v!)) return l.adfInvalidNationalId;
-              return isPlausibleNewDelegateId(v)
-                  ? null
-                  : l.adfImpossibleNationalId;
-            },
-          ),
-          TashilTextFormField(
-            key: const ValueKey('fathalla_phone'),
-            controller: _phone,
-            label: l.fatPhone,
-            isRequired: true,
-            supportingText: l.fatPhoneHint,
-            keyboardType: TextInputType.phone,
-            textDirection: TextDirection.ltr,
-            onChanged: (_) => _changed(),
-            validator: (v) {
-              if ((v ?? '').trim().isEmpty) return l.fatFieldRequired;
-              return isDelegateMobile(v!) ? null : l.fatPhoneInvalid;
-            },
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TashilSpacing.sm,
+  Widget _infoStep(AppLocalizations l) => Form(
+    key: _infoForm,
+    child: FormColumn(
+      maxWidth: HrInnerPageWidth.form,
+      children: [
+        if (_restored)
+          Row(
             children: [
-              Text(l.fatGender, style: labels),
-              ButtonGroup<String>(
-                variant: ButtonGroupVariant.connected,
-                expand: true,
-                items: [
-                  ButtonGroupItem(value: 'Male', label: l.male),
-                  ButtonGroupItem(value: 'Female', label: l.female),
-                ],
-                selected: {_gender},
-                onSelectionChanged: (s) {
-                  setState(() => _gender = s.first);
-                  _changed();
-                },
+              Expanded(child: _note(Icons.history_rounded, l.fatDraftRestored)),
+              TextButton(
+                key: const ValueKey('fathalla_discard_draft'),
+                onPressed: _discardDraft,
+                child: Text(l.fatDraftDiscard),
               ),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TashilSpacing.sm,
-            children: [
-              DefaultTextStyle.merge(
-                style: labels,
-                child: emirates
-                    ? Text(l.fatCity)
-                    : RequiredLabel(l.fatCity, maxLines: null),
-              ),
-              MenuSelectField<String>(
-                key: const ValueKey('fathalla_city'),
-                value: _city.isEmpty ? null : _city,
-                hintText: l.fatCityHint,
-                leadingIcon: Icons.location_city_rounded,
-                options: [
-                  for (final c in kFathallaCities)
-                    MenuSelectOption(value: c, label: c),
-                ],
-                onChanged: (c) {
-                  setState(() => _city = c);
-                  _changed();
-                },
-                validator: (_) =>
-                    _city.isEmpty && !emirates ? l.fatFieldRequired : null,
-              ),
-            ],
-          ),
-          if (!kIsWeb) _note(Icons.save_rounded, l.fatDraftNote),
-        ],
-      ),
-    );
-  }
+        const RequiredFieldsNote(),
+        FathallaInfoFields(controllers: _details, onChanged: _changed),
+        if (!kIsWeb) _note(Icons.save_rounded, l.fatDraftNote),
+      ],
+    ),
+  );
 
   int _readyCount() => FathallaPaper.values
       .where(
@@ -902,25 +662,4 @@ class _FathallaRequestFormScreenState extends State<FathallaRequestFormScreen> {
             ),
     );
   }
-}
-
-/// Camera and gallery through image_picker (photos are made smaller, the
-/// personal photo may be 5 MB at most), files through the system's file picker.
-Future<FathallaPaperFile?> pickFathallaPaper(FathallaPaperSource source) async {
-  if (source == FathallaPaperSource.files) {
-    final f = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: kFathallaPaperExtensions,
-    );
-    return f == null ? null : FathallaPaperFile(file: f.xFile, name: f.name);
-  }
-  final x = await ImagePicker().pickImage(
-    source: source == FathallaPaperSource.camera
-        ? ImageSource.camera
-        : ImageSource.gallery,
-    imageQuality: 85,
-    maxWidth: 2400,
-    maxHeight: 2400,
-  );
-  return x == null ? null : FathallaPaperFile(file: x, name: x.name);
 }

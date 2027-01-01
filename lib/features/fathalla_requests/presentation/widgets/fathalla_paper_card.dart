@@ -46,6 +46,52 @@ IconData _icon(FathallaPaper p) => switch (p) {
   FathallaPaper.electronicReceipt => Icons.phone_android_rounded,
 };
 
+/// A paper the base chain already has, on the edit screen.
+class FathallaStoredPaper {
+  const FathallaStoredPaper({
+    required this.hasFile,
+    this.refusal,
+    this.needsNew = false,
+  });
+
+  final bool hasFile;
+
+  /// The admin's reason when the paper was refused; may be empty.
+  final String? refusal;
+
+  /// Refused, and nothing on the card answers that yet.
+  final bool needsNew;
+}
+
+/// Why the admin refused a paper.
+class FathallaRefusal extends StatelessWidget {
+  const FathallaRefusal(this.reason, {super.key});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      spacing: TashilSpacing.sm,
+      children: [
+        Icon(Icons.error_outline_rounded, color: scheme.error),
+        Expanded(
+          child: Text(
+            reason.isEmpty
+                ? l.fatPaperRefusedNoReason
+                : l.fatPaperRefused(reason),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: scheme.error),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// One of the seven papers: what it is, its choice, the file and, on the two
 /// receipts, the number.
 class FathallaPaperCard extends StatelessWidget {
@@ -62,6 +108,7 @@ class FathallaPaperCard extends StatelessWidget {
     required this.onDeducted,
     this.codeController,
     this.onCodeChanged,
+    this.stored,
   });
 
   final FathallaPaper paper;
@@ -80,6 +127,9 @@ class FathallaPaperCard extends StatelessWidget {
   final TextEditingController? codeController;
   final ValueChanged<String>? onCodeChanged;
 
+  /// Set on the edit screen: what the base chain already has.
+  final FathallaStoredPaper? stored;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -90,6 +140,11 @@ class FathallaPaperCard extends StatelessWidget {
     final deducted =
         paper == FathallaPaper.paymentReceipt && papers.deductedFromCompany;
     final file = papers.files[paper];
+    final stored = this.stored;
+    final hasStored = stored?.hasFile ?? false;
+    final missing =
+        file == null &&
+        (stored == null ? required : stored.needsNew || required && !hasStored);
     final muted = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return Card.filled(
       margin: EdgeInsets.zero,
@@ -129,13 +184,15 @@ class FathallaPaperCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (paper.hasVariant)
+            if (stored?.refusal case final reason?) FathallaRefusal(reason),
+            // The kept file keeps its option; a new file picks one.
+            if (paper.hasVariant && (!hasStored || file != null))
               _choice(
                 fathallaVariantLabels(l, paper),
                 secondOption,
                 onSecondOption,
               ),
-            if (paper == FathallaPaper.paymentReceipt)
+            if (paper == FathallaPaper.paymentReceipt && stored == null)
               _choice(
                 (l.fatPaysDelegate, l.fatPaysCompany),
                 papers.deductedFromCompany,
@@ -149,21 +206,31 @@ class FathallaPaperCard extends StatelessWidget {
                   l.fatAmount(Money.formatEgp(pounds.toDouble())),
                   style: text.bodyLarge,
                 ),
+              if (file == null && hasStored)
+                Text(l.fatPaperStored, style: muted),
               if (file == null)
                 OutlinedButton.icon(
                   key: ValueKey('fathalla_pick_${paper.key}'),
                   onPressed: onPick,
                   icon: const Icon(Icons.attach_file_rounded),
                   label: Text(
-                    l.fatAttach,
-                    semanticsLabel: l.fatAttachFor(title),
+                    hasStored ? l.fatReplace : l.fatAttach,
+                    semanticsLabel: hasStored
+                        ? l.fatChangeFor(title)
+                        : l.fatAttachFor(title),
                   ),
                 )
               else
-                _file(context, l, title, file),
-              if (showErrors && required && file == null)
+                FathallaFileRow(
+                  key: ValueKey('fathalla_file_${paper.key}'),
+                  title: title,
+                  file: file,
+                  onPick: onPick,
+                  onRemove: onRemove,
+                ),
+              if (showErrors && missing)
                 Text(
-                  l.fatPaperMissing,
+                  hasStored ? l.fatPaperNeedsNew : l.fatPaperMissing,
                   key: ValueKey('fathalla_missing_${paper.key}'),
                   style: text.bodySmall?.copyWith(color: scheme.error),
                 ),
@@ -211,16 +278,28 @@ class FathallaPaperCard extends StatelessWidget {
     selected: {second},
     onSelectionChanged: (s) => onChanged(s.first),
   );
+}
 
-  Widget _file(
-    BuildContext context,
-    AppLocalizations l,
-    String title,
-    FathallaPaperFile file,
-  ) {
+/// A picked file: a small picture, its name, change and remove.
+class FathallaFileRow extends StatelessWidget {
+  const FathallaFileRow({
+    super.key,
+    required this.title,
+    required this.file,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final String title;
+  final FathallaPaperFile file;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
     return Row(
-      key: ValueKey('fathalla_file_${paper.key}'),
       spacing: TashilSpacing.sm,
       children: [
         ClipRRect(

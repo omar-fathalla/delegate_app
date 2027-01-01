@@ -208,7 +208,7 @@ void main() {
   });
 
   test('maintenance that starts mid-way: refused, cleaned, and said', () async {
-    final refusing = _RefusingFirestore(db);
+    final refusing = RefusingFirestore(db);
     files = FakeFileStore(
       onUpload: () =>
           db.doc('system_config/web_portal').set({'maintenance': true}),
@@ -226,7 +226,7 @@ void main() {
   test(
     'a commit with no answer keeps codes and files, then a retry finds it',
     () async {
-      final hanging = _RefusingFirestore(db, hang: true);
+      final hanging = RefusingFirestore(db, hang: true);
       files = FakeFileStore();
       final r = FathallaRequestRepository(
         firestore: hanging,
@@ -249,12 +249,49 @@ void main() {
   test('a save still queued on the phone is not a sent request', () async {
     await db.doc(_request).set({'status': 'pending'});
     final r = FathallaRequestRepository(
-      firestore: _RefusingFirestore(db, queued: _request),
+      firestore: RefusingFirestore(db, queued: _request),
       files: files = FakeFileStore(),
       duplicateCheck: (_) async => const {'duplicate': false},
     );
     await expectLater(send(r), _fails(kFathallaUnconfirmed));
     expect(files.stored, isEmpty);
+  });
+
+  group('clearing the draft', () {
+    Future<void> hold() => db.doc('used_receipt_codes/11901').set({
+      'requestId': fakeIds.request,
+      'status': 'reserved',
+    });
+
+    test('gives back the codes of a request that was never saved', () async {
+      await hold();
+      await repo().discard('base', 'co1', fakeIds);
+      await pumpEventQueue();
+      expect(await code('11901'), isNull);
+    });
+
+    test('a request that arrived keeps its codes', () async {
+      await hold();
+      await db.doc(_request).set({'status': 'pending'});
+      await repo().discard('base', 'co1', fakeIds);
+      await pumpEventQueue();
+      expect(await code('11901'), isNotNull);
+    });
+
+    test('is refused while the request is queued on the phone', () async {
+      await hold();
+      final r = FathallaRequestRepository(
+        firestore: RefusingFirestore(db, queued: _request),
+        files: FakeFileStore(),
+        duplicateCheck: (_) async => const {'duplicate': false},
+      );
+      await expectLater(
+        r.discard('base', 'co1', fakeIds),
+        _fails(kFathallaUnconfirmed),
+      );
+      await pumpEventQueue();
+      expect(await code('11901'), isNotNull);
+    });
   });
 
   test('the price follows the company record, not the screen', () async {
@@ -277,101 +314,4 @@ void main() {
       'electronicPaymentReceipt',
     ]);
   });
-}
-
-/// Everything goes to [_db]; a batch is refused like the rules do, or hangs
-/// like a phone that lost its connection.
-class _RefusingFirestore extends Fake implements FirebaseFirestore {
-  _RefusingFirestore(this._db, {this.hang = false, this.queued});
-
-  final FakeFirebaseFirestore _db;
-  final bool hang;
-
-  /// The path of a document that only this phone has so far.
-  final String? queued;
-
-  @override
-  DocumentReference<Map<String, dynamic>> doc(String path) =>
-      queued != null && queued!.startsWith(path)
-      ? _QueuedRef(_db.doc(path), queued!)
-      : _db.doc(path);
-
-  @override
-  CollectionReference<Map<String, dynamic>> collection(String path) =>
-      _db.collection(path);
-
-  @override
-  Future<T> runTransaction<T>(
-    TransactionHandler<T> handler, {
-    Duration timeout = const Duration(seconds: 30),
-    int maxAttempts = 5,
-  }) => _db.runTransaction(handler);
-
-  @override
-  WriteBatch batch() => _RefusingBatch(hang);
-}
-
-class _RefusingBatch extends Fake implements WriteBatch {
-  _RefusingBatch(this.hang);
-
-  final bool hang;
-
-  @override
-  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) {}
-
-  @override
-  Future<void> commit() => hang
-      ? Future<void>.delayed(const Duration(seconds: 2))
-      : Future.error(
-          FirebaseException(plugin: 'firestore', code: 'permission-denied'),
-        );
-}
-
-// ignore: subtype_of_sealed_class
-class _QueuedRef extends Fake
-    implements DocumentReference<Map<String, dynamic>> {
-  _QueuedRef(this._ref, this._queued);
-
-  final DocumentReference<Map<String, dynamic>> _ref;
-  final String _queued;
-
-  @override
-  CollectionReference<Map<String, dynamic>> collection(String path) =>
-      _QueuedCollection(_ref.collection(path), _queued);
-
-  @override
-  Future<DocumentSnapshot<Map<String, dynamic>>> get([
-    GetOptions? options,
-  ]) async {
-    final snap = await _ref.get();
-    return _ref.path == _queued ? _QueuedSnapshot() : snap;
-  }
-}
-
-// ignore: subtype_of_sealed_class
-class _QueuedCollection extends Fake
-    implements CollectionReference<Map<String, dynamic>> {
-  _QueuedCollection(this._collection, this._queued);
-
-  final CollectionReference<Map<String, dynamic>> _collection;
-  final String _queued;
-
-  @override
-  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
-      _QueuedRef(_collection.doc(path), _queued);
-}
-
-// ignore: subtype_of_sealed_class
-class _QueuedSnapshot extends Fake
-    implements DocumentSnapshot<Map<String, dynamic>> {
-  @override
-  bool get exists => true;
-
-  @override
-  SnapshotMetadata get metadata => _QueuedMetadata();
-}
-
-class _QueuedMetadata extends Fake implements SnapshotMetadata {
-  @override
-  bool get hasPendingWrites => true;
 }

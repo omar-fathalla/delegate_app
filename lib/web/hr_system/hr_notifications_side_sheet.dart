@@ -1180,6 +1180,9 @@ _IconKind _kindFor(String type) {
     case 'subscription_approved':
     case 'subscription_renewal_reminder':
     case 'subscription_rejected':
+    case 'fathalla_request_approved':
+    case 'fathalla_request_rejected':
+    case 'fathalla_request_changes':
       return _IconKind.subscription;
     case 'task':
       return _IconKind.task;

@@ -72,6 +72,8 @@ test("no base chain copy for a general companies delegate", {skip: !live}, async
     await assert.rejects(call([A, BASE]), (e) => e.details?.reason === "org_not_in_request");
     assert.equal((await db.doc(`delegate_requests/${id}`).get()).get("status"), "pending");
     assert.equal((await call([A])).alreadyApproved, false);
+    // The older app's pending copy had no mark: the approval writes it.
+    assert.equal((await ref(A, id).get()).get("baseChainExcluded"), true);
   });
 
   await t.test("base chain staff act on a general delegate of their own company only", async () => {

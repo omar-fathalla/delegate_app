@@ -80,20 +80,22 @@ typedef FathallaDuplicateCheck =
 class FathallaRequestRepository {
   FathallaRequestRepository({
     FirebaseFirestore? firestore,
-    FathallaFileStore? files,
+    this._files,
     FathallaDuplicateCheck? duplicateCheck,
     this.commitTimeout = const Duration(seconds: 40),
-  }) : _db = firestore ?? FirebaseFirestore.instance,
-       _files = files,
+  }) : db = firestore ?? FirebaseFirestore.instance,
        _duplicateCheck = duplicateCheck ?? _callDuplicate;
 
-  final FirebaseFirestore _db;
+  @protected
+  final FirebaseFirestore db;
   FathallaFileStore? _files;
   final FathallaDuplicateCheck _duplicateCheck;
   final Duration commitTimeout;
 
-  FathallaFileStore get _store => _files ??= FirebaseFathallaFileStore();
-  late final _codes = FathallaReceiptCodes(_db);
+  @protected
+  FathallaFileStore get store => _files ??= FirebaseFathallaFileStore();
+  @protected
+  late final codeRegistry = FathallaReceiptCodes(db);
 
   static Future<Map<dynamic, dynamic>> _callDuplicate(
     Map<String, dynamic> data,
@@ -104,41 +106,44 @@ class FathallaRequestRepository {
     return result.data is Map ? result.data as Map : const {};
   }
 
-  static const _server = GetOptions(source: Source.server);
+  @protected
+  static const fromServer = GetOptions(source: Source.server);
 
-  DocumentReference<Map<String, dynamic>> _company(String org, String co) =>
-      _db.doc('organizations/$org/companies/$co');
+  @protected
+  DocumentReference<Map<String, dynamic>> companyRef(String org, String co) =>
+      db.doc('organizations/$org/companies/$co');
 
   FathallaRequestIds newIds() => FathallaRequestIds(
-    request: _db.collection('requests').doc().id,
-    delegate: _db.collection('delegates').doc().id,
+    request: db.collection('requests').doc().id,
+    delegate: db.collection('delegates').doc().id,
   );
 
   /// While the website is in maintenance the rules refuse every staff write to
   /// `requests` (TAS-1150), from the app too.
   Future<bool> inMaintenance() async {
-    final doc = await _db.doc('system_config/web_portal').get(_server);
+    final doc = await db.doc('system_config/web_portal').get(fromServer);
     return doc.data()?['maintenance'] == true;
   }
 
   /// The company's type in the base chain; it sets the delegate price.
   Future<String?> companyType({required String org, required String co}) async {
-    final type = (await _company(org, co).get()).data()?['type'];
+    final type = (await companyRef(org, co).get()).data()?['type'];
     return type is String && type.isNotEmpty ? type : null;
   }
 
   /// Throws when the ID or the mobile already belongs to a delegate, or when
   /// that could not be checked.
-  Future<void> checkDuplicate(
-    FathallaPersonalInfo info,
-    String companyUID,
-  ) async {
-    try {
-      final data = await _duplicateCheck({
+  Future<void> checkDuplicate(FathallaPersonalInfo info, String companyUID) =>
+      checkIdentity({
         'nationalId': info.cleanNationalId,
         'phoneNumber': info.cleanPhone,
         'companyUID': companyUID,
       });
+
+  @protected
+  Future<void> checkIdentity(Map<String, dynamic> request) async {
+    try {
+      final data = await _duplicateCheck(request);
       final found = duplicateFailure(DelegateDuplicateResult.fromMap(data));
       if (found != null) throw found;
     } on FirebaseFunctionsException catch (e) {
@@ -150,12 +155,37 @@ class FathallaRequestRepository {
   Future<void> checkCodes(List<String> codes, FathallaRequestIds ids) async {
     final String? taken;
     try {
-      taken = await _codes.findTaken(codes, requestId: ids.request);
+      taken = await codeRegistry.findTaken(codes, requestId: ids.request);
     } catch (e) {
       debugPrint('TAS-1190 receipt code check failed: $e');
       throw receiptCheckFailedFailure;
     }
     if (taken != null) throw receiptCodeUsedFailure;
+  }
+
+  /// Gives back the receipt codes of a draft that is being cleared. Throws
+  /// while its request is still queued on the phone: it may be sent any moment.
+  Future<void> discard(String org, String co, FathallaRequestIds ids) async {
+    final request = companyRef(org, co).collection('requests').doc(ids.request);
+    try {
+      final own = await request.get(const GetOptions(source: Source.cache));
+      if (own.exists && own.metadata.hasPendingWrites) throw _unconfirmed;
+    } on FirebaseException {
+      // Not in the cache: nothing is queued.
+    }
+    unawaited(_releaseUnsent(request));
+  }
+
+  Future<void> _releaseUnsent(
+    DocumentReference<Map<String, dynamic>> request,
+  ) async {
+    try {
+      // A request that arrived keeps its codes.
+      if ((await request.get(fromServer)).exists) return;
+      await codeRegistry.releaseAll(request.id);
+    } catch (e) {
+      debugPrint('TAS-1190 draft codes not released: $e');
+    }
   }
 
   /// Returns true when an earlier try had already saved this request: what was
@@ -181,13 +211,13 @@ class FathallaRequestRepository {
     required FathallaPapers papers,
     required FathallaRequestIds ids,
   }) async {
-    final company = _company(ctx.organizationUID, ctx.companyUID);
+    final company = companyRef(ctx.organizationUID, ctx.companyUID);
     final requestRef = company.collection('requests').doc(ids.request);
     // An earlier try whose answer was lost.
-    if (await _saved(requestRef)) return true;
-    await _refuseInMaintenance();
+    if (await savedOnServer(requestRef)) return true;
+    await refuseInMaintenance();
     await checkDuplicate(info, ctx.companyUID);
-    final companyData = (await company.get(_server)).data();
+    final companyData = (await company.get(fromServer)).data();
     if (companyData == null) {
       throw submitFailure(
         kFathallaCompanyMissing,
@@ -207,7 +237,7 @@ class FathallaRequestRepository {
     );
 
     final codes = papers.codes;
-    await _codes.reserve(
+    await codeRegistry.reserve(
       codes,
       requestId: ids.request,
       owner: {
@@ -222,21 +252,16 @@ class FathallaRequestRepository {
 
     final uploaded = <String>[];
     Future<void> undo() => Future.wait([
-      _codes.release(codes, ids.request),
-      for (final path in uploaded) _deleteQuietly(path),
+      codeRegistry.release(codes, ids.request),
+      for (final path in uploaded) deleteQuietly(path),
     ]);
 
-    final Map<FathallaPaper, String> urls;
-    try {
-      urls = await _upload(fresh, papers, ids.delegate, uploaded);
-    } catch (e) {
-      debugPrint('TAS-1190 upload failed: $e');
-      await undo();
-      throw submitFailure(
-        kFathallaUploadFailed,
-        'رفع الملفات ماكملش. اتأكد من النت وجرّب تاني.',
-      );
-    }
+    final urls = await uploadPapers(
+      '${company.path}/delegates/${ids.delegate}',
+      papers.sentFiles,
+      uploaded: uploaded,
+      undo: undo,
+    );
 
     final docs = fathallaCreateDocs(
       ctx: fresh,
@@ -247,37 +272,55 @@ class FathallaRequestRepository {
       requestUid: ids.request,
       now: Timestamp.now(),
     );
-    final batch = _db.batch()
+    final batch = db.batch()
       ..set(company.collection('delegates').doc(ids.delegate), docs.delegate)
       ..set(requestRef, docs.request);
+    await commitRequest(batch, requestRef, undo: undo);
+    return false;
+  }
+
+  /// Commits a batch that creates [request]. When the answer is lost, the
+  /// server is asked whether it landed.
+  @protected
+  Future<void> commitRequest(
+    WriteBatch batch,
+    DocumentReference<Map<String, dynamic>> request, {
+    required Future<void> Function() undo,
+    SubscriptionSubmitFailure? unconfirmed,
+  }) async {
     try {
       await batch.commit().timeout(commitTimeout);
     } catch (e) {
       debugPrint('TAS-1190 request batch failed: $e');
       final bool saved;
       try {
-        saved = await _saved(requestRef).timeout(const Duration(seconds: 15));
+        saved = await savedOnServer(
+          request,
+        ).timeout(const Duration(seconds: 15));
       } catch (_) {
-        throw _unconfirmed;
+        throw unconfirmed ?? _unconfirmed;
       }
-      if (saved) return false;
+      if (saved) return;
       // Timed out: the write is still queued on the phone and may land later,
       // so its codes and files must stay.
-      if (e is TimeoutException) throw _unconfirmed;
+      if (e is TimeoutException) throw unconfirmed ?? _unconfirmed;
       await undo();
-      await _refuseInMaintenance();
+      await refuseInMaintenance();
       throw submitBatchFailure(e, 'الطلب ماتحفظش. جرّب تاني.');
     }
-    return false;
   }
 
   /// Whether the server has [ref]. A read also shows this phone's own writes
   /// that are still queued; the rules may refuse those later, so they are not
   /// a saved request yet.
-  Future<bool> _saved(DocumentReference<Map<String, dynamic>> ref) async {
-    final snap = await ref.get(_server);
+  @protected
+  Future<bool> savedOnServer(
+    DocumentReference<Map<String, dynamic>> ref, {
+    SubscriptionSubmitFailure? unconfirmed,
+  }) async {
+    final snap = await ref.get(fromServer);
     if (!snap.exists) return false;
-    if (snap.metadata.hasPendingWrites) throw _unconfirmed;
+    if (snap.metadata.hasPendingWrites) throw unconfirmed ?? _unconfirmed;
     return true;
   }
 
@@ -286,7 +329,8 @@ class FathallaRequestRepository {
     'النت قطع والطلب بيتبعت. جرّب «إرسال الطلب» تاني.',
   );
 
-  Future<void> _refuseInMaintenance() async {
+  @protected
+  Future<void> refuseInMaintenance() async {
     if (await inMaintenance()) {
       throw submitFailure(
         kFathallaMaintenance,
@@ -295,41 +339,66 @@ class FathallaRequestRepository {
     }
   }
 
-  Future<Map<FathallaPaper, String>> _upload(
-    FathallaRequestContext ctx,
-    FathallaPapers papers,
-    String delegateUid,
-    List<String> uploaded,
-  ) async {
-    final base =
-        'organizations/${ctx.organizationUID}/companies/${ctx.companyUID}'
-        '/delegates/$delegateUid';
-    // A new name on every try: an earlier save that lands late keeps its files.
-    final stamp = DateTime.now().millisecondsSinceEpoch;
+  /// Uploads [files] under [folder] (one sub-folder per paper) and returns
+  /// their URLs. When one fails, [undo] runs and the send stops.
+  @protected
+  Future<Map<FathallaPaper, String>> uploadPapers(
+    String folder,
+    Map<FathallaPaper, FathallaPaperFile> files, {
+    required List<String> uploaded,
+    required Future<void> Function() undo,
+  }) => orUndoUpload(undo, () async {
     final urls = <FathallaPaper, String>{};
-    final jobs = papers.sentFiles.entries.map((entry) async {
-      final MapEntry(key: paper, value: file) = entry;
-      final ext = fathallaFileExtension(file.name);
-      final prefix = file.secondOption ? 'cert_' : '';
-      final path = '$base/${paper.key}/$prefix${paper.key}_$stamp.$ext';
-      final url = await _store.upload(
-        path,
-        await file.file.readAsBytes(),
-        ext == 'pdf'
-            ? 'application/pdf'
-            : 'image/${ext == 'jpg' ? 'jpeg' : ext}',
-      );
-      uploaded.add(path);
-      urls[paper] = url;
-    });
     // Waits for every file even when one fails, so `uploaded` is complete.
-    await Future.wait(jobs);
+    await Future.wait([
+      for (final MapEntry(key: p, value: f) in files.entries)
+        uploadFile(folder, p.key, f, uploaded).then((url) => urls[p] = url),
+    ]);
     return urls;
+  });
+
+  @protected
+  Future<T> orUndoUpload<T>(
+    Future<void> Function() undo,
+    Future<T> Function() upload,
+  ) async {
+    try {
+      return await upload();
+    } catch (e) {
+      debugPrint('TAS-1190 upload failed: $e');
+      await undo();
+      throw submitFailure(
+        kFathallaUploadFailed,
+        'رفع الملفات ماكملش. اتأكد من النت وجرّب تاني.',
+      );
+    }
   }
 
-  Future<void> _deleteQuietly(String path) async {
+  /// A new name on every try: an earlier save that lands late keeps its files.
+  @protected
+  Future<String> uploadFile(
+    String folder,
+    String key,
+    FathallaPaperFile file,
+    List<String> uploaded,
+  ) async {
+    final ext = fathallaFileExtension(file.name);
+    final prefix = file.secondOption ? 'cert_' : '';
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final path = '$folder/$key/$prefix${key}_$stamp.$ext';
+    final url = await store.upload(
+      path,
+      await file.file.readAsBytes(),
+      ext == 'pdf' ? 'application/pdf' : 'image/${ext == 'jpg' ? 'jpeg' : ext}',
+    );
+    uploaded.add(path);
+    return url;
+  }
+
+  @protected
+  Future<void> deleteQuietly(String path) async {
     try {
-      await _store.delete(path);
+      await store.delete(path);
     } catch (e) {
       debugPrint('TAS-1190 file not deleted: $e');
     }

@@ -45,11 +45,13 @@ int? _badge(int count) => count > 0 ? count : null;
 /// The bottom tabs of the company supervisor, also the rail's primary
 /// destinations. The leave requests count sits on «الطلبات» (TAS-657: the
 /// rail no longer repeats the requests screen as a menu entry), and since
-/// TAS-1129 the pending subscription requests, the other tab of that screen.
+/// TAS-1129 the pending subscription requests, the other tab of that screen. TAS-1191:
+/// plus the base-chain requests that wait for a change.
 List<TashilDestination> companySupervisorTabs(
   AppLocalizations l10n, {
   int pendingLeaves = 0,
   int pendingSubscriptions = 0,
+  int pendingFathalla = 0,
 }) {
   return [
     TashilDestination(
@@ -71,7 +73,7 @@ List<TashilDestination> companySupervisorTabs(
       icon: Icons.inbox_outlined,
       selectedIcon: Icons.inbox_rounded,
       label: l10n.hrShellNavRequests,
-      badge: _badge(pendingLeaves + pendingSubscriptions),
+      badge: _badge(pendingLeaves + pendingSubscriptions + pendingFathalla),
     ),
   ];
 }

@@ -3,6 +3,8 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
+import 'package:delegate_app/features/fathalla_requests/data/fathalla_followup_repository.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_requests_tab.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -11,7 +13,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// TAS-1129: the company supervisor's «الطلبات» tab. The leave requests and
 /// the delegates' subscription requests, one tab each; both are the existing
-/// screens without their own header.
+/// screens without their own header. TAS-1191: a third tab has the company's
+/// requests at the base chain («فتح الله»).
 class SupervisorRequestsScreen extends StatefulWidget {
   const SupervisorRequestsScreen({
     super.key,
@@ -19,11 +22,13 @@ class SupervisorRequestsScreen extends StatefulWidget {
     required this.section,
     required this.pendingLeaves,
     required this.pendingSubscriptions,
+    required this.pendingFathalla,
     this.firestore,
   });
 
   static const int leavesSection = 0;
   static const int subscriptionsSection = 1;
+  static const int fathallaSection = 2;
 
   final Delegate delegate;
 
@@ -32,6 +37,7 @@ class SupervisorRequestsScreen extends StatefulWidget {
   final ValueNotifier<int> section;
   final ValueListenable<int> pendingLeaves;
   final ValueListenable<int> pendingSubscriptions;
+  final ValueListenable<int> pendingFathalla;
 
   /// Tests pass a fake one for the leave requests.
   final FirebaseFirestore? firestore;
@@ -44,7 +50,7 @@ class SupervisorRequestsScreen extends StatefulWidget {
 class _SupervisorRequestsScreenState extends State<SupervisorRequestsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
-    length: 2,
+    length: 3,
     initialIndex: widget.section.value,
     vsync: this,
   );
@@ -69,6 +75,15 @@ class _SupervisorRequestsScreenState extends State<SupervisorRequestsScreen>
     child: DelegateSubscriptionRequestsPage(
       currentAdmin: widget.delegate,
       embedded: true,
+    ),
+  );
+
+  late final Widget _fathalla = KeepAliveTab(
+    child: FathallaRequestsTab(
+      supervisor: widget.delegate,
+      repository: widget.firestore == null
+          ? null
+          : FathallaFollowupRepository(firestore: widget.firestore),
     ),
   );
 
@@ -132,13 +147,18 @@ class _SupervisorRequestsScreenState extends State<SupervisorRequestsScreen>
                   label: l10n.supervisorTabSubscriptions,
                   count: widget.pendingSubscriptions,
                 ),
+                SupervisorCountTab(
+                  key: const Key('supervisor_requests_tab_fathalla'),
+                  label: l10n.fatTab,
+                  count: widget.pendingFathalla,
+                ),
               ],
             ),
           ),
           Expanded(
             child: TabBarView(
               controller: _tabs,
-              children: [_leaves, _subscriptions],
+              children: [_leaves, _subscriptions, _fathalla],
             ),
           ),
         ],

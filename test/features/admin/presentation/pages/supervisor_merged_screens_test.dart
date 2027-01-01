@@ -169,6 +169,7 @@ void main() {
               section: section,
               pendingLeaves: ValueNotifier(1),
               pendingSubscriptions: ValueNotifier(2),
+              pendingFathalla: ValueNotifier(3),
               firestore: db,
             ),
           ),
@@ -182,7 +183,7 @@ void main() {
     ) async {
       final (section, slot) = await pump(t);
       final tabs = find.byKey(const Key('supervisor_requests_tabs'));
-      for (final n in ['1', '2']) {
+      for (final n in ['1', '2', '3']) {
         expect(
           find.descendant(of: tabs, matching: find.textContaining(n)),
           findsOneWidget,
@@ -221,6 +222,40 @@ void main() {
       expect(find.text('x'), findsOneWidget);
       expect(repo.listens, 1);
     });
+  });
+
+  // TAS-1191.
+  testWidgets('الطلبات: the third tab has the base-chain requests', (t) async {
+    await db.doc('config/subscriptions').set({
+      'freeChainOrgUids': ['base-1191'],
+    });
+    await db.doc('organizations/base-1191').set({'name': 'فتح الله'});
+    for (final co in ['co-1129', 'co-other']) {
+      await db.doc('organizations/base-1191/companies/$co/requests/r').set({
+        'actionType': 'suspend',
+        'status': 'pending',
+        'targetDelegateName': 'مندوب $co',
+        'updatedAt': Timestamp.now(),
+      });
+    }
+    await _pump(
+      t,
+      ShellFabHost(
+        slot: ShellFabSlot(),
+        child: Scaffold(
+          body: SupervisorRequestsScreen(
+            delegate: _supervisor,
+            section: ValueNotifier(SupervisorRequestsScreen.fathallaSection),
+            pendingLeaves: ValueNotifier(0),
+            pendingSubscriptions: ValueNotifier(0),
+            pendingFathalla: ValueNotifier(0),
+            firestore: db,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('مندوب co-1129'), findsOneWidget);
+    expect(find.text('مندوب co-other'), findsNothing);
   });
 
   group('طلبات فك وربط الأجهزة', () {

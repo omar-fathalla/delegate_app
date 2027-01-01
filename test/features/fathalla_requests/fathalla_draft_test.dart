@@ -57,7 +57,7 @@ void main() {
   test('file type and size per paper', () {
     const mb = 1024 * 1024;
     FathallaFileProblem? check(FathallaPaper p, String n, int b) =>
-        fathallaFileProblem(p, n, b);
+        fathallaFileProblem(p.maxMb, n, b);
     expect(check(FathallaPaper.personalPhoto, 'a.JPG', 5 * mb), isNull);
     expect(
       check(FathallaPaper.personalPhoto, 'a.jpg', 5 * mb + 1),

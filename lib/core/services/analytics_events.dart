@@ -138,6 +138,9 @@ abstract final class AnalyticsParams {
     'delegate_national_id_request',
     'branch_location_report',
     'help_video',
+    'fathalla_request_approved',
+    'fathalla_request_rejected',
+    'fathalla_request_changes',
   };
 
   static Set<String>? _allowedReasons;

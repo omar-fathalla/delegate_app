@@ -14154,4 +14154,240 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fatReviewDeducted => 'Charged to the company';
+
+  @override
+  String get fatTab => 'Fathalla';
+
+  @override
+  String get fatSearch => 'Search by delegate name or code';
+
+  @override
+  String fatFilterAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String fatFilterFix(int count) {
+    return 'Changes needed ($count)';
+  }
+
+  @override
+  String fatFilterPending(int count) {
+    return 'In review ($count)';
+  }
+
+  @override
+  String get fatStatusPending => 'In review';
+
+  @override
+  String get fatStatusFix => 'Changes needed';
+
+  @override
+  String get fatStatusApproved => 'Approved';
+
+  @override
+  String get fatStatusRejected => 'Rejected';
+
+  @override
+  String get fatStatusCancelled => 'Cancelled';
+
+  @override
+  String get fatStatusOther => 'Other status';
+
+  @override
+  String get fatActionCreate => 'New delegate';
+
+  @override
+  String get fatActionUpdate => 'Change of details or papers';
+
+  @override
+  String get fatActionSuspend => 'Suspend delegate';
+
+  @override
+  String get fatActionActivate => 'Reactivate delegate';
+
+  @override
+  String get fatActionDelete => 'Remove delegate';
+
+  @override
+  String get fatActionNewCard => 'New card';
+
+  @override
+  String get fatActionLostCard => 'Replacement card';
+
+  @override
+  String get fatActionOther => 'Request';
+
+  @override
+  String fatAdminReason(String reason) {
+    return 'Admin: $reason';
+  }
+
+  @override
+  String get fatFixAndResend => 'Fix and resend';
+
+  @override
+  String get fatNoRequests => 'No requests at Fathalla';
+
+  @override
+  String get fatNoRequestsHint =>
+      'Requests you send to the Fathalla admin appear here.';
+
+  @override
+  String get fatNoMatches => 'No requests match';
+
+  @override
+  String get fatLoadFailed =>
+      'Could not load the requests. Check the connection and try again.';
+
+  @override
+  String get fatCancelRequest => 'Cancel request';
+
+  @override
+  String get fatCancelTitle => 'Cancel this request?';
+
+  @override
+  String get fatCancelBody =>
+      'The Fathalla admin will no longer see this request.';
+
+  @override
+  String get fatCancelCreateBody =>
+      'The delegate and the papers are removed from Fathalla. You would have to apply again.';
+
+  @override
+  String get fatKeepRequest => 'Keep it';
+
+  @override
+  String get fatCancelled => 'Request cancelled';
+
+  @override
+  String get fatEditTitle => 'Edit request';
+
+  @override
+  String get fatUpdateTitle => 'Change details or papers';
+
+  @override
+  String get fatAdminAsked => 'The Fathalla admin asked for changes';
+
+  @override
+  String get fatNeedsChange => 'Needs a change';
+
+  @override
+  String get fatOtherPapers => 'Other papers';
+
+  @override
+  String get fatAllPapers => 'Papers';
+
+  @override
+  String get fatEditInfo => 'Edit details';
+
+  @override
+  String get fatPaperStored => 'On file at Fathalla';
+
+  @override
+  String fatPaperRefused(String reason) {
+    return 'Refused: $reason';
+  }
+
+  @override
+  String get fatPaperRefusedNoReason => 'The admin refused this paper';
+
+  @override
+  String get fatPaperNeedsNew => 'Attach a new file for this paper';
+
+  @override
+  String fatChangeFor(String paper) {
+    return 'Change $paper';
+  }
+
+  @override
+  String get fatResend => 'Send again';
+
+  @override
+  String get fatNothingChanged => 'Nothing has changed yet';
+
+  @override
+  String get fatAlreadyChanged => 'This change is already at Fathalla.';
+
+  @override
+  String get fatResent => 'The request is back with the Fathalla admin';
+
+  @override
+  String get fatLostTitle => 'Replacement card';
+
+  @override
+  String get fatLostReceipt => 'Replacement card receipt';
+
+  @override
+  String get fatDelegateSection => 'Requests to the Fathalla admin';
+
+  @override
+  String get fatDelegateSectionHint =>
+      'They take effect after the Fathalla admin approves';
+
+  @override
+  String get fatDoUpdate => 'Change details or papers';
+
+  @override
+  String get fatDoNewCard => 'New card';
+
+  @override
+  String get fatDoLostCard => 'Replacement card';
+
+  @override
+  String get fatDoSuspend => 'Suspend delegate';
+
+  @override
+  String get fatDoActivate => 'Reactivate delegate';
+
+  @override
+  String get fatDoDelete => 'Remove delegate';
+
+  @override
+  String get fatAskNewCard => 'Ask for a new card?';
+
+  @override
+  String get fatAskSuspend => 'Ask to suspend the delegate?';
+
+  @override
+  String get fatAskActivate => 'Ask to reactivate the delegate?';
+
+  @override
+  String get fatAskDelete => 'Ask to remove the delegate?';
+
+  @override
+  String get fatAskBody =>
+      'The request goes to the Fathalla admin and takes effect only after approval.';
+
+  @override
+  String get fatAskDeleteBody =>
+      'After the Fathalla admin approves, the delegate is removed from Fathalla only and stays in any other chain.';
+
+  @override
+  String get fatReasonOptional => 'Reason (optional)';
+
+  @override
+  String fatOpenRequestNote(String action, String status) {
+    return 'Open request: $action · $status';
+  }
+
+  @override
+  String get fatOpenRequest =>
+      'This delegate already has an open request. Follow it in Requests, on the Fathalla tab.';
+
+  @override
+  String get fatRequestClosed =>
+      'This request was already decided or cancelled.';
+
+  @override
+  String get fatNoAccess =>
+      'Your account has no access to the company\'s Fathalla requests. Ask the Fathalla admin to check it.';
+
+  @override
+  String get fatFollowupUnconfirmed =>
+      'The connection dropped while sending. Check the request on the Fathalla tab before sending again.';
+
+  @override
+  String get fatFollowupMaintenance =>
+      'Fathalla is closed for maintenance. Try again later.';
 }

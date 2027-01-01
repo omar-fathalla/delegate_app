@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_delegate_requests.dart';
+import 'package:delegate_app/features/fathalla_requests/domain/fathalla_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/supervisor_merged_tabs.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
@@ -1381,15 +1383,22 @@ class _CompactDelegateTile extends StatelessWidget {
             label: l10n.supDelMenuEdit,
             supportingText: l10n.supDelMenuEditHint,
             onSelected: () async {
-              final result = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (_) => EditDelegateProfileScreen(
-                    supervisor: adminDelegate!,
-                    delegate: delegate,
+              // TAS-1191: a delegate with papers at the base chain is edited there.
+              final result = await openDelegateRequest(
+                context,
+                supervisor: adminDelegate!,
+                delegateUid: delegate.uid,
+                action: FathallaAction.update,
+                general: () => Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => EditDelegateProfileScreen(
+                      supervisor: adminDelegate!,
+                      delegate: delegate,
+                    ),
                   ),
                 ),
               );
-              if (result == true) onRefresh?.call();
+              if (result) onRefresh?.call();
             },
           );
         case DelegateCardAction.penalty:
@@ -1437,12 +1446,18 @@ class _CompactDelegateTile extends StatelessWidget {
             label: l10n.supDelMenuDeleteRequest,
             supportingText: l10n.supDelMenuDeleteRequestHint,
             onSelected: () async {
-              final result = await DeleteDelegateRequestSheet.show(
+              final result = await openDelegateRequest(
                 context,
-                delegate: delegate,
                 supervisor: adminDelegate!,
+                delegateUid: delegate.uid,
+                action: FathallaAction.delete,
+                general: () => DeleteDelegateRequestSheet.show(
+                  context,
+                  delegate: delegate,
+                  supervisor: adminDelegate!,
+                ),
               );
-              if (result == true) onRefresh?.call();
+              if (result) onRefresh?.call();
             },
           );
       }
