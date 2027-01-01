@@ -120,6 +120,9 @@ test("TAS-1193: an approved create with the same uid, and the delete after it", 
     assert.deepEqual([...d.allOrganizationNames].sort(), [NAMES.chainA, NAMES.chainB].sort());
   }
   assert.deepEqual((await db.doc("users/d7").get()).data().organizationNames.includes(NAMES.base), false);
+  // The approval's event comes again, late: the delete stands.
+  await notifyFathallaDecision(db, ids, create, {...create, status: "approved"});
+  assert.equal((await read("chainA")).baseChainExcluded, true, "late approval event");
   await reconcileCompanyChainLinks(db, "co7");
   assert.equal((await copy("base").get()).exists, false);
 

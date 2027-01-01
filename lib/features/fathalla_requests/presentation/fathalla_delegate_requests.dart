@@ -157,6 +157,11 @@ Future<bool> openDelegateRequest(
   if (!context.mounted) return false;
   if (found == null) return await general() ?? false;
   if (found.hasGeneral) {
+    // Nothing to ask while the base chain has no such request: a copy that
+    // waits for its approval can only be deleted there.
+    if (!fathallaDelegateActions(found.data).contains(action)) {
+      return await general() ?? false;
+    }
     final atBase = await _askWhere(context, action);
     if (atBase == null || !context.mounted) return false;
     if (!atBase) return await general() ?? false;

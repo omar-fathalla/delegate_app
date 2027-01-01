@@ -520,8 +520,19 @@ void main() {
         expect(find.byType(AlertDialog), findsOneWidget);
       });
 
+      testWidgets('an edit before the approval has one place, so no question', (
+        t,
+      ) async {
+        await sent();
+        await pump(t, card(FathallaAction.update));
+        await tapOn(t, find.text('go'));
+        expect(find.text('تعديل إيه؟'), findsNothing);
+        expect(general, 1);
+      });
+
       testWidgets('closing the question sends nothing', (t) async {
         await sent();
+        await db.doc('$_co/delegates/$_uid').update({'status': 'active'});
         await pump(t, card(FathallaAction.update));
         await tapOn(t, find.text('go'));
         expect(find.text('تعديل إيه؟'), findsOneWidget);

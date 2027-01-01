@@ -39,6 +39,10 @@ async function syncOtherCopies(
   const isBase = (ref: FirebaseFirestore.DocumentReference) => ref.path.split("/")[1] === orgId;
   const others = copies.filter((ref) => !isBase(ref));
   if (!others.length) return;
+  const base = copies.find(isBase);
+  // A late approval event, after the copy was removed again: that later
+  // decision stands, or the daily auto-link would bring the copy back.
+  if (joined && !base) return;
   const userRef = db.doc(`users/${uid}`);
   const [org, user, ...otherDocs] = await db.getAll(db.doc(`organizations/${orgId}`), userRef, ...others);
   const baseName = text(org.data()?.name);
@@ -56,7 +60,6 @@ async function syncOtherCopies(
       updatedAt,
     });
   }
-  const base = copies.find(isBase);
   if (joined && base && names) batch.update(base, {allOrganizationNames: names, updatedAt});
   if (user.exists && names) batch.update(userRef, {organizationNames: names, updatedAt});
   await batch.commit();
