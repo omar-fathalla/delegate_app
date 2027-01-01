@@ -289,6 +289,9 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
   FathallaExistingDelegate? _entry;
   SubscriptionSubmitFailure? _blocked;
 
+  /// That check could not run. [general] needs none of it, so it stays.
+  bool _entryFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -301,6 +304,7 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
     BaseChain? chain;
     FathallaExistingDelegate? entry;
     SubscriptionSubmitFailure? blocked;
+    var entryFailed = false;
     var failed = false;
     try {
       found = await FathallaDelegate.find(
@@ -308,7 +312,12 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
         delegateUid: widget.delegateUid,
         withOpenRequest: true,
       );
-      if (found == null) {
+    } catch (e) {
+      debugPrint('TAS-1191 delegate section failed: $e');
+      failed = true;
+    }
+    if (found == null && !failed) {
+      try {
         final repo = FathallaDelegate._repository();
         chain = await repo.baseChain();
         if (chain != null) {
@@ -319,12 +328,12 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
             sourceOrg: widget.sourceOrg,
           );
         }
+      } on SubscriptionSubmitFailure catch (f) {
+        blocked = f;
+      } catch (e) {
+        debugPrint('TAS-1193 papers check failed: $e');
+        entryFailed = true;
       }
-    } on SubscriptionSubmitFailure catch (f) {
-      blocked = f;
-    } catch (e) {
-      debugPrint('TAS-1191 delegate section failed: $e');
-      failed = true;
     }
     if (!mounted) return;
     setState(() {
@@ -334,6 +343,7 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
       _chain = chain;
       _entry = entry;
       _blocked = blocked;
+      _entryFailed = entryFailed;
     });
   }
 
@@ -359,22 +369,27 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     if (_loading) return const Center(child: DelayedLoadingIndicator());
-    if (_failed) {
-      return Card.outlined(
-        margin: EdgeInsets.zero,
-        child: ListTile(
-          title: Text(l.fatLoadFailed),
-          trailing: TextButton(onPressed: _load, child: Text(l.retry)),
-        ),
-      );
-    }
+    if (_failed) return _failedCard(l);
     final found = _found;
     if (found == null) {
+      if (_entryFailed) return _both(_failedCard(l));
       return _chain == null ? widget.general : _both(_sendPapersCard(l));
     }
     final card = _requestsCard(l, found);
     return found.hasGeneral ? _both(card) : card;
   }
+
+  Widget _failedCard(AppLocalizations l) => Card.outlined(
+    margin: EdgeInsets.zero,
+    child: ListTile(
+      title: Text(l.fatLoadFailed),
+      trailing: TextButton(
+        key: const ValueKey('fathalla_section_retry'),
+        onPressed: _load,
+        child: Text(l.retry),
+      ),
+    ),
+  );
 
   Widget _both(Widget first) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

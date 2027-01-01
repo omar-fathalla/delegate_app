@@ -11,7 +11,6 @@ import 'package:delegate_app/features/admin/data/base_chain.dart';
 import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_draft_store.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_followup_repository.dart';
-import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_docs.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_repository.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_request.dart';
@@ -47,6 +46,33 @@ const _generalCopy = {
   'gender': 'male',
   'city': 'مدينة مش في القايمة',
 };
+
+/// Only the papers check loses the network.
+class _FlakyRepository extends FathallaFollowupRepository {
+  _FlakyRepository({
+    super.firestore,
+    super.files,
+    super.now,
+    required this.offline,
+  });
+
+  final bool Function() offline;
+
+  @override
+  Future<FathallaExistingDelegate> existingDelegate({
+    required String org,
+    required String co,
+    required String uid,
+    required String sourceOrg,
+  }) => offline()
+      ? Future.error(StateError('offline'))
+      : super.existingDelegate(
+          org: org,
+          co: co,
+          uid: uid,
+          sourceOrg: sourceOrg,
+        );
+}
 
 Finder _key(String k) => find.byKey(ValueKey(k));
 
@@ -381,6 +407,24 @@ void main() {
       await pump(t, section());
       expect(enabled(t), isFalse);
       expect(find.textContaining('جرّب بعد 10 دقايق'), findsOneWidget);
+      expect(find.text('general section'), findsOneWidget);
+    });
+
+    testWidgets('profile: a check that could not run keeps the general section '
+        'and can be tried again', (t) async {
+      var offline = true;
+      FathallaDelegate.debugRepository = () => _FlakyRepository(
+        firestore: db,
+        files: files,
+        now: () => _now,
+        offline: () => offline,
+      );
+      await pump(t, section());
+      expect(find.text('general section'), findsOneWidget);
+      expect(_key('fathalla_send_papers'), findsNothing);
+      offline = false;
+      await tapOn(t, _key('fathalla_section_retry'));
+      expect(enabled(t), isTrue);
       expect(find.text('general section'), findsOneWidget);
     });
 
