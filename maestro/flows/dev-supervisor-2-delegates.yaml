@@ -64,6 +64,16 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "[\\s\\S]*فتح الله ماركت[\\s\\S]*"
     timeout: 30000
+# TAS-1190: «فتح الله ماركت» opens its papers form, step 1. Nothing is sent.
+- tapOn: "فتح الله ماركت[\\s\\S]*"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*خطوة 1 من 3[\\s\\S]*"
+    timeout: 30000
+- assertVisible: "الاسم الأول[\\s\\S]*"
+- tapOn: "رجوع|Back"
+- extendedWaitUntil:
+    visible: "[\\s\\S]*فتح الله ماركت[\\s\\S]*"
+    timeout: 10000
 - tapOn: "الشركات العامة[\\s\\S]*"
 - extendedWaitUntil:
     visible: "البيانات الشخصية للمندوب"

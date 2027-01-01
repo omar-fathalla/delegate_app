@@ -147,6 +147,7 @@
     "test:rules:tas397-branch-reports": "bash scripts/emulators_exec.sh --only firestore --project demo-tas397 \"node --test test/rules/tas397-branch-location-reports.test.js\"",
     "test:functions:tas318-roles": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth --project demo-tas318 \"node --test functions/test/normalize_staff_roles.emulator.test.js\"",
     "test:rules:tas1189": "bash scripts/emulators_exec.sh --only firestore --project demo-tas1189 \"node --test test/rules/tas1189-base-chain-excluded.test.js\"",
+    "test:rules:tas1190": "bash scripts/emulators_exec.sh --only firestore --project demo-tas1190 \"node --test test/rules/tas1190-fathalla-request.test.js\"",
     "test:functions:tas1189-base-chain": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas1189 \"node --test functions/test/base_chain.emulator.test.js\"",
     "test:functions:tas489-autolink": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas489 \"node --test functions/test/company_chain_autolink.emulator.test.js\"",
     "test:rules:tas397-branch-reports-notify": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas397-notify \"node --test functions/test/branch_location_report_notify.emulator.test.js\"",

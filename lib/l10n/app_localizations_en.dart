@@ -13848,10 +13848,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your company is not registered in Fathalla yet. The Fathalla admin has to register it first.';
 
   @override
-  String get addChoiceFathallaFromWebsite =>
-      'Fathalla papers are still submitted on the website.';
-
-  @override
   String get addChoiceGeneralTitle => 'Other chains';
 
   @override
@@ -13878,4 +13874,284 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addChoiceLoadFailedHint => 'Check your connection and try again.';
+
+  @override
+  String get fatTitle => 'Fathalla Market papers';
+
+  @override
+  String get fatStepInfo => 'Delegate details';
+
+  @override
+  String get fatStepPapers => 'Papers';
+
+  @override
+  String get fatStepReview => 'Review';
+
+  @override
+  String fatStepOf(int step) {
+    return 'Step $step of 3';
+  }
+
+  @override
+  String get fatFirstName => 'First name';
+
+  @override
+  String get fatMiddleName => 'Middle name';
+
+  @override
+  String get fatLastName => 'Last name';
+
+  @override
+  String get fatMotherName => 'Mother\'s name';
+
+  @override
+  String get fatNationalId => 'National ID or Emirates ID';
+
+  @override
+  String get fatNationalIdHint =>
+      'With an Emirates ID the middle name, mother\'s name and city are optional';
+
+  @override
+  String get fatPhone => 'Mobile number';
+
+  @override
+  String get fatPhoneHint => 'Used to sign in to the app';
+
+  @override
+  String get fatPhoneInvalid =>
+      'Enter an 11-digit Egyptian number starting with 01, or a UAE number starting with 05';
+
+  @override
+  String get fatGender => 'Gender';
+
+  @override
+  String get fatCity => 'City';
+
+  @override
+  String get fatCityHint => 'Choose the city';
+
+  @override
+  String get fatFieldRequired => 'This field is required';
+
+  @override
+  String get fatNameShort => 'At least 2 letters';
+
+  @override
+  String get fatDraftNote => 'Your draft is saved on this phone as you go';
+
+  @override
+  String get fatDraftRestored => 'We restored your unfinished draft';
+
+  @override
+  String get fatDraftDiscard => 'Clear draft';
+
+  @override
+  String get fatDraftDiscardTitle => 'Clear the draft?';
+
+  @override
+  String get fatDraftDiscardBody =>
+      'The details and papers you added will be removed from this phone.';
+
+  @override
+  String get fatNextPapers => 'Next: papers';
+
+  @override
+  String get fatNextReview => 'Next: review';
+
+  @override
+  String get fatPrevious => 'Back';
+
+  @override
+  String get fatSend => 'Send request';
+
+  @override
+  String fatPapersReady(int ready) {
+    return '$ready of 7 papers ready';
+  }
+
+  @override
+  String get fatPapersTypes => 'Images or PDF';
+
+  @override
+  String get fatPaperPhoto => 'Personal photo';
+
+  @override
+  String get fatPaperPhotoHint => 'White background, clear face';
+
+  @override
+  String get fatPaperId => 'ID card';
+
+  @override
+  String get fatPaperIdHint => 'Front and back in one file';
+
+  @override
+  String get fatPaperAuth => 'Authorization letter';
+
+  @override
+  String get fatPaperAuthHint => 'A signed authorization';
+
+  @override
+  String get fatPaperInsurance => 'Insurance';
+
+  @override
+  String get fatPaperOneOf => 'Choose one paper';
+
+  @override
+  String get fatInsuranceLetter => 'Letter';
+
+  @override
+  String get fatInsuranceS1 => 'S1';
+
+  @override
+  String get fatPaperHealth => 'Health certificate';
+
+  @override
+  String get fatHealthCertificate => 'Certificate';
+
+  @override
+  String get fatHealthReceipt => 'Receipt';
+
+  @override
+  String get fatPaperReceipt => 'Payment receipt';
+
+  @override
+  String get fatPaperReceiptHint => 'Who pays?';
+
+  @override
+  String get fatPaysDelegate => 'Delegate';
+
+  @override
+  String get fatPaysCompany => 'Company';
+
+  @override
+  String get fatPaysCompanyNote =>
+      'The amount is deducted from the company\'s account. No receipt or number is needed.';
+
+  @override
+  String get fatPaperElectronic => 'Electronic payment receipt';
+
+  @override
+  String get fatPaperElectronicHint => 'For every new delegate';
+
+  @override
+  String fatAmount(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String get fatReceiptNumber => 'Receipt number';
+
+  @override
+  String get fatReceiptNumberHint => 'Digits only';
+
+  @override
+  String get fatCodeSame => 'The two receipt numbers must be different';
+
+  @override
+  String get fatOptional => 'Optional';
+
+  @override
+  String get fatAttach => 'Attach file';
+
+  @override
+  String fatAttachFor(String paper) {
+    return 'Attach $paper';
+  }
+
+  @override
+  String get fatReplace => 'Replace';
+
+  @override
+  String fatRemoveFor(String paper) {
+    return 'Remove $paper';
+  }
+
+  @override
+  String get fatFromCamera => 'Take a photo';
+
+  @override
+  String get fatFromGallery => 'Photo from the gallery';
+
+  @override
+  String get fatFromFiles => 'PDF or image file';
+
+  @override
+  String get fatPaperMissing => 'This paper is required';
+
+  @override
+  String get fatFileType =>
+      'The file must be an image (JPG, PNG or WEBP) or a PDF';
+
+  @override
+  String fatFileSize(int mb) {
+    return 'The file is larger than $mb MB';
+  }
+
+  @override
+  String get fatFileEmpty => 'The file is empty or cannot be read';
+
+  @override
+  String get fatPickFailed =>
+      'We couldn\'t open the file. Check the camera or photos permission.';
+
+  @override
+  String get fatFixPapers => 'Complete the missing papers first';
+
+  @override
+  String get fatReviewInfo => 'Details';
+
+  @override
+  String get fatReviewName => 'Name';
+
+  @override
+  String fatReviewPapers(int count) {
+    return 'Papers: $count of 7';
+  }
+
+  @override
+  String get fatEdit => 'Edit';
+
+  @override
+  String get fatNotAttached => 'Not attached';
+
+  @override
+  String fatNumber(String code) {
+    return 'No. $code';
+  }
+
+  @override
+  String get fatTotalReceipts => 'Receipts total';
+
+  @override
+  String get fatReviewNote =>
+      'The request goes to the Fathalla admin for review.';
+
+  @override
+  String get fatSending => 'Uploading the papers and sending the request…';
+
+  @override
+  String get fatSent => 'The request was sent to the Fathalla admin';
+
+  @override
+  String get fatSentEarlier =>
+      'The request had already been sent by your earlier try, with the details and papers it had then';
+
+  @override
+  String get fatMaintenance =>
+      'Fathalla is paused for maintenance. Your draft is saved, try again later.';
+
+  @override
+  String get fatCompanyMissing =>
+      'Your company is not registered with Fathalla yet. The Fathalla admin must register it first.';
+
+  @override
+  String get fatUploadFailed =>
+      'The upload did not finish. Check your connection and try again.';
+
+  @override
+  String get fatUnconfirmed =>
+      'The connection dropped while sending. Press Send request again; it will not be sent twice.';
+
+  @override
+  String get fatReviewDeducted => 'Charged to the company';
 }

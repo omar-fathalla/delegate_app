@@ -13726,10 +13726,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'شركتك لسه مش مسجلة في فتح الله. أدمن فتح الله لازم يسجلها الأول.';
 
   @override
-  String get addChoiceFathallaFromWebsite =>
-      'تقديم ورق فتح الله لسه من الموقع.';
-
-  @override
   String get addChoiceGeneralTitle => 'الشركات العامة';
 
   @override
@@ -13754,4 +13750,281 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get addChoiceLoadFailedHint => 'اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get fatTitle => 'ورق فتح الله ماركت';
+
+  @override
+  String get fatStepInfo => 'بيانات المندوب';
+
+  @override
+  String get fatStepPapers => 'الورق';
+
+  @override
+  String get fatStepReview => 'المراجعة';
+
+  @override
+  String fatStepOf(int step) {
+    return 'خطوة $step من 3';
+  }
+
+  @override
+  String get fatFirstName => 'الاسم الأول';
+
+  @override
+  String get fatMiddleName => 'الاسم الأوسط';
+
+  @override
+  String get fatLastName => 'الاسم الأخير';
+
+  @override
+  String get fatMotherName => 'اسم الأم';
+
+  @override
+  String get fatNationalId => 'الرقم القومي أو الهوية الإماراتية';
+
+  @override
+  String get fatNationalIdHint =>
+      'مع الهوية الإماراتية: الأوسط واسم الأم والمدينة اختياري';
+
+  @override
+  String get fatPhone => 'رقم الموبايل';
+
+  @override
+  String get fatPhoneHint => 'بيدخل بيه التطبيق';
+
+  @override
+  String get fatPhoneInvalid =>
+      'اكتب رقم مصري 11 رقم بيبدأ بـ 01، أو رقم إماراتي بيبدأ بـ 05';
+
+  @override
+  String get fatGender => 'النوع';
+
+  @override
+  String get fatCity => 'المدينة';
+
+  @override
+  String get fatCityHint => 'اختار المدينة';
+
+  @override
+  String get fatFieldRequired => 'الخانة دي مطلوبة';
+
+  @override
+  String get fatNameShort => 'حرفين على الأقل';
+
+  @override
+  String get fatDraftNote => 'المسودة بتتحفظ على موبايلك أول بأول';
+
+  @override
+  String get fatDraftRestored => 'رجّعنا لك المسودة اللي ماكملتش';
+
+  @override
+  String get fatDraftDiscard => 'مسح المسودة';
+
+  @override
+  String get fatDraftDiscardTitle => 'تمسح المسودة؟';
+
+  @override
+  String get fatDraftDiscardBody =>
+      'البيانات والورق اللي ضفتهم هيتمسحوا من الموبايل.';
+
+  @override
+  String get fatNextPapers => 'التالي: الورق';
+
+  @override
+  String get fatNextReview => 'التالي: المراجعة';
+
+  @override
+  String get fatPrevious => 'السابق';
+
+  @override
+  String get fatSend => 'إرسال الطلب';
+
+  @override
+  String fatPapersReady(int ready) {
+    return '$ready من 7 أوراق جاهزة';
+  }
+
+  @override
+  String get fatPapersTypes => 'صور أو PDF';
+
+  @override
+  String get fatPaperPhoto => 'الصورة الشخصية';
+
+  @override
+  String get fatPaperPhotoHint => 'خلفية بيضا والوش واضح';
+
+  @override
+  String get fatPaperId => 'البطاقة';
+
+  @override
+  String get fatPaperIdHint => 'الوش والضهر في ملف واحد';
+
+  @override
+  String get fatPaperAuth => 'خطاب التفويض';
+
+  @override
+  String get fatPaperAuthHint => 'مستند تفويض موقّع';
+
+  @override
+  String get fatPaperInsurance => 'التأمين';
+
+  @override
+  String get fatPaperOneOf => 'اختار ورقة واحدة';
+
+  @override
+  String get fatInsuranceLetter => 'خطاب';
+
+  @override
+  String get fatInsuranceS1 => 'س 1';
+
+  @override
+  String get fatPaperHealth => 'الشهادة الصحية';
+
+  @override
+  String get fatHealthCertificate => 'الشهادة';
+
+  @override
+  String get fatHealthReceipt => 'إيصالها';
+
+  @override
+  String get fatPaperReceipt => 'إيصال الدفع';
+
+  @override
+  String get fatPaperReceiptHint => 'مين هيدفع؟';
+
+  @override
+  String get fatPaysDelegate => 'المندوب';
+
+  @override
+  String get fatPaysCompany => 'الشركة';
+
+  @override
+  String get fatPaysCompanyNote =>
+      'المبلغ يتخصم من حساب الشركة، ومش محتاج إيصال ولا رقم.';
+
+  @override
+  String get fatPaperElectronic => 'إيصال الدفع الإلكتروني';
+
+  @override
+  String get fatPaperElectronicHint => 'لكل مندوب جديد';
+
+  @override
+  String fatAmount(String amount) {
+    return 'المبلغ: $amount';
+  }
+
+  @override
+  String get fatReceiptNumber => 'رقم الإيصال';
+
+  @override
+  String get fatReceiptNumberHint => 'أرقام بس';
+
+  @override
+  String get fatCodeSame => 'رقمين الإيصالين لازم يكونوا مختلفين';
+
+  @override
+  String get fatOptional => 'اختياري';
+
+  @override
+  String get fatAttach => 'إرفاق الملف';
+
+  @override
+  String fatAttachFor(String paper) {
+    return 'إرفاق $paper';
+  }
+
+  @override
+  String get fatReplace => 'تغيير';
+
+  @override
+  String fatRemoveFor(String paper) {
+    return 'حذف $paper';
+  }
+
+  @override
+  String get fatFromCamera => 'تصوير بالكاميرا';
+
+  @override
+  String get fatFromGallery => 'صورة من المعرض';
+
+  @override
+  String get fatFromFiles => 'ملف PDF أو صورة';
+
+  @override
+  String get fatPaperMissing => 'الورقة دي مطلوبة';
+
+  @override
+  String get fatFileType => 'الملف لازم يكون صورة (JPG أو PNG أو WEBP) أو PDF';
+
+  @override
+  String fatFileSize(int mb) {
+    return 'الملف أكبر من $mb ميجا';
+  }
+
+  @override
+  String get fatFileEmpty => 'الملف فاضي أو مش مقروء';
+
+  @override
+  String get fatPickFailed =>
+      'ماقدرناش نفتح الملف. اتأكد من إذن الكاميرا أو الصور.';
+
+  @override
+  String get fatFixPapers => 'كمّل الورق الناقص الأول';
+
+  @override
+  String get fatReviewInfo => 'البيانات';
+
+  @override
+  String get fatReviewName => 'الاسم';
+
+  @override
+  String fatReviewPapers(int count) {
+    return 'الورق: $count من 7';
+  }
+
+  @override
+  String get fatEdit => 'تعديل';
+
+  @override
+  String get fatNotAttached => 'مش مرفق';
+
+  @override
+  String fatNumber(String code) {
+    return 'رقم $code';
+  }
+
+  @override
+  String get fatTotalReceipts => 'إجمالي الإيصالات';
+
+  @override
+  String get fatReviewNote => 'الطلب هيروح لأدمن فتح الله يراجعه.';
+
+  @override
+  String get fatSending => 'بنرفع الورق ونبعت الطلب…';
+
+  @override
+  String get fatSent => 'الطلب اتبعت لأدمن فتح الله';
+
+  @override
+  String get fatSentEarlier =>
+      'الطلب كان اتبعت خلاص من المحاولة اللي فاتت، بالبيانات والورق اللي كانوا فيها';
+
+  @override
+  String get fatMaintenance =>
+      'فتح الله واقفة مؤقتاً للصيانة. مسودتك محفوظة، جرّب بعدين.';
+
+  @override
+  String get fatCompanyMissing =>
+      'شركتك لسه مش مسجلة في فتح الله. أدمن فتح الله لازم يسجلها الأول.';
+
+  @override
+  String get fatUploadFailed => 'رفع الملفات ماكملش. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get fatUnconfirmed =>
+      'النت قطع والطلب بيتبعت. دوس «إرسال الطلب» تاني، ومش هيتكرر.';
+
+  @override
+  String get fatReviewDeducted => 'خصم من الشركة';
 }
