@@ -13,6 +13,7 @@ import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.d
 import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
+import 'package:delegate_app/features/profile/domain/awaiting_chain_copy.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_identity.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -477,7 +478,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           for (final list in results) {
             for (final model in list) {
               final key = model.uid.isNotEmpty ? model.uid : model.phoneNumber;
-              if (model.organizationName.isNotEmpty) {
+              // TAS-1193: a chain still to approve is not the delegate's yet.
+              if (model.organizationName.isNotEmpty &&
+                  !isAwaitingChainCopy(model)) {
                 orgNamesByDelegate
                     .putIfAbsent(key, () => {})
                     .add(model.organizationName);
@@ -597,6 +600,11 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
                 continue;
               }
               final model = DelegateModel.fromJson(doc.data(), doc.id);
+              final shown = unique[model.uid];
+              if (shown != null &&
+                  settledCopyWins(current: shown, candidate: model) == false) {
+                continue;
+              }
               unique[model.uid] = model;
             }
           }
@@ -798,6 +806,8 @@ bool preferDelegateCopy({
   required Delegate candidate,
   String preferOrganizationUID = '',
 }) {
+  final settled = settledCopyWins(current: current, candidate: candidate);
+  if (settled != null) return settled;
   final prefer = preferOrganizationUID.trim();
   if (prefer.isNotEmpty) {
     if (current.organizationUID == prefer) return false;

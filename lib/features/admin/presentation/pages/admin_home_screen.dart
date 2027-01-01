@@ -15,6 +15,7 @@ import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_event.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_state.dart';
+import 'package:delegate_app/features/profile/domain/awaiting_chain_copy.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_identity.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -2050,6 +2051,14 @@ class _AttendanceDetailsBottomSheetState
               }
               final model = DelegateModel.fromJson(rawMap, doc.id);
               final key = model.uid.isNotEmpty ? model.uid : doc.id;
+              final shown = unique[key];
+              final settled = shown == null
+                  ? null
+                  : settledCopyWins(current: shown, candidate: model);
+              // TAS-1193: a chain still to approve neither hides the working
+              // copy nor counts as the delegate's chain.
+              if (settled == false) continue;
+              if (settled == true) delegateOrgs.remove(key);
               final orgsSet = delegateOrgs.putIfAbsent(key, () => {});
               if (orgName.isNotEmpty) orgsSet.add(orgName);
               if (model.organizationName.isNotEmpty) {

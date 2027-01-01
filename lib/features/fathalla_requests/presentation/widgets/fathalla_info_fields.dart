@@ -63,6 +63,7 @@ class FathallaInfoFields extends StatefulWidget {
     required this.controllers,
     required this.onChanged,
     this.original,
+    this.lockIdentity = false,
   });
 
   final FathallaInfoControllers controllers;
@@ -71,6 +72,10 @@ class FathallaInfoFields extends StatefulWidget {
   /// The stored details on the edit screen. A value that did not change is not
   /// judged again: an old delegate may miss what a new one needs.
   final FathallaPersonalInfo? original;
+
+  /// TAS-1193: the delegate has copies in other chains with the same ID and
+  /// mobile, so the two are shown and not changed here.
+  final bool lockIdentity;
 
   @override
   State<FathallaInfoFields> createState() => _FathallaInfoFieldsState();
@@ -82,6 +87,7 @@ class _FathallaInfoFieldsState extends State<FathallaInfoFields> {
     final l = AppLocalizations.of(context)!;
     final c = widget.controllers;
     final emirates = c.info.isEmirates;
+    final locked = widget.lockIdentity;
     String? name(String? v, bool required) =>
         switch (FathallaPersonalInfo.nameProblem(v ?? '', required: required)) {
           FathallaNameProblem.missing => l.fatFieldRequired,
@@ -139,7 +145,8 @@ class _FathallaInfoFieldsState extends State<FathallaInfoFields> {
           controller: c.nationalId,
           label: l.fatNationalId,
           isRequired: true,
-          supportingText: l.fatNationalIdHint,
+          supportingText: locked ? l.fatIdentityLocked : l.fatNationalIdHint,
+          readOnly: locked,
           keyboardType: TextInputType.number,
           textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.next,
@@ -153,7 +160,7 @@ class _FathallaInfoFieldsState extends State<FathallaInfoFields> {
             widget.onChanged();
           },
           validator: (v) {
-            if (v == widget.original?.nationalId) return null;
+            if (locked || v == widget.original?.nationalId) return null;
             if ((v ?? '').trim().isEmpty) return l.fatFieldRequired;
             if (!isValidDelegateId(v!)) return l.adfInvalidNationalId;
             return isPlausibleNewDelegateId(v)
@@ -166,12 +173,13 @@ class _FathallaInfoFieldsState extends State<FathallaInfoFields> {
           controller: c.phone,
           label: l.fatPhone,
           isRequired: true,
-          supportingText: l.fatPhoneHint,
+          supportingText: locked ? l.fatIdentityLocked : l.fatPhoneHint,
+          readOnly: locked,
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
           onChanged: (_) => widget.onChanged(),
           validator: (v) {
-            if (v == widget.original?.phone) return null;
+            if (locked || v == widget.original?.phone) return null;
             if ((v ?? '').trim().isEmpty) return l.fatFieldRequired;
             return isDelegateMobile(v!) ? null : l.fatPhoneInvalid;
           },

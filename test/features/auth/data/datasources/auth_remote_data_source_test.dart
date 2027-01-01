@@ -869,6 +869,28 @@ void main() {
       },
     );
 
+    test('TAS-1193: a chain that did not approve them yet is not theirs, '
+        'unless it is the only one', () async {
+      final source = signedInAs({'role': 'delegate', 'delegateId': 'd1'});
+      await seed('org2', 'd1');
+      await fakeFirestore
+          .doc('organizations/org2/companies/comp1/delegates/d1')
+          .update({
+            'status': 'pending',
+            'statusReason': 'create',
+            'organizationName': 'waiting',
+          });
+      Future<List<String>> chains() async => [
+        for (final d in (await source.refreshDelegateProfiles(
+          '01000000000',
+        )).delegates)
+          d.organizationUID,
+      ];
+      expect(await chains(), ['org2']);
+      await seed('org1', 'd1');
+      expect(await chains(), ['org1']);
+    });
+
     test('nothing read: no allow list asked for', () async {
       final read = await signedInAs({
         'role': 'delegate',

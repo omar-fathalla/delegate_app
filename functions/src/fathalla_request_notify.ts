@@ -1,9 +1,11 @@
 /**
  * onFathallaRequestDecided (TAS-1191): the notification for a decision of the
  * base chain's admin on a company's delegate request. Additive: it reads the
- * website's request document and writes only `notifications`, and on an
- * approved delete `baseChainExcluded` on the delegate's other copies. The push
- * goes out from onNotificationCreated.
+ * website's request document and writes only `notifications`, and when an
+ * approval moves a delegate who has copies in the company's other chains into
+ * or out of the base chain (TAS-1193), `baseChainExcluded` and the chain names
+ * on those copies and in `users/{uid}`. The push goes out from
+ * onNotificationCreated.
  *
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:onFathallaRequestDecided
@@ -13,22 +15,50 @@ import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {BASE_CHAIN_EXCLUDED, baseChainIdFromConfig} from "./base_chain";
 import {companyCopies} from "./delete_delegate_all_chains";
-import {fathallaRequestNotification, removedFromBaseChain} from "./fathalla_request_notify_logic";
+import {baseChainMove, fathallaRequestNotification} from "./fathalla_request_notify_logic";
 
 if (getApps().length === 0) initializeApp();
 
+const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
 /**
- * A delegate removed from the base chain stays active in the company's other
- * chains, and the daily auto-link would create the removed copy again. The
- * mark keeps it out (planDelegate).
+ * The delegate's copies in the company's other chains after an approval.
+ * Removed: they stay active, and the daily auto-link would create the base
+ * copy again; the mark keeps it out (planDelegate). Joined with the same uid
+ * (TAS-1193): the mark is no longer true. The auto-link writes the chain names
+ * only when it creates a copy, so they are kept here. A delegate with no other
+ * copy needs nothing. A retried event writes the same values.
  */
-async function keepOutOfBaseChain(db: FirebaseFirestore.Firestore, orgId: string, companyId: string, uid: string) {
+async function syncOtherCopies(
+  db: FirebaseFirestore.Firestore,
+  orgId: string,
+  companyId: string,
+  {uid, joined}: {uid: string; joined: boolean},
+) {
   const {copies} = await companyCopies(db, companyId, uid);
+  const isBase = (ref: FirebaseFirestore.DocumentReference) => ref.path.split("/")[1] === orgId;
+  const others = copies.filter((ref) => !isBase(ref));
+  if (!others.length) return;
+  const userRef = db.doc(`users/${uid}`);
+  const [org, user, ...otherDocs] = await db.getAll(db.doc(`organizations/${orgId}`), userRef, ...others);
+  const baseName = text(org.data()?.name);
+  const otherNames = [...new Set(otherDocs.map((d) => text(d.data()?.organizationName)).filter((n) => n !== ""))];
+  const updatedAt = FieldValue.serverTimestamp();
+  // The other names go in with it: a copy in a single chain has no list yet.
+  const names = !baseName ? undefined : joined ?
+    FieldValue.arrayUnion(...otherNames, baseName) : FieldValue.arrayRemove(baseName);
+
   const batch = db.batch();
-  for (const ref of copies) {
-    if (ref.path.split("/")[1] === orgId) continue;
-    batch.update(ref, {[BASE_CHAIN_EXCLUDED]: true, updatedAt: FieldValue.serverTimestamp()});
+  for (const ref of others) {
+    batch.update(ref, {
+      [BASE_CHAIN_EXCLUDED]: joined ? FieldValue.delete() : true,
+      ...(names ? {allOrganizationNames: names} : {}),
+      updatedAt,
+    });
   }
+  const base = copies.find(isBase);
+  if (joined && base && names) batch.update(base, {allOrganizationNames: names, updatedAt});
+  if (user.exists && names) batch.update(userRef, {organizationNames: names, updatedAt});
   await batch.commit();
 }
 
@@ -40,18 +70,18 @@ export async function notifyFathallaDecision(
   after: Record<string, unknown> | undefined,
 ): Promise<boolean> {
   const n = fathallaRequestNotification(ids, before, after);
-  const removed = removedFromBaseChain(before, after);
-  if (!n && !removed) return false;
+  const move = baseChainMove(before, after);
+  if (!n && !move) return false;
   // Other chains have no papers requests; asked last, so a write that is not
   // a decision costs no read.
   const config = await db.doc("config/subscriptions").get();
   if (baseChainIdFromConfig(config.data()) !== ids.orgId) return false;
-  if (removed) {
+  if (move) {
     try {
-      await keepOutOfBaseChain(db, ids.orgId, ids.companyId, removed);
+      await syncOtherCopies(db, ids.orgId, ids.companyId, move);
     } catch (e) {
       // The supervisor still hears the decision.
-      functions.logger.error("fathalla delete: copies not marked", {...ids, delegateId: removed, e: String(e)});
+      functions.logger.error("fathalla approval: other copies not updated", {...ids, ...move, e: String(e)});
     }
   }
   if (!n) return false;

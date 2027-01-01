@@ -453,6 +453,7 @@ class _ProfileBody extends StatelessWidget {
           FathallaDelegateSection(
             supervisor: _viewer(context)!,
             delegateUid: delegate.uid,
+            sourceOrg: delegate.organizationUID,
             general: _buildDeleteRequestSection(context),
           ),
         ] else if (_canDeleteDelegate(context, delegate)) ...[
@@ -488,13 +489,16 @@ class _ProfileBody extends StatelessWidget {
       supervisor: viewer,
       delegateUid: delegate.uid,
       action: FathallaAction.delete,
-      general: () => DeleteDelegateRequestSheet.show(
+      general: () => _openGeneralDelete(context, viewer),
+    );
+  }
+
+  Future<bool?> _openGeneralDelete(BuildContext context, Delegate viewer) =>
+      DeleteDelegateRequestSheet.show(
         context,
         delegate: delegate,
         supervisor: viewer,
-      ),
-    );
-  }
+      );
 
   Widget _buildDeleteRequestSection(BuildContext context) {
     final theme = Theme.of(context);
@@ -516,7 +520,8 @@ class _ProfileBody extends StatelessWidget {
             ),
             const SizedBox(height: TashilSpacing.md),
             OutlinedButton.icon(
-              onPressed: () => _openDeleteRequest(context),
+              // FathallaDelegateSection already knows this one is general.
+              onPressed: () => _openGeneralDelete(context, _viewer(context)!),
               icon: const Icon(Icons.person_remove_rounded),
               label: const Text('طلب حذف'),
             ),

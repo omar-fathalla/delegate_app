@@ -27,14 +27,16 @@ String fathallaPaperTitle(AppLocalizations l, FathallaPaper p) => switch (p) {
     ? (l.fatInsuranceLetter, l.fatInsuranceS1)
     : (l.fatHealthCertificate, l.fatHealthReceipt);
 
-String _hint(AppLocalizations l, FathallaPaper p) => switch (p) {
-  FathallaPaper.personalPhoto => l.fatPaperPhotoHint,
-  FathallaPaper.nationalId => l.fatPaperIdHint,
-  FathallaPaper.authorizationLetter => l.fatPaperAuthHint,
-  FathallaPaper.insurance || FathallaPaper.health => l.fatPaperOneOf,
-  FathallaPaper.paymentReceipt => l.fatPaperReceiptHint,
-  FathallaPaper.electronicReceipt => l.fatPaperElectronicHint,
-};
+String _hint(AppLocalizations l, FathallaPaper p, {required bool canDeduct}) =>
+    switch (p) {
+      FathallaPaper.personalPhoto => l.fatPaperPhotoHint,
+      FathallaPaper.nationalId => l.fatPaperIdHint,
+      FathallaPaper.authorizationLetter => l.fatPaperAuthHint,
+      FathallaPaper.insurance || FathallaPaper.health => l.fatPaperOneOf,
+      FathallaPaper.paymentReceipt =>
+        canDeduct ? l.fatPaperReceiptHint : l.fatPaperElectronicHint,
+      FathallaPaper.electronicReceipt => l.fatPaperElectronicHint,
+    };
 
 IconData _icon(FathallaPaper p) => switch (p) {
   FathallaPaper.personalPhoto => Icons.person_rounded,
@@ -123,7 +125,9 @@ class FathallaPaperCard extends StatelessWidget {
   final VoidCallback onPick;
   final VoidCallback onRemove;
   final ValueChanged<bool> onSecondOption;
-  final ValueChanged<bool> onDeducted;
+
+  /// Null when the company cannot pay for this delegate (TAS-1193).
+  final ValueChanged<bool>? onDeducted;
   final TextEditingController? codeController;
   final ValueChanged<String>? onCodeChanged;
 
@@ -136,6 +140,8 @@ class FathallaPaperCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final title = fathallaPaperTitle(l, paper);
+    final canDeduct = onDeducted != null;
+    final hint = _hint(l, paper, canDeduct: canDeduct);
     final required = papers.isRequired(paper);
     final deducted =
         paper == FathallaPaper.paymentReceipt && papers.deductedFromCompany;
@@ -175,8 +181,8 @@ class FathallaPaperCard extends StatelessWidget {
                         Text(title, style: text.titleMedium),
                       Text(
                         required || paper == FathallaPaper.paymentReceipt
-                            ? _hint(l, paper)
-                            : '${l.fatOptional} · ${_hint(l, paper)}',
+                            ? hint
+                            : '${l.fatOptional} · $hint',
                         style: muted,
                       ),
                     ],
@@ -192,7 +198,8 @@ class FathallaPaperCard extends StatelessWidget {
                 secondOption,
                 onSecondOption,
               ),
-            if (paper == FathallaPaper.paymentReceipt && stored == null)
+            if (onDeducted case final onDeducted?
+                when paper == FathallaPaper.paymentReceipt && stored == null)
               _choice(
                 (l.fatPaysDelegate, l.fatPaysCompany),
                 papers.deductedFromCompany,

@@ -26,10 +26,15 @@ export function fathallaDecision(before: Doc, after: Doc): FathallaDecision | nu
   return DECISIONS.includes(now) ? now as FathallaDecision : null;
 }
 
-/** The delegate whose removal from the base chain was just approved, or "". */
-export function removedFromBaseChain(before: Doc, after: Doc): string {
-  return fathallaDecision(before, after) === "approved" && str(after?.actionType) === "delete" ?
-    str(after?.targetDelegateId) : "";
+/**
+ * The delegate that an approval just moved into the base chain (`create`) or
+ * out of it (`delete`), or null.
+ */
+export function baseChainMove(before: Doc, after: Doc): {uid: string; joined: boolean} | null {
+  if (fathallaDecision(before, after) !== "approved") return null;
+  const action = str(after?.actionType);
+  const uid = str(after?.targetDelegateId);
+  return uid && (action === "create" || action === "delete") ? {uid, joined: action === "create"} : null;
 }
 
 const ACTIONS: Record<string, string> = {

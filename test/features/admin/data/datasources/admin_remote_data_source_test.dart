@@ -527,6 +527,35 @@ service cloud.firestore {
       );
       expect(live.single.organizationUID, own);
     });
+
+    test('TAS-1193: a copy its chain did not approve yet never hides the '
+        'working one, in either list', () async {
+      // The caller's own chain is the one still waiting.
+      await seedCopies(ownStatus: 'pending', otherStatus: 'active');
+      await fakeFirestore
+          .doc(
+            'organizations/$own/companies/seed-fake-co-alpha/delegates/'
+            'seed-fake-tas414-del',
+          )
+          .update({'statusReason': 'create'});
+      for (final org in [own, other]) {
+        await fakeFirestore
+            .doc('organizations/$org/companies/seed-fake-co-alpha')
+            .set({'name': 'alpha'});
+      }
+      final company = await dataSource.getCompanyDelegates(
+        '',
+        'seed-fake-co-alpha',
+        preferOrganizationUID: own,
+      );
+      final everyone = await dataSource.getCompanyDelegates('', '');
+      for (final list in [company, everyone]) {
+        final d = list.singleWhere((d) => d.uid == 'seed-fake-tas414-del');
+        expect(d.organizationUID, other);
+        expect(d.status, DelegateStatus.active);
+        expect(d.allOrganizationNames, isNot(contains(own)));
+      }
+    });
   });
 }
 

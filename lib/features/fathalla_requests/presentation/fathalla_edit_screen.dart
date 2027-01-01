@@ -323,6 +323,7 @@ class _FathallaEditScreenState extends State<FathallaEditScreen> {
           child: FathallaInfoFields(
             controllers: _details,
             original: _base!.info,
+            lockIdentity: isFathallaExistingDelegate(_base!.delegate),
             onChanged: () => setState(() {}),
           ),
         )

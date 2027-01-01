@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
+import 'package:delegate_app/features/fathalla_requests/domain/fathalla_request.dart';
 
 /// Who sends the request and where it goes.
 class FathallaRequestContext {
@@ -53,7 +54,8 @@ List<Map<String, dynamic>> fathallaDocuments(
 /// website's `newDelegateRequest$`, so the base chain's admin reviews both the
 /// same way. One difference: no `delegatePublicId`. The website gets it from
 /// a callable supervisors may not call; the server gives the delegate a code
-/// when it becomes active (enforceSingleDelegatePublicId).
+/// when it becomes active (enforceSingleDelegatePublicId), and one who already
+/// has a code keeps it. [existing]: TAS-1193, see [kFathallaExistingDelegate].
 ({Map<String, dynamic> delegate, Map<String, dynamic> request})
 fathallaCreateDocs({
   required FathallaRequestContext ctx,
@@ -63,6 +65,7 @@ fathallaCreateDocs({
   required String delegateUid,
   required String requestUid,
   required Timestamp now,
+  bool existing = false,
 }) {
   final documents = fathallaDocuments(papers, urls, now);
   final receiptCode = papers.codeOf(FathallaPaper.paymentReceipt);
@@ -106,6 +109,7 @@ fathallaCreateDocs({
       'updatedAt': stamp,
       'isPrinted': false,
       'latestRequestId': requestUid,
+      if (existing) kFathallaExistingDelegate: true,
     },
     request: {
       'uid': requestUid,

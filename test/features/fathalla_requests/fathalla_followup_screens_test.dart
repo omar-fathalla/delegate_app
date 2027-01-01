@@ -426,6 +426,7 @@ void main() {
         child: FathallaDelegateSection(
           supervisor: fakeSupervisor,
           delegateUid: uid,
+          sourceOrg: 'other',
           general: const Text('general section'),
         ),
       ),
@@ -493,6 +494,7 @@ void main() {
           child: FathallaDelegateSection(
             supervisor: fakeSupervisor,
             delegateUid: _uid,
+            sourceOrg: 'other',
             general: const SizedBox(),
           ),
         ),

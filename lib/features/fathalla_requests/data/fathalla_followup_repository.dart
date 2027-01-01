@@ -44,6 +44,7 @@ class FathallaFollowupRepository extends FathallaRequestRepository {
     super.files,
     super.duplicateCheck,
     super.commitTimeout,
+    super.now,
     FathallaResubmit? resubmit,
     FathallaUploadIntent? uploadIntent,
   }) : _resubmit = resubmit ?? _callResubmit,

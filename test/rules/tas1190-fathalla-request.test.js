@@ -117,4 +117,51 @@ describe("the app's papers request to the base chain", () => {
     });
     await assertSucceeds(as("sup").doc("used_receipt_codes/11901").delete());
   });
+
+  // TAS-1193: the same uid already has a copy in another chain of the company.
+  describe("a delegate who already works in the company", () => {
+    const UID = fixture.delegate.uid;
+    const marked = (uid) => {
+      const db = as(uid);
+      const b = db.batch();
+      b.set(db.doc(`${CO}/delegates/${UID}`), {...delegate(uid), existingDelegate: true});
+      b.set(db.doc(`${CO}/requests/${fixture.request.uid}`), request(uid));
+      return b.commit();
+    };
+    beforeEach(() => seed((db) => db.doc(`organizations/chainA/companies/co1/delegates/${UID}`).set({
+      uid: UID, companyUID: "co1", organizationUID: "chainA", status: "active", baseChainExcluded: true,
+    })));
+
+    for (const uid of ["sup", "admin", "hr"]) {
+      test(`${uid} sends the papers with the same uid`, async () => {
+        const db = as(uid);
+        // What the app reads first.
+        await assertSucceeds(db.doc(`${CO}/delegates/${UID}`).get());
+        await assertSucceeds(db.collection(`${CO}/requests`).where("targetDelegateId", "==", UID).get());
+        await assertSucceeds(db.doc(`organizations/chainA/companies/co1/delegates/${UID}`).get());
+        await assertSucceeds(marked(uid));
+      });
+    }
+
+    test("another company's supervisor cannot", async () => {
+      await assertFails(marked("otherSup"));
+    });
+
+    for (const [status, statusReason] of [["active", "approved"], ["suspended", "suspend"], ["pending", "create"]]) {
+      test(`a ${status} copy that is already there is not written over`, async () => {
+        await seed((db) => db.doc(`${CO}/delegates/${UID}`).set({
+          ...fixture.delegate, documents: [], status, statusReason, nationalityID: "29901010199999",
+        }));
+        await assertFails(marked("sup"));
+      });
+    }
+
+    test("the company removes its own waiting copy, never an approved one", async () => {
+      await assertSucceeds(marked("sup"));
+      await seed((db) => db.doc(`${CO}/delegates/${UID}`).update({status: "active", statusReason: "approved"}));
+      await assertFails(as("sup").doc(`${CO}/delegates/${UID}`).delete());
+      await seed((db) => db.doc(`${CO}/delegates/${UID}`).update({status: "pending", statusReason: "create"}));
+      await assertSucceeds(as("sup").doc(`${CO}/delegates/${UID}`).delete());
+    });
+  });
 });

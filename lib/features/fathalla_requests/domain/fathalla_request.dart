@@ -70,6 +70,39 @@ bool isFathallaPapersDelegate(Map<String, dynamic>? delegate) =>
     _s(delegate['registeredVia']).isEmpty &&
     _s(delegate['approvedRequestId']).isEmpty;
 
+/// TAS-1193: written on the base-chain copy of a delegate who already worked in
+/// the company's other chains when the papers were sent, with the same uid.
+/// Such a delegate has two kinds of requests (the base chain's and the general
+/// ones), and one ID and mobile for all the copies.
+const kFathallaExistingDelegate = 'existingDelegate';
+
+bool isFathallaExistingDelegate(Map<String, dynamic>? delegate) =>
+    delegate?[kFathallaExistingDelegate] == true;
+
+/// The papers form filled from a delegate's copy in another chain, which may
+/// have the app's own field names.
+FathallaPersonalInfo fathallaInfoOfGeneral(Map<String, dynamic> d) {
+  String first(List<String> keys) => keys
+      .map((k) => _s(d[k]))
+      .firstWhere((v) => v.isNotEmpty, orElse: () => '');
+  final city = first(['city']);
+  return FathallaPersonalInfo(
+    firstName: first(['firstName']),
+    middleName: first(['middleName', 'secondName']),
+    lastName: first(['lastName', 'thirdName']),
+    motherName: first(['motherName']),
+    nationalId: first(['nationalityID', 'nationalId']),
+    phone: first(['phoneNumber', 'phone']),
+    gender: first(['gender']).toLowerCase() == 'female' ? 'Female' : 'Male',
+    city: kFathallaCities.contains(city) ? city : '',
+  );
+}
+
+/// How long the base chain's clean-up after a removed copy is given before the
+/// same uid is sent again: it deletes the papers and the requests of the uid,
+/// new ones too (onDeleteDelegate on the website).
+const kFathallaCleanUpTime = Duration(minutes: 10);
+
 /// What the delegate's base-chain copy allows, as on the website.
 List<FathallaAction> fathallaDelegateActions(Map<String, dynamic>? delegate) {
   if (!isFathallaPapersDelegate(delegate)) return const [];
@@ -120,6 +153,26 @@ class FathallaRequest {
   DateTime? get updatedAt {
     final t = data['updatedAt'] ?? data['createdAt'];
     return t is Timestamp ? t.toDate() : null;
+  }
+
+  /// Whether this request took the delegate's base-chain copy away less than
+  /// [kFathallaCleanUpTime] before [now]. The clean-up removes the closed
+  /// requests itself, all but an approved delete.
+  bool removedCopyJustNow(DateTime now) {
+    final removed = switch (status) {
+      FathallaRequestStatus.approved => action == FathallaAction.delete,
+      FathallaRequestStatus.rejected ||
+      FathallaRequestStatus.cancelled => action == FathallaAction.create,
+      _ => false,
+    };
+    if (!removed) return false;
+    final times = [
+      for (final k in ['updatedAt', 'reviewedAt'])
+        if (data[k] case final Timestamp t) t.toDate(),
+    ];
+    // No time yet: it was written this moment.
+    return times.isEmpty ||
+        times.any((t) => now.difference(t) < kFathallaCleanUpTime);
   }
 
   /// The papers the admin refused, with the reason (may be empty).
