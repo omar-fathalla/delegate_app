@@ -6,7 +6,10 @@ import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
   inviteScope, orphanRefusalReason, storedStaffRole, inviteWasClaimed, memberDocPaths, normalizedEmails,
+  inviteLoginEmail,
 } from "./staff_accounts_logic";
+import {inviteChannel, inviteMobile, isPhoneInvite, PHONE_CODE_COLLECTION} from "./phone_invite_logic";
+import {checkPhoneCode, inviteCodeKey, phoneTaken, recordVerifiedUid} from "./phone_invites";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
 
@@ -227,9 +230,19 @@ export const claimInvite = functions.region("us-central1")
       }
       const exp = inv?.expiresAt as {toMillis?: () => number} | undefined;
       const d = decideClaim(inv, {email, emailVerified: ctx.auth!.token.email_verified === true},
-        Date.now(), typeof exp?.toMillis === "function" ? exp.toMillis() : null);
+        Date.now(), typeof exp?.toMillis === "function" ? exp.toMillis() : null, inviteId);
       if (!d.ok) fail("failed-precondition", d.reason);
       const i = inv as Record<string, unknown>;
+      // TAS-1192: an invite with a channel signs in to the app by phone, so its
+      // number must be free; a WhatsApp / SMS one also needs the account that
+      // registerInvitedAdmin made after the code (not one made in a browser).
+      const channel = inviteChannel(i);
+      const byPhone = isPhoneInvite(i);
+      if (byPhone) {
+        const proof = await tx.get(db.collection(PHONE_CODE_COLLECTION).doc(inviteCodeKey(inviteId)));
+        if (proof.get("verifiedUid") !== uid) fail("failed-precondition", "code_required");
+      }
+      if (channel && await phoneTaken(inviteMobile(i), uid, tx)) fail("failed-precondition", "phone_taken");
       const org = String(i.organizationId);
       const co = typeof i.companyId === "string" ? i.companyId : "";
       const isOrg = i.roleToAssign === "org-admin";
@@ -252,7 +265,8 @@ export const claimInvite = functions.region("us-central1")
       });
       tx.set(db.collection("users").doc(uid), {
         uid, email, displayName,
-        phoneNumber: typeof i.phoneNumber === "string" ? i.phoneNumber : null,
+        phoneNumber: channel ? inviteMobile(i) : typeof i.phoneNumber === "string" ? i.phoneNumber : null,
+        ...(byPhone ? {phoneLogin: true, phoneVerifiedAt: ts, messageChannel: channel} : {}),
         role: isOrg ? "organization-admin" : "company-admin",
         emailVerified: true,
         organizationUID: org,
@@ -328,6 +342,8 @@ async function accountLinks(
  * Returns {created: true} for a new account, {created: false} when the
  * email already has an account (the page then signs in with it). An orphan
  * account (no role, no profile) is replaced by a new one (TAS-686).
+ * TAS-1192: a WhatsApp / SMS invite also needs `code` (requestInviteCode) and
+ * returns loginEmail, the internal email the page signs in with.
  */
 export const registerInvitedAdmin = functions.region("us-central1")
   .runWith({...opts, enforceAppCheck: true})
@@ -345,7 +361,11 @@ export const registerInvitedAdmin = functions.region("us-central1")
     const d = decideInviteRegistration(inv, p.password, Date.now(),
       typeof exp?.toMillis === "function" ? exp.toMillis() : null);
     if (!d.ok) fail(d.reason === "weak_password" ? "invalid-argument" : "failed-precondition", d.reason);
-    const email = normalizeEmail((inv as Record<string, unknown>).email);
+    // TAS-1192: a WhatsApp / SMS invite has no email: the account gets the
+    // internal one, sent back so the page can sign in with it.
+    const email = inviteLoginEmail(inv, inviteId);
+    const byPhone = isPhoneInvite(inv);
+    const login = byPhone ? {loginEmail: email} : {};
     // TAS-511 (review): no Auth account for an invite whose organization /
     // company is gone or being deleted; claimInvite would refuse it and leave
     // the account without a profile. claimInvite re-checks in its transaction.
@@ -358,12 +378,21 @@ export const registerInvitedAdmin = functions.region("us-central1")
     const snaps = await Promise.all(paths.map((path) => getFirestore().doc(path).get()));
     const blocked = scopeBlockReason(snaps.map((x) => ({exists: x.exists, status: x.get("status")})));
     if (blocked) fail("failed-precondition", blocked);
-    try {
-      await getAuth().createUser({
+    if (inviteChannel(inv) && await phoneTaken(inviteMobile(inv))) fail("failed-precondition", "phone_taken");
+    if (byPhone) {
+      const verdict = await checkPhoneCode(inviteCodeKey(inviteId), inviteMobile(inv), p.code, false);
+      if (verdict !== "ok") fail("failed-precondition", verdict);
+    }
+    const create = async () => {
+      const user = await getAuth().createUser({
         email, password: p.password as string,
         ...(displayName ? {displayName} : {}),
       });
-      return {created: true};
+      if (byPhone) await recordVerifiedUid(inviteId, user.uid);
+    };
+    try {
+      await create();
+      return {created: true, ...login};
     } catch (e) {
       const code = (e as {code?: string})?.code ?? "";
       if (code === "auth/email-already-exists") {
@@ -374,7 +403,7 @@ export const registerInvitedAdmin = functions.region("us-central1")
         // admin claims claimInvite sets. Any other account is left as it is.
         const existing = await getAuth().getUserByEmail(email);
         const profile = await getFirestore().collection("users").doc(existing.uid).get();
-        const links = await accountLinks(existing.uid, inv.email, scope);
+        const links = await accountLinks(existing.uid, byPhone ? email : inv.email, scope);
         const reason = orphanRefusalReason({
           customClaims: existing.customClaims ?? null,
           providerIds: existing.providerData.map((x) => x.providerId),
@@ -391,26 +420,23 @@ export const registerInvitedAdmin = functions.region("us-central1")
             if ((d as {code?: string})?.code !== "auth/user-not-found") throw d;
           }
           try {
-            await getAuth().createUser({
-              email, password: p.password as string,
-              ...(displayName ? {displayName} : {}),
-            });
+            await create();
           } catch (c) {
             if ((c as {code?: string})?.code === "auth/email-already-exists") {
               // TAS-691: another call made the account again first (oldUid is
               // the deleted orphan, not the new account); no email in the log.
               console.info("registerInvitedAdmin: orphan replaced by a concurrent call",
                 {inviteId, oldUid: existing.uid, reason: "concurrent"});
-              return {created: false};
+              return {created: false, ...login};
             }
             throw c;
           }
           console.info("registerInvitedAdmin: orphan account replaced", {inviteId, oldUid: existing.uid});
-          return {created: true, replaced: true};
+          return {created: true, replaced: true, ...login};
         }
         // TAS-691: support can tell why the page's sign-in then fails.
         console.info("registerInvitedAdmin: existing account kept", {inviteId, uid: existing.uid, reason});
-        return {created: false};
+        return {created: false, ...login};
       }
       if (code === "auth/invalid-password") fail("invalid-argument", "weak_password");
       throw e;

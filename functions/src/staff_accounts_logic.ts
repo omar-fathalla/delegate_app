@@ -6,6 +6,7 @@
  */
 import {isStaffRole, normalizeRoleKey} from "./staff_phone_lookup_logic";
 import {canonicalStaffRole} from "./staff_claims_sync_logic";
+import {inviteMobile, isPhoneInvite, isPhoneLoginEmail, phoneLoginEmail} from "./phone_invite_logic";
 
 const SUPER = new Set(["super_admin", "superadmin"]);
 const ORG_ADMIN = new Set(["organization_admin", "organizationadmin", "org_admin"]);
@@ -127,7 +128,8 @@ export function normalizeEmail(raw: unknown): string {
 }
 
 export function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+  // TAS-1192: the internal login email of a phone-only account is no mailbox.
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254 && !isPhoneLoginEmail(email);
 }
 
 export const SETUP_RATE_MAX = 5;
@@ -156,6 +158,29 @@ export interface InviteData {
   claimedBy?: unknown;
   claimedByUid?: unknown;
   claimedAt?: unknown;
+  /** TAS-1192: email | sms | whatsapp; missing on older invites (email). */
+  channel?: unknown;
+  phoneNumber?: unknown;
+}
+
+/**
+ * TAS-1192: the Auth email an invite's account signs in with. A WhatsApp / SMS
+ * invite gets the internal one made from its id, whatever its email field says.
+ */
+export function inviteLoginEmail(invite: InviteData | undefined, inviteId: string): string {
+  return isPhoneInvite(invite) ? phoneLoginEmail(inviteId) : normalizeEmail(invite?.email);
+}
+
+/**
+ * TAS-1192: extra checks for an invite that carries a channel (null = fine).
+ * Phone-only accounts exist for a company admin only, and a channel invite
+ * always has a mobile, because that is what the app signs in with.
+ */
+export function inviteChannelProblem(invite: InviteData): string | null {
+  if (invite.channel === undefined || invite.channel === null) return null;
+  if (invite.channel !== "email" && !isPhoneInvite(invite)) return "invite_invalid";
+  if (isPhoneInvite(invite) && invite.roleToAssign !== "company-admin") return "role_not_allowed";
+  return inviteMobile(invite) ? null : "invalid_phone";
 }
 
 /** Server-side kill switch: createStaffUser/resendStaffSetupLink stay off
@@ -171,6 +196,7 @@ export function decideClaim(
   user: {email: string; emailVerified: boolean},
   nowMs: number,
   expiresAtMs: number | null,
+  inviteId = "",
 ): Decision {
   if (!invite) return {ok: false, reason: "invite_not_found"};
   // TAS-68 (option A): the invite link only reaches the invited mailbox, and
@@ -184,12 +210,14 @@ export function decideClaim(
   }
   if (invite.status !== "pending") return {ok: false, reason: "invite_not_pending"};
   if (expiresAtMs === null || expiresAtMs <= nowMs) return {ok: false, reason: "invite_expired"};
-  if (normalizeEmail(invite.email) !== normalizeEmail(user.email) || !user.email) {
+  if (inviteLoginEmail(invite, inviteId) !== normalizeEmail(user.email) || !user.email) {
     return {ok: false, reason: "email_mismatch"};
   }
   const role = invite.roleToAssign;
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
   if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
+  const channelProblem = inviteChannelProblem(invite);
+  if (channelProblem) return {ok: false, reason: channelProblem};
   return {ok: true};
 }
 
@@ -220,10 +248,14 @@ export function decideInviteRegistration(
   }
   if (invite.status !== "pending") return {ok: false, reason: "invite_not_pending"};
   if (expiresAtMs === null || expiresAtMs <= nowMs) return {ok: false, reason: "invite_expired"};
-  if (!isValidEmail(normalizeEmail(invite.email))) return {ok: false, reason: "invite_invalid"};
+  if (!isPhoneInvite(invite) && !isValidEmail(normalizeEmail(invite.email))) {
+    return {ok: false, reason: "invite_invalid"};
+  }
   const role = invite.roleToAssign;
   if (role !== "org-admin" && role !== "company-admin") return {ok: false, reason: "role_not_allowed"};
   if (!inviteScope(invite)) return {ok: false, reason: "invite_invalid"};
+  const channelProblem = inviteChannelProblem(invite);
+  if (channelProblem) return {ok: false, reason: channelProblem};
   return {ok: true};
 }
 
