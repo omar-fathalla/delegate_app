@@ -1,6 +1,7 @@
 // TAS-1193: the base chain's papers for a delegate who already works in the
 // company's other chains: same uid, what stops it, and the two kinds of
 // requests afterwards. Fake data only.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,11 +12,13 @@ import 'package:delegate_app/features/admin/data/base_chain.dart';
 import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_draft_store.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_followup_repository.dart';
+import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_docs.dart';
 import 'package:delegate_app/features/fathalla_requests/data/fathalla_request_repository.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_draft.dart';
 import 'package:delegate_app/features/fathalla_requests/domain/fathalla_request.dart';
 import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_delegate_requests.dart';
 import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_edit_screen.dart';
+import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_request_failure_text.dart';
 import 'package:delegate_app/features/fathalla_requests/presentation/fathalla_request_form_screen.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
@@ -284,6 +287,172 @@ void main() {
     });
   });
 
+  // TAS-1202: two people of the company send the same delegate at once.
+  group('two senders', () {
+    const otherIds = FathallaRequestIds(
+      request: 'seed-fake-r1202',
+      delegate: _uid,
+    );
+    late FathallaExistingDelegate existing;
+    setUp(() async => existing = await entry());
+
+    FathallaRequestRepository on(
+      FirebaseFirestore firestore,
+      FakeFileStore store, {
+      Duration timeout = const Duration(seconds: 40),
+    }) => FathallaRequestRepository(
+      firestore: firestore,
+      files: store,
+      duplicateCheck: (_) async => duplicate,
+      now: () => _now,
+      commitTimeout: timeout,
+    );
+
+    Future<bool> mine(FathallaRequestRepository r) => r.submit(
+      ctx: fakeContext,
+      info: fakeInfo,
+      papers: fakePapers(),
+      ids: _ids,
+      existing: existing,
+    );
+
+    final winnerFiles = FakeFileStore();
+    Future<void> theOther() => on(db, winnerFiles).submit(
+      ctx: const FathallaRequestContext(
+        organizationUID: 'base',
+        organizationName: 'Fathalla Fake',
+        companyUID: 'co1',
+        companyName: 'Fake Co',
+        companyType: 'Product',
+        staffUid: 'sup2',
+        staffName: 'Other Supervisor',
+      ),
+      info: fakeInfo,
+      papers: fakePapers().copyWith(
+        receiptCode: '12021',
+        electronicCode: '12022',
+      ),
+      ids: otherIds,
+      existing: existing,
+    );
+
+    Future<List<String>> codes() async => [
+      for (final d in (await db.collection('used_receipt_codes').get()).docs)
+        d.id,
+    ];
+
+    Future<void> onlyTheOther(FakeFileStore myFiles) async {
+      final requests = await db.collection('$_co/requests').get();
+      expect([for (final d in requests.docs) d.id], [otherIds.request]);
+      final copy = (await db.doc('$_co/delegates/$_uid').get()).data()!;
+      expect(copy['createdBy'], 'sup2');
+      expect(await codes(), unorderedEquals(['12021', '12022']));
+      expect(myFiles.stored, isEmpty);
+      expect(
+        winnerFiles.stored.keys.toSet().intersection(myFiles.deleted.toSet()),
+        isEmpty,
+      );
+    }
+
+    test('the other one lands while my files go up: mine is refused, my codes '
+        'and files are given back', () async {
+      Future<void>? other;
+      final myFiles = FakeFileStore(onUpload: () => other ??= theOther());
+      await expectLater(mine(on(db, myFiles)), fails(kFathallaSentByOther));
+      expect(myFiles.deleted, hasLength(6));
+      await onlyTheOther(myFiles);
+    });
+
+    test('the same when the rules refuse the write first', () async {
+      final racing = RacingFirestore(db, (_) async {
+        await theOther();
+        throw FirebaseException(plugin: 'f', code: 'permission-denied');
+      });
+      final myFiles = FakeFileStore();
+      await expectLater(mine(on(racing, myFiles)), fails(kFathallaSentByOther));
+      await onlyTheOther(myFiles);
+    });
+
+    test(
+      'sent before mine started: an earlier try gives its codes back',
+      () async {
+        await theOther();
+        await db.doc('used_receipt_codes/11901').set({
+          'requestId': _ids.request,
+          'status': 'reserved',
+        });
+        final myFiles = FakeFileStore();
+        await expectLater(mine(on(db, myFiles)), fails(kFathallaSentByOther));
+        await onlyTheOther(myFiles);
+      },
+    );
+
+    test('my own write that ran twice is not «someone else»', () async {
+      final racing = RacingFirestore(db, (run) async {
+        await run();
+        await run();
+      });
+      final myFiles = FakeFileStore();
+      expect(await mine(on(racing, myFiles)), isFalse);
+      expect(myFiles.deleted, isEmpty);
+      expect(await codes(), unorderedEquals(['11901', '11902']));
+    });
+
+    test(
+      'no connection at the write: said, cleaned, and a retry sends',
+      () async {
+        final racing = RacingFirestore(
+          db,
+          (_) async =>
+              throw FirebaseException(plugin: 'f', code: 'unavailable'),
+        );
+        final myFiles = FakeFileStore();
+        await expectLater(mine(on(racing, myFiles)), fails(kSubmitSaveNetwork));
+        expect(await codes(), isEmpty);
+        expect(myFiles.stored, isEmpty);
+        racing.onRequest = (run) => run();
+        expect(await mine(on(racing, myFiles)), isFalse);
+        expect(
+          (await db.doc('$_co/requests/${_ids.request}').get()).exists,
+          isTrue,
+        );
+      },
+    );
+
+    for (final silent in [true, false]) {
+      test('no answer (silent: $silent): kept, and a retry is safe', () async {
+        final racing = RacingFirestore(
+          db,
+          (_) async => silent
+              ? await Completer<void>().future
+              : throw FirebaseException(plugin: 'f', code: 'deadline-exceeded'),
+        );
+        final myFiles = FakeFileStore();
+        final r = on(
+          racing,
+          myFiles,
+          timeout: const Duration(milliseconds: 20),
+        );
+        await expectLater(mine(r), fails(kFathallaUnconfirmed));
+        expect(await codes(), unorderedEquals(['11901', '11902']));
+        expect(myFiles.deleted, isEmpty);
+        racing.onRequest = (run) => run();
+        expect(await mine(r), isFalse);
+      });
+    }
+
+    test('a brand-new delegate still goes as one batch', () async {
+      final racing = RacingFirestore(db, (_) async => fail('no transaction'));
+      await on(racing, FakeFileStore()).submit(
+        ctx: fakeContext,
+        info: fakeInfo,
+        papers: fakePapers(),
+        ids: fakeIds,
+      );
+      expect([racing.transactions, racing.batches], [1, 1]);
+    });
+  });
+
   test('a draft of their own, apart from the new delegate\'s', () async {
     final dir = Directory.systemTemp.createTempSync('tas1193');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -440,6 +609,41 @@ void main() {
       expect(_key('fathalla_do_delete'), findsOneWidget);
       expect(find.text('general section'), findsOneWidget);
       expect(_key('fathalla_send_papers'), findsNothing);
+    });
+
+    testWidgets('sent by someone else meanwhile: says so, keeps the form, and '
+        'the profile shows their request', (t) async {
+      await pump(t, section());
+      await tapOn(t, _key('fathalla_send_papers'));
+      final form = t.widget<FathallaRequestFormScreen>(
+        find.byType(FathallaRequestFormScreen),
+      );
+      await sent();
+      final l = lookupAppLocalizations(const Locale('ar'));
+      await expectLater(
+        repo().submit(
+          ctx: fakeContext,
+          info: fakeInfo,
+          papers: fakePapers(),
+          ids: const FathallaRequestIds(
+            request: 'seed-fake-r1202',
+            delegate: _uid,
+          ),
+          existing: form.existing,
+        ),
+        throwsA(
+          isA<SubscriptionSubmitFailure>().having(
+            (f) => fathallaFailureText(l, f),
+            'text',
+            l.fatSentByOther,
+          ),
+        ),
+      );
+      expect(find.byType(FathallaRequestFormScreen), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await _settle(t);
+      expect(_key('fathalla_send_papers'), findsNothing);
+      expect(_key('fathalla_delegate_section'), findsOneWidget);
     });
 
     testWidgets('the receipt asks no «who pays»', (t) async {
