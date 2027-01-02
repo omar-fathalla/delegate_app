@@ -1875,6 +1875,12 @@ abstract class AppLocalizations {
   /// **'Task created successfully'**
   String get taskCreatedSuccessfully;
 
+  /// TAS-1194: a task for all delegates was not sent because some chains did not load
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the delegates of some chains, so the task was not sent. Try again.'**
+  String get taskDelegatesIncomplete;
+
   /// Success message after updating a task
   ///
   /// In en, this message translates to:

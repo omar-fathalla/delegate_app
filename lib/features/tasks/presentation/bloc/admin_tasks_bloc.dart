@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/features/tasks/domain/task_chains.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/delete_task.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/get_admin_tasks.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/update_task.dart';
@@ -53,7 +54,7 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
       ),
       (tasks) => emit(
         AdminTasksLoaded(
-          tasks: tasks,
+          tasks: onePerTask(tasks),
           statusFilter: event.status,
           lastDoc: tasks.isNotEmpty ? tasks.last.createdAt : null,
           hasReachedMax: tasks.length < _pageSize,
@@ -96,7 +97,7 @@ class AdminTasksBloc extends Bloc<AdminTasksEvent, AdminTasksState> {
       (_) => emit(now.copyWith(isLoadingMore: false, loadMoreFailed: true)),
       (newTasks) => emit(
         now.copyWith(
-          tasks: [...now.tasks, ...newTasks],
+          tasks: onePerTask([...now.tasks, ...newTasks]),
           lastDoc: newTasks.isNotEmpty
               ? newTasks.last.createdAt
               : currentState.lastDoc,

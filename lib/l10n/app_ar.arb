@@ -1266,6 +1266,10 @@
   "@taskCreatedSuccessfully": {
     "description": "Success message after creating a task"
   },
+  "taskDelegatesIncomplete": "تعذّر تحميل مناديب بعض السلاسل، فلم تُرسَل المهمة. حاول مرة أخرى.",
+  "@taskDelegatesIncomplete": {
+    "description": "TAS-1194: a task for all delegates was not sent because some chains did not load"
+  },
   "taskUpdatedSuccessfully": "تم تحديث المهمة بنجاح",
   "@taskUpdatedSuccessfully": {
     "description": "Success message after updating a task"

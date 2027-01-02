@@ -992,6 +992,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskCreatedSuccessfully => 'Task created successfully';
 
   @override
+  String get taskDelegatesIncomplete =>
+      'Could not load the delegates of some chains, so the task was not sent. Try again.';
+
+  @override
   String get taskUpdatedSuccessfully => 'Task updated successfully';
 
   @override

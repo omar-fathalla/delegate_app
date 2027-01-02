@@ -16,8 +16,10 @@ import * as functions from "firebase-functions/v1";
 import {
   assignmentNeedsCompanyDelegates,
   assignmentNeedsSectorStaff,
+  earlierTaskChains,
   newlyAssignedTaskUserIdsFromSources,
   parseAssignedTo,
+  taskChainIds,
   taskNotifyUserIdsFromSources,
   taskUsersFromDelegateDocs,
   TaskUser,
@@ -161,6 +163,44 @@ async function resolveRecipients(
   };
 }
 
+/**
+ * TAS-1194: recipients of the same task in other chains. «الكل» is stored once
+ * a chain, and a delegate who works in two of them must get one notification.
+ */
+async function recipientsInChains(
+  db: FirebaseFirestore.Firestore,
+  assignedTo: unknown,
+  chains: readonly string[],
+  opts: {companyId: string; createdBy: string},
+): Promise<Set<string>> {
+  const lists = await Promise.all(chains.map((organizationId) =>
+    resolveRecipients(db, assignedTo, {...opts, organizationId})));
+  return new Set(lists.flatMap((l) => l.ids));
+}
+
+/**
+ * Who may open the task's photos: the recipients of every copy. The grant is
+ * one document a photo, shared by the copies, so each copy must write the
+ * same readers.
+ */
+async function imageReaders(
+  db: FirebaseFirestore.Firestore,
+  task: FirebaseFirestore.DocumentData,
+  ids: readonly string[],
+  opts: {companyId: string; organizationId: string; createdBy: string},
+): Promise<string[]> {
+  const others = taskChainIds(task.chainIds, opts.organizationId)
+    .filter((id) => id !== opts.organizationId);
+  if (others.length === 0) return [...ids];
+  const more = await recipientsInChains(db, task.assignedTo, others, opts);
+  return [...new Set([...ids, ...more])];
+}
+
+/** An edit changes every copy; only the first one rewrites the shared grants. */
+function ownsImageGrants(task: FirebaseFirestore.DocumentData, organizationId: string): boolean {
+  return earlierTaskChains(task.chainIds, organizationId).length === 0;
+}
+
 async function senderFields(
   db: FirebaseFirestore.Firestore,
   task: FirebaseFirestore.DocumentData,
@@ -236,16 +276,16 @@ export const onTaskCreated = functions.firestore
     const createdBy = String(task.createdBy || "").trim();
 
     try {
-      const {ids: recipientIds, users} = await resolveRecipients(getFirestore(), task.assignedTo, {
-        companyId,
-        organizationId,
-        createdBy,
-      });
+      const scope = {companyId, organizationId, createdBy};
+      const {ids: chainRecipientIds, users} =
+        await resolveRecipients(getFirestore(), task.assignedTo, scope);
       try {
+        const afterPaths = taskImagePathsFromTask(task);
         await syncTaskImageGrants(getFirestore(), {
-          afterPaths: taskImagePathsFromTask(task),
+          afterPaths,
           createdBy,
-          recipientIds,
+          recipientIds: afterPaths.length === 0 ? [] :
+            await imageReaders(getFirestore(), task, chainRecipientIds, scope),
           companyUID: companyId,
           organizationId,
           taskId,
@@ -253,6 +293,9 @@ export const onTaskCreated = functions.firestore
       } catch (grantErr) {
         console.error("Error writing task image grant on create:", grantErr);
       }
+      const told = await recipientsInChains(getFirestore(), task.assignedTo,
+        earlierTaskChains(task.chainIds, organizationId), scope);
+      const recipientIds = chainRecipientIds.filter((id) => !told.has(id));
       if (recipientIds.length === 0) {
         console.log("No recipients for new task:", taskId, "assignedTo=", task.assignedTo);
         return null;
@@ -288,20 +331,18 @@ export const onTaskUpdated = functions.firestore
     try {
       const beforePaths = taskImagePathsFromTask(before);
       const afterPaths = taskImagePathsFromTask(after);
-      const imagesChanged = beforePaths.join("\0") !== afterPaths.join("\0");
+      const scope = {companyId, organizationId, createdBy};
+      const imagesChanged = beforePaths.join("\0") !== afterPaths.join("\0") &&
+        ownsImageGrants(after, organizationId);
       if (before.assignedTo === after.assignedTo) {
         if (imagesChanged) {
           try {
-            const {ids} = await resolveRecipients(getFirestore(), after.assignedTo, {
-              companyId,
-              organizationId,
-              createdBy,
-            });
+            const {ids} = await resolveRecipients(getFirestore(), after.assignedTo, scope);
             await syncTaskImageGrants(getFirestore(), {
               afterPaths,
               beforePaths,
               createdBy,
-              recipientIds: ids,
+              recipientIds: await imageReaders(getFirestore(), after, ids, scope),
               companyUID: companyId,
               organizationId,
               taskId,
@@ -328,12 +369,11 @@ export const onTaskUpdated = functions.firestore
           Promise.resolve([] as TaskUser[]),
       ]);
       const users = [...delegates, ...sectorStaff];
+      const told = await recipientsInChains(db, afterAssigned,
+        earlierTaskChains(after.chainIds, organizationId), scope);
       const newly = newlyAssignedTaskUserIdsFromSources(
-        delegates, sectorStaff, beforeAssigned, afterAssigned, {
-          companyId,
-          organizationId,
-          createdBy,
-        });
+        delegates, sectorStaff, beforeAssigned, afterAssigned, scope)
+        .filter((id) => !told.has(id));
       if (newly.length === 0) {
         console.log("No new recipients for updated task:", taskId);
         return null;
@@ -354,16 +394,12 @@ export const onTaskUpdated = functions.firestore
       // image list itself changed (inherit existing readers).
       if (imagesChanged) {
         try {
-          const {ids} = await resolveRecipients(db, after.assignedTo, {
-            companyId,
-            organizationId,
-            createdBy,
-          });
+          const {ids} = await resolveRecipients(db, after.assignedTo, scope);
           await syncTaskImageGrants(db, {
             afterPaths,
             beforePaths,
             createdBy,
-            recipientIds: ids,
+            recipientIds: await imageReaders(db, after, ids, scope),
             companyUID: companyId,
             organizationId,
             taskId,

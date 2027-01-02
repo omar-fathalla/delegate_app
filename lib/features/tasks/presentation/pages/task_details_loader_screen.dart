@@ -12,6 +12,7 @@ import 'package:delegate_app/features/auth/presentation/go_role_home.dart';
 import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
+import 'package:delegate_app/features/tasks/domain/task_chains.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/task_details_access.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -143,7 +144,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
   bool _switching = false;
 
   /// TAS-532: the chain the shown task was read from, when it is not the
-  /// copy's own (global roles only).
+  /// copy's own (global roles, and company staff on their company's task).
   String? _readOrg;
 
   /// How long the one refresh of the phone's copies may take.
@@ -214,7 +215,14 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
         return;
       }
       final task = TaskModel.fromFirestore(snap);
-      if (otherChain && _seesEveryChain(delegate.role)) {
+      // TAS-1194: company staff work with their company's tasks in any chain.
+      final ownCompanyTask =
+          task.companyId == delegate.companyUID &&
+          tasksAcrossChains(
+            roleName: delegate.role.name,
+            companyId: delegate.companyUID,
+          );
+      if (otherChain && (_seesEveryChain(delegate.role) || ownCompanyTask)) {
         setState(() {
           _readOrg = org;
           _task = task;

@@ -31,6 +31,178 @@ void main() {
     createdAt: DateTime(2023, 1, 1),
   );
 
+  group('a task in several chains (TAS-1194)', () {
+    final shared = TaskModel.fromEntity(
+      tTaskModel.copyWith(chainIds: ['oF', 'oG', 'oGone']),
+    );
+    Future<Map<String, dynamic>?> read(String org, String id) async =>
+        (await fakeFirestore.doc('organizations/$org/tasks/$id').get()).data();
+
+    setUp(() async {
+      for (final org in ['oF', 'oG']) {
+        await fakeFirestore.doc('organizations/$org/companies/company123').set({
+          'name': 'Co',
+        });
+      }
+    });
+
+    test(
+      'one copy a chain with one id, none where the company is gone',
+      () async {
+        final made = await dataSource.createTask('oF', shared);
+        expect(made.chainIds, ['oF', 'oG']);
+        expect((await read('oF', made.uid))!['chainIds'], ['oF', 'oG']);
+        expect(await read('oG', made.uid), await read('oF', made.uid));
+        expect(await read('oGone', made.uid), isNull);
+      },
+    );
+
+    test('one chain: one document with no chainIds, as before', () async {
+      final made = await dataSource.createTask('oG', tTaskModel);
+      expect(await read('oG', made.uid), isNot(contains('chainIds')));
+    });
+
+    test('company staff list every chain of their company only', () async {
+      await dataSource.createTask('oG', tTaskModel);
+      await dataSource.createTask('oF', tTaskModel);
+      await dataSource.createTask(
+        'oG',
+        TaskModel.fromEntity(
+          TaskEntity(
+            uid: '',
+            title: 'other company',
+            description: '',
+            priority: TaskPriority.low,
+            status: TaskStatus.pending,
+            assignedTo: 'x',
+            assignedToName: '',
+            companyId: 'company999',
+            createdBy: 'b',
+            createdByName: '',
+            dueDate: DateTime(2023),
+            createdAt: DateTime(2023),
+          ),
+        ),
+      );
+      Future<List<String>> orgs(String role) async => [
+        for (final t in await dataSource.getAdminTasks(
+          'oF',
+          'company123',
+          adminId: 'admin123',
+          adminRoleName: role,
+        ))
+          '${t.organizationId}/${t.companyId}',
+      ];
+      expect(
+        await orgs('admin'),
+        unorderedEquals(['oF/company123', 'oG/company123']),
+      );
+      expect(await orgs('organizationAdmin'), ['oF/company123']);
+    });
+
+    test('an edit and a completion reach every copy', () async {
+      final made = await dataSource.createTask('oF', shared);
+      await dataSource.updateTask(
+        'oG',
+        TaskModel.fromEntity(
+          made.copyWith(title: 'New', status: TaskStatus.completed),
+        ),
+      );
+      for (final org in ['oF', 'oG']) {
+        final data = (await read(org, made.uid))!;
+        expect(data['title'], 'New');
+        expect(data['status'], 'completed');
+        expect(data['completedAt'], isNotNull);
+      }
+    });
+
+    test('a copy an old version deleted stays deleted', () async {
+      final made = await dataSource.createTask('oF', shared);
+      await fakeFirestore.doc('organizations/oG/tasks/${made.uid}').delete();
+      await dataSource.updateTask(
+        'oF',
+        TaskModel.fromEntity(made.copyWith(title: 'New')),
+      );
+      expect((await read('oF', made.uid))!['title'], 'New');
+      expect(await read('oG', made.uid), isNull);
+    });
+
+    test('a delete from either chain takes every copy', () async {
+      final made = await dataSource.createTask('oF', shared);
+      await dataSource.deleteTask('oG', made.uid);
+      expect(await read('oF', made.uid), isNull);
+      expect(await read('oG', made.uid), isNull);
+    });
+
+    test(
+      'a page holds different tasks, however many copies each has',
+      () async {
+        for (var i = 0; i < 5; i++) {
+          for (final org in ['o1', 'o2', 'o3', 'o4']) {
+            await fakeFirestore
+                .doc('organizations/$org/tasks/t$i')
+                .set(
+                  TaskModel.fromEntity(
+                    tTaskModel.copyWith(createdAt: DateTime(2026, 1, 10 - i)),
+                  ).toFirestore(),
+                );
+          }
+        }
+        Future<List<TaskModel>> page(DateTime? after) =>
+            dataSource.getAdminTasks(
+              'o1',
+              'company123',
+              limit: 2,
+              lastDoc: after,
+              adminId: 'admin123',
+              adminRoleName: 'admin',
+            );
+        final pages = <List<String>>[];
+        DateTime? after;
+        do {
+          final tasks = await page(after);
+          pages.add([for (final t in tasks) t.uid]);
+          after = tasks.length < 2 ? null : tasks.last.createdAt;
+        } while (after != null);
+        expect(pages, [
+          ['t0', 't1'],
+          ['t2', 't3'],
+          ['t4'],
+        ]);
+      },
+    );
+
+    test('nothing is deleted when the task cannot be read', () async {
+      final guarded = FakeFirebaseFirestore(
+        securityRules: '''
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /organizations/{org}/tasks/{task} {
+      allow write: if true;
+      allow read: if false;
+    }
+  }
+}''',
+      );
+      await guarded.doc('organizations/oF/tasks/t').set({'title': 'x'});
+      await expectLater(
+        TaskRemoteDataSourceImpl(firestore: guarded).deleteTask('oF', 't'),
+        throwsA(anything),
+      );
+      expect(guarded.dump(), contains('"title": "x"'));
+    });
+
+    test('a proof knows its chain', () async {
+      await fakeFirestore.doc('organizations/oG/tasks/t/proofs/d').set({
+        'uploadedBy': 'd',
+        'companyUID': 'company123',
+        'imagePaths': ['task_proof/company123/d/proof_d_1.jpg'],
+      });
+      final proofs = await dataSource.listTaskProofs('oG', 't');
+      expect(proofs.single.organizationId, 'oG');
+    });
+  });
+
   // TAS-1167: the blocs pass the last task's createdAt or id. Both used to be
   // ignored, so «load more» read the first page again, forever.
   group('the next page', () {

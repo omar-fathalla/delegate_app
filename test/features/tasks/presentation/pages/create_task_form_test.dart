@@ -188,6 +188,40 @@ void main() {
     expect(sent.single.assignedToName, 'جميع المناديب');
   });
 
+  // TAS-1194: company staff choose from every chain of their company.
+  testWidgets('a supervisor loads and sends across chains, others do not', (
+    tester,
+  ) async {
+    whenListen(
+      bloc,
+      const Stream<CreateTaskState>.empty(),
+      initialState: const CreateTaskInitial(),
+    );
+    for (final (role, across) in [
+      (UserRole.admin, true),
+      (UserRole.superAdmin, false),
+    ]) {
+      await pump(tester, role: role);
+      // Asked again on each rebuild until the list is there.
+      final load = verify(
+        () => bloc.add(captureAny(that: isA<LoadDelegatesRequested>())),
+      ).captured.first;
+      expect(
+        load,
+        LoadDelegatesRequested(
+          organizationId: across ? '' : 'org',
+          companyId: 'co',
+          preferOrganizationId: across ? 'org' : '',
+        ),
+      );
+      await fill(tester);
+      await tester.tap(find.byKey(const Key('create_task_submit')));
+      await tester.pumpAndSettle();
+      expect(submitted().single.acrossChains, across);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('empty fields send nothing', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const Key('create_task_submit')));

@@ -12,6 +12,7 @@ import 'package:delegate_app/features/tasks/data/services/task_image_storage.dar
 import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
+import 'package:delegate_app/features/tasks/domain/task_chains.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/create_task_bloc.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/create_task_event.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/create_task_state.dart';
@@ -75,6 +76,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   /// Assigns to marketing staff and teams, not to field delegates.
   bool get _isOrgAdmin => _assignsMarketingOnly(widget.adminDelegate.role);
+
+  /// TAS-1194: company staff send to their company's delegates in any chain.
+  bool get _acrossChains => tasksAcrossChains(
+    roleName: widget.adminDelegate.role.name,
+    companyId: widget.adminDelegate.companyUID,
+  );
 
   @override
   void dispose() {
@@ -155,6 +162,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
         proofRequired: _proofRequired,
         checklist: _checklist,
         requireAllChecklistItems: _requireAllSteps,
+        acrossChains: _acrossChains,
       ),
     );
   }
@@ -173,7 +181,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
             Navigator.pop(context);
           } else if (state is CreateTaskError) {
             _submitting = false;
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              state.delegatesIncomplete
+                  ? l10n.taskDelegatesIncomplete
+                  : state.message,
+            );
           }
         },
         child: Builder(
@@ -183,8 +196,13 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 context.read<CreateTaskBloc>().state.delegates == null) {
               context.read<CreateTaskBloc>().add(
                 LoadDelegatesRequested(
-                  organizationId: widget.adminDelegate.organizationUID,
+                  organizationId: _acrossChains
+                      ? ''
+                      : widget.adminDelegate.organizationUID,
                   companyId: widget.adminDelegate.companyUID,
+                  preferOrganizationId: _acrossChains
+                      ? widget.adminDelegate.organizationUID
+                      : '',
                 ),
               );
             }

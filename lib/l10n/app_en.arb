@@ -1314,6 +1314,10 @@
   "@taskCreatedSuccessfully": {
     "description": "Success message after creating a task"
   },
+  "taskDelegatesIncomplete": "Could not load the delegates of some chains, so the task was not sent. Try again.",
+  "@taskDelegatesIncomplete": {
+    "description": "TAS-1194: a task for all delegates was not sent because some chains did not load"
+  },
   "taskUpdatedSuccessfully": "Task updated successfully",
   "@taskUpdatedSuccessfully": {
     "description": "Success message after updating a task"

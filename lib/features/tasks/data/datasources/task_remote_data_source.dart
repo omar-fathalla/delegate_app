@@ -2,8 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
+import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:delegate_app/features/tasks/domain/task_chains.dart';
 import 'package:delegate_app/features/tasks/domain/task_image_paths.dart';
 import 'package:delegate_app/features/tasks/domain/task_proof_paths.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_proof.dart';
@@ -102,11 +104,91 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
   @override
   Future<TaskModel> createTask(String organizationId, TaskModel task) async {
     final docRef = _taskCollection(organizationId).doc();
+    final chains = task.chainIds.length < 2
+        ? const <String>[]
+        : await _chainsWithCompany(organizationId, task);
     // TAS-1105: copy every field of [task] (checklist included); a field
     // list here once dropped the checklist steps on create.
-    final taskWithId = TaskModel.fromEntity(task.copyWith(uid: docRef.id));
-    await docRef.set(taskWithId.toFirestore());
+    final taskWithId = TaskModel.fromEntity(
+      task.copyWith(uid: docRef.id, chainIds: chains),
+    );
+    final data = taskWithId.toFirestore();
+    if (chains.length < 2) {
+      await docRef.set(data);
+      return taskWithId;
+    }
+    // TAS-1194: one copy a chain, all under the same id, all or none.
+    final refs = [
+      for (final org in chains) _taskCollection(org).doc(docRef.id),
+    ];
+    final written = <DocumentReference>[];
+    try {
+      for (var i = 0; i < refs.length; i += _createBatch) {
+        final chunk = refs.skip(i).take(_createBatch).toList();
+        final batch = firestore.batch();
+        for (final ref in chunk) {
+          batch.set(ref, data);
+        }
+        await batch.commit();
+        written.addAll(chunk);
+      }
+    } catch (_) {
+      // The sender will press again: leave no half-sent task behind.
+      for (final ref in written) {
+        try {
+          await ref.delete();
+        } catch (e) {
+          debugPrint('Task copy clean-up failed: $e');
+        }
+      }
+      rethrow;
+    }
     return taskWithId;
+  }
+
+  /// Copies in one batch. The rules read a company document for each chain,
+  /// and one batch may read 20 documents.
+  static const _createBatch = 15;
+
+  /// The chains of [task] that have its company. Delegates may be left in a
+  /// chain the company is gone from: the rules refuse a task there, and one
+  /// refused copy would stop the task for everybody.
+  Future<List<String>> _chainsWithCompany(String own, TaskModel task) async {
+    final has = await Future.wait([
+      for (final org in task.chainIds)
+        org == own
+            ? Future.value(true)
+            : firestore
+                  .collection('organizations')
+                  .doc(org)
+                  .collection('companies')
+                  .doc(task.companyId)
+                  .get()
+                  .then((snap) => snap.exists),
+    ]);
+    return [
+      for (final (i, org) in task.chainIds.indexed)
+        if (has[i]) org,
+    ];
+  }
+
+  /// TAS-1194: the copies of a task in its other chains that still exist. A
+  /// missing copy is refused by the rules, not answered as missing, and one
+  /// refused write would fail the whole batch.
+  Future<List<DocumentSnapshot>> _otherCopies(
+    String organizationId,
+    String taskId,
+    List<String> chainIds,
+  ) async {
+    final copies = await Future.wait([
+      for (final org in chainIds)
+        if (org != organizationId)
+          nullIfRefused(_taskCollection(org).doc(taskId).get()),
+    ]);
+    return [
+      for (final copy in copies.nonNulls)
+        if (copy.exists) copy,
+    ];
   }
 
   @override
@@ -137,9 +219,15 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
     String? adminId,
     String? adminRoleName,
   }) async {
-    Query query = _taskCollection(
-      organizationId,
-    ).where('companyId', isEqualTo: companyId);
+    // TAS-1194: company staff see their company's tasks of every chain.
+    final acrossChains = tasksAcrossChains(
+      roleName: adminRoleName,
+      companyId: companyId,
+    );
+    final Query source = acrossChains
+        ? firestore.collectionGroup('tasks')
+        : _taskCollection(organizationId);
+    Query query = source.where('companyId', isEqualTo: companyId);
 
     if (adminId != null &&
         adminRoleName != null &&
@@ -160,6 +248,10 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       query = query.where('status', isEqualTo: status.name);
     }
 
+    if (acrossChains && limit != null) {
+      return _pageOfTasks(query, limit, lastDoc);
+    }
+
     query = _after(query, lastDoc);
 
     if (limit != null) {
@@ -168,6 +260,40 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
 
     final snapshot = await query.getResilient();
     return snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+  }
+
+  /// TAS-1194: [limit] different tasks. A task comes back once for each chain
+  /// it is in, so one read of [limit] documents may hold a single task, too
+  /// short a list to scroll for more. Fewer than [limit] means the end.
+  Future<List<TaskModel>> _pageOfTasks(
+    Query query,
+    int limit,
+    dynamic lastDoc,
+  ) async {
+    final tasks = <String, TaskModel>{};
+    var before = switch (lastDoc) {
+      final DocumentSnapshot doc => doc.get('createdAt') as Timestamp,
+      final DateTime createdAt => Timestamp.fromDate(createdAt),
+      _ => null,
+    };
+    var size = limit;
+    while (true) {
+      // The copies of a task share one createdAt: the next read starts after
+      // all of them.
+      final next = before == null
+          ? query
+          : query.where('createdAt', isLessThan: before);
+      final docs = (await next.limit(size).getResilient()).docs;
+      for (final doc in docs) {
+        if (tasks.containsKey(doc.id)) continue;
+        tasks[doc.id] = TaskModel.fromFirestore(doc);
+        if (tasks.length == limit) return tasks.values.toList();
+      }
+      if (docs.length < size) return tasks.values.toList();
+      before = docs.last.get('createdAt') as Timestamp;
+      // Mostly copies: read bigger pieces instead of many small ones.
+      size = limit * 5;
+    }
   }
 
   @override
@@ -290,11 +416,50 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
   @override
   Future<void> updateTask(String organizationId, TaskModel task) async {
     final ref = _taskCollection(organizationId).doc(task.uid);
-    final data = task.toFirestore();
     Map<String, dynamic>? beforeData;
     if (task.editedAt != null || task.status == TaskStatus.completed) {
       beforeData = (await ref.get()).data() as Map<String, dynamic>?;
     }
+    // Delete previous objects only after the new paths (if any) are linked.
+    final oldPaths = task.editedAt != null
+        ? _pathsFromDoc(beforeData)
+        : const <String>[];
+    if (task.chainIds.length < 2) {
+      await ref.update(_updateData(task, beforeData));
+    } else {
+      // TAS-1194: every copy changes together, each from its own content.
+      final others = await _otherCopies(
+        organizationId,
+        task.uid,
+        task.chainIds,
+      );
+      final batch = firestore.batch()
+        ..update(ref, _updateData(task, beforeData));
+      for (final copy in others) {
+        batch.update(
+          copy.reference,
+          _updateData(task, copy.data() as Map<String, dynamic>?),
+        );
+      }
+      await batch.commit();
+    }
+    final savedSet = resolveTaskImagePaths(
+      imagePath: task.imagePath,
+      imagePaths: task.imagePaths,
+    ).toSet();
+    for (final oldPath in oldPaths) {
+      if (!savedSet.contains(oldPath)) {
+        await _deleteImageQuietly(oldPath);
+      }
+    }
+  }
+
+  /// What saving [task] writes over a document that holds [beforeData].
+  Map<String, dynamic> _updateData(
+    TaskModel task,
+    Map<String, dynamic>? beforeData,
+  ) {
+    final data = task.toFirestore();
     // TAS-1108: the finish time is the server's, written once, when the
     // saved task was not done yet. A later save (notes, a proof) leaves the
     // stored time alone, also when an old task has none. A delegate never
@@ -310,12 +475,10 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       data['completedAt'] = null;
       data['completedBy'] = null;
     }
-    List<String> oldPaths = const [];
     if (task.editedAt != null) {
       // Phase 2 leaves imageUrl empty on purpose (no public URL). Never
       // treat a missing imageUrl as "remove the image". Only clear
       // image fields when the sender explicitly saved a removal.
-      oldPaths = _pathsFromDoc(beforeData);
       final newPaths = resolveTaskImagePaths(
         imagePath: task.imagePath,
         imagePaths: task.imagePaths,
@@ -351,18 +514,7 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
         }
       }
     }
-    await ref.update(data);
-    final savedPaths = resolveTaskImagePaths(
-      imagePath: task.imagePath,
-      imagePaths: task.imagePaths,
-    );
-    final savedSet = savedPaths.toSet();
-    // Delete previous objects only after the new paths (if any) are linked.
-    for (final oldPath in oldPaths) {
-      if (!savedSet.contains(oldPath)) {
-        await _deleteImageQuietly(oldPath);
-      }
-    }
+    return data;
   }
 
   @override
@@ -404,6 +556,7 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       ),
       uploadedByName: (map['uploadedByName'] as String?) ?? '',
       companyUID: (map['companyUID'] as String?) ?? '',
+      organizationId: snap.reference.parent.parent?.parent.parent?.id ?? '',
     );
   }
 
@@ -476,15 +629,24 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
   @override
   Future<void> deleteTask(String organizationId, String taskId) async {
     final ref = _taskCollection(organizationId).doc(taskId);
-    var imagePaths = <String>[];
-    try {
-      final snap = await ref.get();
-      imagePaths = _pathsFromDoc(snap.data() as Map<String, dynamic>?);
-    } catch (_) {}
+    // TAS-1194: the task names the chains of its other copies. When it cannot
+    // be read nothing is deleted, or they would stay behind unseen.
+    final data = (await ref.get()).data() as Map<String, dynamic>?;
+    final imagePaths = _pathsFromDoc(data);
+    final chainIds = TaskModel.chainIdsFrom(data);
     // Proof storage deletes are performed by onTaskDeleted (admin SDK);
     // the sender cannot delete another user's proof objects. Drop the
     // task document first so the trigger sees the remaining proof docs.
-    await ref.delete();
+    if (chainIds.length < 2) {
+      await ref.delete();
+    } else {
+      // TAS-1194: the task goes from every chain at once.
+      final batch = firestore.batch()..delete(ref);
+      for (final copy in await _otherCopies(organizationId, taskId, chainIds)) {
+        batch.delete(copy.reference);
+      }
+      await batch.commit();
+    }
     for (final path in imagePaths) {
       await _deleteImageQuietly(path);
     }

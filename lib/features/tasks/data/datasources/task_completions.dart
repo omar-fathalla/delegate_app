@@ -2,6 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:flutter/foundation.dart';
 
+/// TAS-1194: [read] of a task's copy in one chain, null when the rules refuse
+/// it. A copy that is gone (an old version deletes its own only) is refused,
+/// not answered as missing, and must not hide the other chains' copies.
+Future<T?> nullIfRefused<T>(Future<T> read) => read.then<T?>(
+  (value) => value,
+  onError: (Object e) =>
+      e is FirebaseException && e.code == 'permission-denied' ? null : throw e,
+);
+
 /// TAS-368: each recipient's own progress on a shared task («الكل»).
 ///
 /// A shared task is one document for the whole company, so a delegate who
@@ -79,7 +88,52 @@ class TaskCompletions {
     }
   }
 
-  /// How many recipients marked the task done (staff view).
+  /// The caller's own progress on a task with copies in [chainIds], the
+  /// furthest one: a delegate in two of these chains did the work once.
+  Future<({TaskStatus status, String? notes, DateTime? completedAt})?>
+  mineAcross({
+    required List<String> chainIds,
+    required String taskId,
+    required String selfId,
+  }) async {
+    final all = await Future.wait([
+      for (final org in chainIds)
+        mine(organizationId: org, taskId: taskId, selfId: selfId),
+    ]);
+    // `pending` < `inProgress` < `completed`; `save` refuses `cancelled`.
+    return all.nonNulls
+        .fold<({TaskStatus status, String? notes, DateTime? completedAt})?>(
+          null,
+          (best, m) =>
+              best == null || m.status.index > best.status.index ? m : best,
+        );
+  }
+
+  /// How many people marked the task done in any of [chainIds], each counted
+  /// once (staff view).
+  Future<int> completedCountAcross({
+    required List<String> chainIds,
+    required String taskId,
+  }) async {
+    if (chainIds.length == 1) {
+      return completedCount(organizationId: chainIds.single, taskId: taskId);
+    }
+    final pages = await Future.wait([
+      for (final org in chainIds)
+        nullIfRefused(
+          _col(
+            org,
+            taskId,
+          ).where('status', isEqualTo: TaskStatus.completed.name).get(),
+        ),
+    ]);
+    return {
+      for (final page in pages.nonNulls)
+        for (final doc in page.docs) doc.id,
+    }.length;
+  }
+
+  /// How many recipients marked the task done in one chain.
   Future<int> completedCount({
     required String organizationId,
     required String taskId,
@@ -101,8 +155,8 @@ class TaskCompletions {
     return Future.wait(
       tasks.map((t) async {
         if (!isShared(t.assignedTo)) return t;
-        final m = await mine(
-          organizationId: organizationId,
+        final m = await mineAcross(
+          chainIds: t.chainsOr(organizationId),
           taskId: t.uid,
           selfId: selfId,
         );

@@ -987,6 +987,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskCreatedSuccessfully => 'تم إنشاء المهمة بنجاح';
 
   @override
+  String get taskDelegatesIncomplete =>
+      'تعذّر تحميل مناديب بعض السلاسل، فلم تُرسَل المهمة. حاول مرة أخرى.';
+
+  @override
   String get taskUpdatedSuccessfully => 'تم تحديث المهمة بنجاح';
 
   @override
