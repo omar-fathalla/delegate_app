@@ -341,7 +341,9 @@ export {
   sendStaffPasswordSetupEmail,
   requestStaffPasswordReset,
   completeStaffPasswordSetup,
+  completePhonePasswordReset,
 } from "./staff_password_email";
+export {requestInviteCode, sendOutboundMessage} from "./phone_invites";
 export {checkDelegateDuplicate} from "./check_delegate_duplicate";
 export {
   editDelegateProfile,

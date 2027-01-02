@@ -39,6 +39,9 @@ import {
   SETUP_TOKEN_TTL_MS,
   tokenState,
 } from "./password_setup_token_logic";
+import {messageSecrets, sendOnFirst} from "./message_providers";
+import {isPhoneLoginEmail, mobileOf, phoneChannelOrder, phoneResetPageUrl, resetCodeText, toE164} from "./phone_invite_logic";
+import {checkPhoneCode, createPhoneCode, resetCodeKey} from "./phone_invites";
 
 /**
  * Branded password emails (no password in the email, ever).
@@ -147,7 +150,7 @@ export const sendStaffPasswordSetupEmail = functions
       throw new functions.https.HttpsError("not-found", "Staff user not found.");
     }
     const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
-    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email) || /\.con$/.test(email)) {
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email) || /\.con$/.test(email) || isPhoneLoginEmail(email)) {
       throw new functions.https.HttpsError("failed-precondition", "Invalid email.", {reason: "invalid_email"});
     }
     const targetLimit = await countInWindow(
@@ -185,10 +188,15 @@ async function callerRoleOf(uid: string, email: string | undefined, emailVerifie
  * request counts) and PASSWORD_EMAIL_MAX_PER_TARGET emails per target address
  * per hour (shared with the admin callable). A limited request still returns
  * { ok: true }, so the caller cannot tell a limit from an unknown phone.
+ * TAS-1192: an account with no email (phoneLogin) gets a 6-digit code on its
+ * phone instead of the email link, same limits and same answer.
  */
 export const requestStaffPasswordReset = functions
   .region("us-central1")
-  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("requestStaffPasswordReset")})
+  .runWith({
+    timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("requestStaffPasswordReset"),
+    secrets: messageSecrets(),
+  })
   .https.onCall(async (data: unknown, context) => {
     logAppCheck("requestStaffPasswordReset", context);
     const payload = data && typeof data === "object" ? data as Record<string, unknown> : {};
@@ -214,6 +222,10 @@ export const requestStaffPasswordReset = functions
         passwordEmailLimitKey("email", profile.email), PASSWORD_EMAIL_MAX_PER_TARGET);
       if (!targetLimit.allowed) {
         console.log("requestStaffPasswordReset: target limited", {uid: profile.uid});
+        return GENERIC_RESPONSE;
+      }
+      if (isPhoneLoginEmail(profile.email)) {
+        await sendResetCode(profile.uid, phone);
         return GENERIC_RESPONSE;
       }
       let authUid: string;
@@ -302,6 +314,54 @@ export const completeStaffPasswordSetup = functions
       console.error("completeStaffPasswordSetup revoke failed", {code: (error as {code?: string}).code || ""});
     }
     console.log("completeStaffPasswordSetup done", {uid: claim.uid});
+    return {ok: true};
+  });
+
+/** TAS-1192: the reset code of a phone-only account, on the channel its invite used. */
+async function sendResetCode(uid: string, phone: string): Promise<void> {
+  const mobile = mobileOf(phone);
+  if (!mobile) return;
+  const user = await getFirestore().collection("users").doc(uid).get();
+  const code = await createPhoneCode(resetCodeKey(uid), mobile);
+  const sent = await sendOnFirst(phoneChannelOrder(user.get("messageChannel")), {
+    to: toE164(mobile), kind: "code", text: resetCodeText(code, phoneResetPageUrl(process.env)),
+    params: [code], key: `${uid}:reset:${Date.now()}`,
+  });
+  if (sent.result.ok) console.log("requestStaffPasswordReset code sent", {uid, channel: sent.channel});
+  else console.warn("requestStaffPasswordReset code not sent", {uid, channel: sent.channel, reason: sent.result.reason, code: sent.result.code});
+}
+
+/**
+ * completePhonePasswordReset (public, App Check; TAS-1192)
+ * Input: { phone, code, newPassword }. Sets a new password on a phone-only
+ * staff account with the code requestStaffPasswordReset sent. An unknown
+ * phone answers like one that has no live code. PASSWORD_RESET_MAX_PER_IP tries per IP per
+ * hour, and 5 tries per code.
+ */
+export const completePhonePasswordReset = functions
+  .region("us-central1")
+  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: true})
+  .https.onCall(async (data: unknown, context) => {
+    const p = data && typeof data === "object" ? data as Record<string, unknown> : {};
+    const refuse = (reason: string) => new functions.https.HttpsError("failed-precondition", reason, {reason});
+    const mobile = mobileOf(p.phone);
+    if (!mobile) throw new functions.https.HttpsError("invalid-argument", "invalid_phone", {reason: "invalid_phone"});
+    const problem = passwordProblem(p.newPassword);
+    if (problem) throw new functions.https.HttpsError("invalid-argument", "weak_password", {reason: "weak_password"});
+    const ip = callerIp(context.rawRequest?.headers as Record<string, unknown> | undefined);
+    const ipLimit = await countInWindow(passwordEmailLimitKey("ip", `code:${ip}`), PASSWORD_RESET_MAX_PER_IP);
+    if (!ipLimit.allowed) throw rateLimited(ipLimit.retryAfterSeconds);
+    const profile = await findStaff(mobile);
+    if (!profile || !isPhoneLoginEmail(profile.email)) throw refuse("code_expired");
+    const verdict = await checkPhoneCode(resetCodeKey(profile.uid), mobile, p.code, true);
+    if (verdict !== "ok") throw refuse(verdict);
+    await getAuth().updateUser(profile.uid, {password: p.newPassword as string});
+    try {
+      await getAuth().revokeRefreshTokens(profile.uid);
+    } catch (error) {
+      console.error("completePhonePasswordReset revoke failed", {code: (error as {code?: string}).code || ""});
+    }
+    console.log("completePhonePasswordReset done", {uid: profile.uid});
     return {ok: true};
   });
 
