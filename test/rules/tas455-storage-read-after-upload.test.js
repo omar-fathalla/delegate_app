@@ -90,16 +90,25 @@ describe("TAS-455 storage read after upload", () => {
     });
   }
 
+  const STAFF_WRITTEN = "organizations/o1/companies/coA/delegates/dlgA";
   const delegateFolders = [
     "delegate_documents/dlgA",
-    "organizations/o1/companies/coA/delegates/dlgA",
+    STAFF_WRITTEN,
     "delegate_subscription_receipts/dlgA",
     "staging/requests/dlgA",
   ];
 
   for (const folder of delegateFolders) {
     test(`${folder}: owner, company admin and super admin upload, read, list, delete`, async () => {
-      await roundTrip(owner(), folder);
+      if (folder === STAFF_WRITTEN) {
+        // TAS-1201: the delegate only reads its papers in the company folder.
+        await seed(`${folder}/paper.png`);
+        await assertSucceeds(getMetadata(ref(owner(), `${folder}/paper.png`)));
+        await assertSucceeds(getBytes(ref(owner(), `${folder}/paper.png`)));
+        await assertSucceeds(listAll(ref(owner(), folder)));
+      } else {
+        await roundTrip(owner(), folder);
+      }
       await roundTrip(caA(), folder);
       await roundTrip(sa(), folder);
     });
