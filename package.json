@@ -168,6 +168,7 @@
     "test:rules:tas824": "bash scripts/emulators_exec.sh --only firestore --project demo-tas824 \"node --test test/rules/tas824-unbind-status-transitions.test.js\"",
     "test:rules:tas862": "bash scripts/emulators_exec.sh --only firestore --project demo-tas862 \"node --test test/rules/tas862-status-reason-lock.test.js\"",
     "test:rules:tas873": "bash scripts/emulators_exec.sh --only firestore --project demo-tas873 \"node --test test/rules/tas873-unbind-closed-read-only.test.js\"",
+    "test:rules:tas1201": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas1201 \"node --test test/rules/tas1201-storage-self-write.test.js\"",
     "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\"",
     "test:rules:tas901": "bash scripts/emulators_exec.sh --only firestore --project demo-tas901 \"node --test test/rules/tas901-bulk-logout-chains.test.js\"",
     "test:rules:tas909": "bash scripts/emulators_exec.sh --only firestore --project demo-tas909 \"node --test test/rules/tas909-photo-permission-create-pending.test.js\"",

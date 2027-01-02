@@ -88,7 +88,10 @@ for (const [folder, allowed] of Object.entries(folders)) {
     for (const method of ["get", "list", "delete", "create"]) {
       // TAS-522: company documents are read-only for every client now.
       const readOnly = folder.endsWith("/documents") && ["delete", "create"].includes(method);
-      const exp = allowed.includes(uid) && !readOnly ? "ALLOW" : "DENY";
+      // TAS-1201: the delegate only reads its papers in the company folder.
+      const ownerReadOnly = uid === "dlgA" && folder.startsWith("organizations/")
+        && ["delete", "create"].includes(method);
+      const exp = allowed.includes(uid) && !readOnly && !ownerReadOnly ? "ALLOW" : "DENY";
       const p = method === "list" ? folder : `${folder}/x.png`;
       add(`${method} ${uid} ${p}`, exp, uid, p, method, method === "create" ? res : null);
     }
@@ -117,6 +120,11 @@ add("create dlgA svg", "DENY", "dlgA", "delegate_documents/dlgA/x.svg", "create"
   {...res, contentType: "image/svg+xml"});
 add("create caA html", "DENY", "caA", "companies/coA/x.html", "create",
   {...res, contentType: "text/html"});
+// TAS-1201: an overwrite of a paper arrives as update on the real engine.
+const PAPER = "organizations/o1/companies/coA/delegates/dlgA/nationalId/x.png";
+add("update dlgA own paper", "DENY", "dlgA", PAPER, "update", res);
+add("update caA paper", "ALLOW", "caA", PAPER, "update", res);
+add("update dlgA own delegate_documents", "ALLOW", "dlgA", "delegate_documents/dlgA/x.png", "update", res);
 add("create dlgA 21MB", "DENY", "dlgA", "delegate_documents/dlgA/big.png", "create",
   {...res, size: 21 * 1024 * 1024});
 
