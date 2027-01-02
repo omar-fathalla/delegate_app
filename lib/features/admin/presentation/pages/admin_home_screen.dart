@@ -434,8 +434,8 @@ mixin _AdminHomeHelpers {
       (
         isArabic ? 'إضافة سلاسل للشركة' : 'Add chains to the company',
         isArabic
-            ? 'اطلب ضم السلاسل اللي شركتك شغالة فيها (مثل: زهران، جملة ماركت، كارفور). بعد الموافقة تظهر فروعها لكل مناديب الشركة.'
-            : 'Request the chains your company works in (e.g. Zahran, Gomla, Carrefour). Once approved, every delegate of the company sees their branches.',
+            ? 'اطلب ضم السلاسل اللي شركتك شغالة فيها، واكتب اسم كل سلسلة بالكامل. بعد الموافقة تظهر فروعها لكل مناديب الشركة.'
+            : 'Request the chains your company works in by typing each full chain name. Once approved, every delegate of the company sees their branches.',
       ),
       (
         isArabic ? 'الضغط على زر إضافة مندوب' : 'Tap Add Delegate',
