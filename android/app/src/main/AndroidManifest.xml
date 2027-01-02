@@ -57,9 +57,9 @@
                 <action android:name="FLUTTER_NOTIFICATION_CLICK"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
-            <!-- TAS-1207: the supervisor invite link. It opens the app only once
-                 the website serves /.well-known/assetlinks.json with this app's
-                 signing fingerprint; until then the browser keeps it. -->
+            <!-- TAS-1207: the supervisor invite link. Firebase
+                 Hosting serves /.well-known/assetlinks.json from the signing
+                 fingerprints registered in the Firebase project. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
