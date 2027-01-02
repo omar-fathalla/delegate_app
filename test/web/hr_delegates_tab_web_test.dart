@@ -671,7 +671,7 @@ void main() {
   });
 
   testWidgets(
-    'sheet: sections, joined disabled, pending, search, select all (no cap), send',
+    'TAS-1210: sheet lists only own and pending chains, others by full name',
     (t) async {
       WebRuntimePolicy.debugIsWebOverride = true;
       await _pump(t, const Size(1440, 900));
@@ -679,7 +679,15 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(HrAddChainsSheet.titleKey), findsOneWidget);
       expect(find.text('سلاسل الشركة (7)'), findsOneWidget);
-      expect(find.text('سلاسل أخرى (تحتاج موافقة) (31)'), findsOneWidget);
+      expect(find.text('سلاسل أخرى (تحتاج موافقة) (1)'), findsOneWidget);
+      // Only the pending one shows; no other chain name is on the screen.
+      for (var i = 0; i < _moreChains.length; i++) {
+        expect(
+          find.byKey(HrAddChainsSheet.chipKey('o-more-$i')),
+          i == 3 ? findsOneWidget : findsNothing,
+        );
+      }
+      expect(find.byKey(HrAddChainsSheet.chipKey('o-other')), findsNothing);
       expect(find.textContaining('· جديدة'), findsNothing);
       expect(find.byKey(HrAddChainsSheet.chipKey('o-fathalla')), findsNothing);
       expect(find.text('طلب قيد المراجعة'), findsOneWidget);
@@ -690,26 +698,40 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('0 مختارة'), findsOneWidget);
 
-      // «اختيار الكل» follows the search filter.
-      await t.enterText(find.byKey(HrAddChainsSheet.searchKey), 'ماركت');
+      // A part of a name shows nothing.
+      await t.enterText(find.byKey(HrAddChainsSheet.searchKey), 'لول');
       await t.pumpAndSettle();
-      await t.tap(find.byKey(HrAddChainsSheet.selectAllKey));
-      await t.pumpAndSettle();
-      final filtered = _moreChains.where((n) => n.contains('ماركت')).length;
-      expect(find.text('$filtered مختارة'), findsOneWidget);
+      expect(find.byKey(HrAddChainsSheet.chipKey('o-more-16')), findsNothing);
+      expect(find.textContaining('لا توجد سلسلة بهذا الاسم'), findsOneWidget);
 
-      // No cap: every selectable chain (30 = 31 minus the pending one).
-      await t.enterText(find.byKey(HrAddChainsSheet.searchKey), '');
+      // The hidden Fathalla chain stays hidden even by its full name.
+      await t.enterText(find.byKey(HrAddChainsSheet.searchKey), 'فتح الله');
       await t.pumpAndSettle();
-      await t.tap(find.byKey(HrAddChainsSheet.selectAllKey));
+      expect(find.byKey(HrAddChainsSheet.chipKey('o-fathalla')), findsNothing);
+
+      // The whole name shows that chain only, and a pick stays in view while
+      // the next name is typed.
+      await t.enterText(find.byKey(HrAddChainsSheet.searchKey), 'لولو');
       await t.pumpAndSettle();
-      expect(find.text('30 مختارة'), findsOneWidget);
+      expect(find.textContaining('لا توجد سلسلة بهذا الاسم'), findsNothing);
+      await t.tap(find.byKey(HrAddChainsSheet.chipKey('o-more-16')));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.byKey(HrAddChainsSheet.searchKey),
+        'وكاله  المنصوره',
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(HrAddChainsSheet.chipKey('o-more-16')), findsOneWidget);
+      await t.tap(find.byKey(HrAddChainsSheet.chipKey('o-more-20')));
+      await t.pumpAndSettle();
+      expect(find.text('2 مختارة'), findsOneWidget);
       await _shot(t, 'chains-sheet-selected-1440');
       await t.tap(find.byKey(HrAddChainsSheet.submitKey));
       await t.pumpAndSettle();
-      expect(submitted.single.length, 30);
-      expect(submitted.single.any((c) => c.joined), isFalse);
-      expect(submitted.single.any((c) => c.uid == 'o-more-3'), isFalse);
+      expect(submitted.single.map((c) => c.uid).toSet(), {
+        'o-more-16',
+        'o-more-20',
+      });
       expect(find.byKey(HrAddChainsSheet.titleKey), findsNothing);
     },
   );
@@ -723,20 +745,23 @@ void main() {
     await _shot(t, 'chains-sheet-800');
   });
 
-  testWidgets('pending check fails: chains still show with a neutral note', (
-    t,
-  ) async {
-    WebRuntimePolicy.debugIsWebOverride = true;
-    HrAddChainsSheet.debugPending = () async => throw Exception('offline');
-    await _pump(t, const Size(1440, 900));
-    _openSheet(t);
-    await t.pumpAndSettle();
-    expect(find.byKey(HrAddChainsSheet.chipKey('o-other')), findsOneWidget);
-    expect(
-      find.textContaining('تعذر التحقق من الطلبات السابقة'),
-      findsOneWidget,
-    );
-  });
+  testWidgets(
+    'pending check fails: a typed chain still shows, with a neutral note',
+    (t) async {
+      WebRuntimePolicy.debugIsWebOverride = true;
+      HrAddChainsSheet.debugPending = () async => throw Exception('offline');
+      await _pump(t, const Size(1440, 900));
+      _openSheet(t);
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(HrAddChainsSheet.searchKey), 'لولو');
+      await t.pumpAndSettle();
+      expect(find.byKey(HrAddChainsSheet.chipKey('o-more-16')), findsOneWidget);
+      expect(
+        find.textContaining('تعذر التحقق من الطلبات السابقة'),
+        findsOneWidget,
+      );
+    },
+  );
 
   test(
     'catalog: joined flags, alphabetical, hidden chain left out, cached',
@@ -768,6 +793,19 @@ void main() {
       expect(fresh.length, list.length + 1);
     },
   );
+
+  test('matchesFullChainName: whole name in either language, never a part', () {
+    const jomla = CompanyChainOption(
+      uid: 'j',
+      name: 'jomla market',
+      joined: false,
+    );
+    expect(matchesFullChainName(jomla, 'JOMLA Market'), isTrue);
+    expect(matchesFullChainName(jomla, 'جمله ماركت'), isTrue);
+    expect(matchesFullChainName(jomla, 'jomla'), isFalse);
+    expect(matchesFullChainName(jomla, 'ماركت'), isFalse);
+    expect(matchesFullChainName(jomla, '  '), isFalse);
+  });
 
   test(
     'submit: one pending doc per chain, 40 chains, no delegate on it',

@@ -13146,22 +13146,16 @@ abstract class AppLocalizations {
   /// **'{count} selected'**
   String hrTabsSelectedCount(int count);
 
-  /// No description provided for @hrTabsDeselectAll.
+  /// No description provided for @hrTabsTypeFullChainName.
   ///
   /// In en, this message translates to:
-  /// **'Deselect all'**
-  String get hrTabsDeselectAll;
-
-  /// No description provided for @hrTabsAllChainsJoined.
-  ///
-  /// In en, this message translates to:
-  /// **'The company is registered in all available chains.'**
-  String get hrTabsAllChainsJoined;
+  /// **'Type the full chain name in the search to request joining it.'**
+  String get hrTabsTypeFullChainName;
 
   /// No description provided for @hrTabsNoChainsMatchSearch.
   ///
   /// In en, this message translates to:
-  /// **'No chains match the search'**
+  /// **'No chain with this name. Type the full chain name.'**
   String get hrTabsNoChainsMatchSearch;
 
   /// No description provided for @hrTabsRequestUnderReview.

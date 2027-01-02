@@ -19,10 +19,12 @@ const String kHrAddChainsSuspendedTooltip =
 /// HR web «إضافة سلاسل للشركة» side sheet: a company-level «طلب ضم سلسلة».
 ///
 /// Sections: «سلاسل الشركة» (already joined, shown disabled) and
-/// «سلاسل أخرى (تحتاج موافقة)» (selectable). No chain cap, «اختيار الكل»
-/// picks every visible chain, alphabetical, search. After approval every
-/// active delegate with a paid subscription of the company is linked to the
-/// chain automatically (Cloud Function), so no delegate is picked here.
+/// «سلاسل أخرى (تحتاج موافقة)». TAS-1210: the second one never lists the
+/// chains of the system. It shows the company's own pending requests, what it
+/// picked, and the chain whose whole name is typed in the search. No chain
+/// cap. After approval every active delegate with a paid subscription of the
+/// company is linked to the chain automatically (Cloud Function), so no
+/// delegate is picked here.
 ///
 /// Fast: the chain catalog is cached per company and prefetched when the
 /// page opens; the pending-request check is one query and runs alongside.
@@ -47,7 +49,7 @@ class HrAddChainsSheet extends StatefulWidget {
   static const counterKey = Key('hr_add_chains_counter');
   static const submitKey = Key('hr_add_chains_submit');
   static const searchKey = Key('hr_add_chains_search');
-  static const selectAllKey = Key('hr_add_chains_select_all');
+  static const hintKey = Key('hr_add_chains_hint');
   static const skeletonKey = Key('hr_add_chains_skeleton');
   static const joinedSectionKey = Key('hr_add_chains_joined');
   static const otherSectionKey = Key('hr_add_chains_other');
@@ -206,6 +208,15 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
   List<CompanyChainOption> get _others => [
     for (final c in _chains)
       if (!c.joined) c,
+  ];
+
+  /// The only chains outside the company that may show (TAS-1210).
+  List<CompanyChainOption> get _visibleOthers => [
+    for (final c in _others)
+      if (_pending.contains(c.uid) ||
+          _selected.contains(c.uid) ||
+          matchesFullChainName(c, _search.text))
+        c,
   ];
 
   bool _matches(CompanyChainOption c) {
@@ -582,12 +593,12 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
 
   List<Widget> _buildSections(ColorScheme cs) {
     final joined = _joined.where(_matches).toList();
-    final others = _others.where(_matches).toList();
-    final visibleSelectable = others.where(_selectable).toList();
+    final others = _visibleOthers;
+    final notFound =
+        _search.text.trim().isNotEmpty &&
+        joined.isEmpty &&
+        !_others.any((c) => matchesFullChainName(c, _search.text));
     final count = _selectedChains.length;
-    final allVisibleSelected =
-        visibleSelectable.isNotEmpty &&
-        visibleSelectable.every((c) => _selected.contains(c.uid));
     return [
       _sectionHeader(
         cs,
@@ -623,7 +634,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
         cs,
         key: HrAddChainsSheet.otherSectionKey,
         title: _l10n.hrTabsOtherChains,
-        count: _others.length,
+        count: others.length,
         subtitle: _l10n.hrTabsOtherChainsSubtitle,
         trailing: Container(
           key: HrAddChainsSheet.counterKey,
@@ -642,53 +653,18 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
           ),
         ),
       ),
-      if (others.isNotEmpty)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            key: HrAddChainsSheet.selectAllKey,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 40)),
-            onPressed: _submitting || visibleSelectable.isEmpty
-                ? null
-                : () => setState(() {
-                    if (allVisibleSelected) {
-                      _selected.removeAll(visibleSelectable.map((c) => c.uid));
-                    } else {
-                      _selected.addAll(visibleSelectable.map((c) => c.uid));
-                    }
-                    _submitError = null;
-                  }),
-            icon: Icon(
-              allVisibleSelected
-                  ? Symbols.deselect_rounded
-                  : Symbols.select_all_rounded,
-              size: 18,
-            ),
-            label: Text(
-              allVisibleSelected
-                  ? _l10n.hrTabsDeselectAll
-                  : _l10n.chainPickerSelectAll,
-            ),
-          ),
+      Text(
+        notFound
+            ? _l10n.hrTabsNoChainsMatchSearch
+            : _l10n.hrTabsTypeFullChainName,
+        key: HrAddChainsSheet.hintKey,
+        style: TextStyle(
+          fontSize: HrFont.labelMedium,
+          color: cs.onSurfaceVariant,
         ),
-      const SizedBox(height: 4),
-      if (_others.isEmpty)
-        Text(
-          _l10n.hrTabsAllChainsJoined,
-          style: TextStyle(
-            fontSize: HrFont.labelMedium,
-            color: cs.onSurfaceVariant,
-          ),
-        )
-      else if (others.isEmpty)
-        Text(
-          _l10n.hrTabsNoChainsMatchSearch,
-          style: TextStyle(
-            fontSize: HrFont.labelMedium,
-            color: cs.onSurfaceVariant,
-          ),
-        )
-      else
+      ),
+      if (others.isNotEmpty) ...[
+        const SizedBox(height: 10),
         _grid([
           for (final c in others)
             if (_pending.contains(c.uid))
@@ -708,6 +684,7 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                 enabled: true,
               ),
         ]),
+      ],
       if (_pendingUnavailable) ...[
         const SizedBox(height: 12),
         _note(cs, Symbols.info_rounded, _l10n.hrTabsPendingCheckFailed),
