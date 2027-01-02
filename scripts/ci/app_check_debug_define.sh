@@ -84,19 +84,9 @@ umask "$old_umask"
 cleanup() { rm -rf "$tmp_dir"; }
 trap cleanup EXIT INT TERM
 define_file="$tmp_dir/app_check_debug.json"
-# TAS-1149: the map on the photo stamp needs a Geoapify key; without the file
-# the stamp has no map.
-maps_file="${GEOAPIFY_KEY_FILE:-$HOME/.tashil-geoapify.local}"
-maps_key=""
-if [[ -s "$maps_file" ]]; then maps_key="$(tr -d '[:space:]' <"$maps_file")"; fi
-if [[ "$maps_key" =~ ^[A-Za-z0-9]{16,64}$ ]]; then
-  printf '{"APP_CHECK_DEBUG_TOKEN":"%s","GEOAPIFY_KEY":"%s"}\n' \
-    "$token" "$maps_key" >"$define_file"
-else
-  printf '{"APP_CHECK_DEBUG_TOKEN":"%s"}\n' "$token" >"$define_file"
-fi
+printf '{"APP_CHECK_DEBUG_TOKEN":"%s"}\n' "$token" >"$define_file"
 chmod 600 "$define_file"
-unset token maps_key
+unset token
 
 _acd_note "fixed dev token passed with --dart-define-from-file (value not printed)"
 set +e

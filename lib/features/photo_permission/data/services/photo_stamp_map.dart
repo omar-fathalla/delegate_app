@@ -1,8 +1,10 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -54,85 +56,171 @@ class PhotoStampMap {
       _world(geo.latitude, geo.longitude) -
       _world(latitude, longitude) +
       const Offset(width / 2, height / 2);
+
+  /// Whether [geo] is on the picture, with room around it for the pin.
+  bool shows(PhotoGeo geo) {
+    final p = pixelOf(geo);
+    return p.dx >= _edge &&
+        p.dx <= width - _edge &&
+        p.dy >= 2 * _edge &&
+        p.dy <= height - creditRows - _edge;
+  }
+
+  static const double _edge = 16;
 }
 
-/// Loads [PhotoStampMap]s and keeps them on the phone, so a branch visited
-/// before has its map at once and without internet.
+/// The maps of the branches a photo may be taken at (TAS-1187). Our server
+/// makes one picture per branch; the phone keeps it, so the stamp has its map
+/// at once and without internet. The phone's own position is sent to nobody.
 ///
-/// Null whenever there is no map (no key in this build, offline, a slow or
-/// refused request): the stamp then shows the red pin alone.
+/// A branch has no map when it was never loaded (offline), has no position,
+/// or the photo was taken off its picture: the stamp then shows the pin alone.
 class PhotoStampMapLoader {
   PhotoStampMapLoader({
-    this.apiKey = const String.fromEnvironment('GEOAPIFY_KEY'),
-    Future<Uint8List?> Function(String key)? readCache,
-    Future<Uint8List> Function(String url, String key)? download,
-  }) : _readCache = readCache ?? _cached,
-       _download = download ?? _fetch;
+    Future<Object?> Function(Map<String, dynamic> request)? call,
+    Future<StoredStampMap?> Function(String key)? read,
+    Future<void> Function(String key, Uint8List file)? write,
+  }) : _call = call ?? _callServer,
+       _read = read ?? _readDisk,
+       _write = write ?? _writeDisk;
 
-  final String apiKey;
-  final Future<Uint8List?> Function(String key) _readCache;
-  final Future<Uint8List> Function(String url, String key) _download;
+  final Future<Object?> Function(Map<String, dynamic> request) _call;
+  final Future<StoredStampMap?> Function(String key) _read;
+  final Future<void> Function(String key, Uint8List file) _write;
 
-  /// A first request for a new place can take about 30 s. Nothing waits for
-  /// it: the photo is stamped again when the map arrives.
-  static const Duration timeout = Duration(seconds: 45);
+  /// The first request for a branch may take the server about 35 s. Nothing
+  /// waits for it: the photo is stamped again when the map arrives.
+  static const Duration timeout = Duration(seconds: 65);
 
-  /// Maps are centred on a grid of about 50 m, so photos of one branch share
-  /// one, and the exact position is not sent to the provider.
-  static const int _gridPerDegree = 2000;
+  /// A stored map is used at once at any age, and asked for again after this
+  /// long, in case the branch moved.
+  static const Duration refreshAfter = Duration(days: 7);
 
   static final CacheManager _disk = CacheManager(
     Config(
-      'tashil_photo_stamp_maps',
+      'tashil_branch_stamp_maps',
       stalePeriod: const Duration(days: 180),
       maxNrOfCacheObjects: 200,
     ),
   );
 
-  final Map<String, Future<PhotoStampMap?>> _running = {};
+  final Map<String, PhotoStampMap> _maps = {};
+  final Set<String> _done = {};
+  final Map<String, Future<void>> _running = {};
 
-  Future<PhotoStampMap?> load(PhotoGeo geo) {
-    final lat = (geo.latitude * _gridPerDegree).round() / _gridPerDegree;
-    final lng = (geo.longitude * _gridPerDegree).round() / _gridPerDegree;
-    final key =
-        'z${PhotoStampMap.zoom}_${lat.toStringAsFixed(4)}'
-        '_${lng.toStringAsFixed(4)}';
+  /// Makes the branch's map ready for [mapAt]. A failed request is tried
+  /// again by the next call.
+  Future<void> prepare(String organizationId, String branchId) {
+    final key = '${organizationId}_$branchId';
+    if (organizationId.isEmpty || branchId.isEmpty || _done.contains(key)) {
+      return Future.value();
+    }
     // A block body: returning the removed future would make it wait for itself.
-    return _running[key] ??= _load(key, lat, lng).whenComplete(() {
-      _running.remove(key);
-    });
+    return _running[key] ??= _prepare(key, organizationId, branchId)
+        .whenComplete(() {
+          _running.remove(key);
+        });
   }
 
-  Future<PhotoStampMap?> _load(String key, double lat, double lng) async {
+  Future<void> _prepare(String key, String org, String branch) async {
     try {
-      var bytes = await _readCache(key);
-      if (bytes == null) {
-        if (apiKey.isEmpty) return null;
-        final url = Uri.https('maps.geoapify.com', '/v1/staticmap', {
-          'style': 'osm-carto',
-          'width': '${PhotoStampMap.width}',
-          'height': '${PhotoStampMap.height}',
-          'center': 'lonlat:$lng,$lat',
-          'zoom': '${PhotoStampMap.zoom}',
-          'lang': 'ar',
-          'format': 'png',
-          'apiKey': apiKey,
-        });
-        bytes = await _download('$url', key).timeout(timeout);
+      final stored = await _read(key);
+      final map = stored == null ? null : _parse(jsonDecode(stored.text));
+      if (map != null) {
+        _maps[key] = map;
+        if (stored!.isFresh) {
+          _done.add(key);
+          return;
+        }
       }
-      return PhotoStampMap(bytes: bytes, latitude: lat, longitude: lng);
     } catch (e) {
-      // The type only: the error text holds the address with the key.
-      debugPrint('TAS-1149: no map for the photo: ${e.runtimeType}');
-      return null;
+      debugPrint('TAS-1187: unreadable stored map: ${e.runtimeType}');
+    }
+    final refresh = _refresh(key, org, branch);
+    // An old map is good enough to go on with.
+    if (_maps.containsKey(key)) {
+      unawaited(refresh);
+    } else {
+      await refresh;
     }
   }
 
-  static Future<Uint8List?> _cached(String key) async {
-    final File? file = (await _disk.getFileFromCache(key))?.file;
-    return file != null && await file.exists() ? file.readAsBytes() : null;
+  Future<void> _refresh(String key, String org, String branch) async {
+    try {
+      final answer = await _call({
+        'organizationId': org,
+        'branchId': branch,
+      }).timeout(timeout);
+      if (answer is! Map || !answer.containsKey('map')) return;
+      _done.add(key);
+      final map = _parse(answer['map']);
+      if (map == null) return;
+      _maps[key] = map;
+      await _write(key, utf8.encode(jsonEncode(answer['map'])));
+    } catch (e) {
+      debugPrint('TAS-1187: no map for the branch: ${e.runtimeType}');
+    }
   }
 
-  static Future<Uint8List> _fetch(String url, String key) async =>
-      (await _disk.downloadFile(url, key: key)).file.readAsBytes();
+  static PhotoStampMap? _parse(Object? v) {
+    if (v is! Map) return null;
+    final lat = v['latitude'], lng = v['longitude'], data = v['data'];
+    if (lat is! num || lng is! num || data is! String) return null;
+    return PhotoStampMap(
+      bytes: base64Decode(data),
+      latitude: lat.toDouble(),
+      longitude: lng.toDouble(),
+    );
+  }
+
+  /// The ready map that shows [geo], the one centred closest to it.
+  PhotoStampMap? mapAt(PhotoGeo geo) {
+    const centre = Offset(PhotoStampMap.width / 2, PhotoStampMap.height / 2);
+    PhotoStampMap? best;
+    var bestDistance = double.infinity;
+    for (final map in _maps.values) {
+      if (!map.shows(geo)) continue;
+      final d = (map.pixelOf(geo) - centre).distance;
+      if (d < bestDistance) {
+        best = map;
+        bestDistance = d;
+      }
+    }
+    return best;
+  }
+
+  static Future<Object?> _callServer(Map<String, dynamic> request) async {
+    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
+        .httpsCallable(
+          CloudCallableNames.getBranchStampMap,
+          options: HttpsCallableOptions(timeout: timeout),
+        )
+        .call<Object?>(request);
+    return result.data;
+  }
+
+  static Future<StoredStampMap?> _readDisk(String key) async {
+    final info = await _disk.getFileFromCache(key);
+    if (info == null || !await info.file.exists()) return null;
+    return StoredStampMap(
+      await info.file.readAsString(),
+      isFresh: info.validTill.isAfter(DateTime.now()),
+    );
+  }
+
+  static Future<void> _writeDisk(String key, Uint8List file) => _disk.putFile(
+    key,
+    file,
+    key: key,
+    maxAge: refreshAfter,
+    fileExtension: 'json',
+  );
+}
+
+/// A map as kept on the phone.
+@immutable
+class StoredStampMap {
+  const StoredStampMap(this.text, {required this.isFresh});
+  final String text;
+  final bool isFresh;
 }

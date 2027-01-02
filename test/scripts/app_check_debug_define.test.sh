@@ -44,7 +44,6 @@ run() {
   rm -f "$work/$label".*
   set +e
   FAKE_OUT="$work/$label" APP_CHECK_DEBUG_TOKEN_FILE="$file" \
-    GEOAPIFY_KEY_FILE="${MAPS_FILE:-$work/no-maps-key}" \
     bash "$HELPER" "$fake" "$@" >"$work/$label.log" 2>&1
   echo $? >"$work/$label.rc"
   set -e
@@ -61,19 +60,6 @@ grep -qx -- '--dart-define-from-file=.*app_check_debug.json' "$work/ok.args" || 
 [[ ! -e "$(cat "$work/ok.path")" ]] || fail "ok: define file not deleted"
 [[ ! -e "$(dirname "$(cat "$work/ok.path")")" ]] || fail "ok: temp dir not deleted"
 if grep -q "$token" "$work/ok.log" "$work/ok.args"; then fail "ok: token printed / on the command line"; fi
-
-# 1b. TAS-1149: the Geoapify key goes in the same private file, never printed;
-#     content that is not a key is left out.
-maps_key="abcdef0123456789abcdef0123456789"
-printf '%s\n' "$maps_key" >"$work/maps"
-MAPS_FILE="$work/maps" run maps "$work/token" build apk --flavor dev
-[[ "$(cat "$work/maps.content")" == "{\"APP_CHECK_DEBUG_TOKEN\":\"$token\",\"GEOAPIFY_KEY\":\"$maps_key\"}" ]] \
-  || fail "maps: wrong JSON"
-if grep -q "$maps_key" "$work/maps.log" "$work/maps.args"; then fail "maps: key printed"; fi
-printf '%s\n' 'x","ENV":"prod' >"$work/badmaps"
-MAPS_FILE="$work/badmaps" run badmaps "$work/token" build apk --flavor dev
-[[ "$(cat "$work/badmaps.content")" == "{\"APP_CHECK_DEBUG_TOKEN\":\"$token\"}" ]] \
-  || fail "badmaps: file content used"
 
 # 2. Exit status of the build is kept.
 FAKE_RC=7 run rc "$work/token" build apk --flavor dev

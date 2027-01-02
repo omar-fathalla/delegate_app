@@ -5,6 +5,9 @@ abstract final class CloudCallableNames {
   static const sendStaffNotification = 'sendStaffNotification';
   static const approveDelegateDocuments = 'approveDelegateDocuments';
 
+  /// TAS-1187: the map of a branch for the stamp on a photo.
+  static const getBranchStampMap = 'getBranchStampMap';
+
   /// TAS-711: the super admin approves a «يخصم من الشركة» request (bills
   /// the company) and records a collection («تم التحصيل»).
   static const approveCompanyDeductionRequest =
