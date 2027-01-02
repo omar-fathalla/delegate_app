@@ -29,3 +29,10 @@ Secrets, in Secret Manager only: `SMSMISR_CLIENT_ID`, `SMSMISR_API_KEY`, `WHATSA
 `fake` sends nothing: the text goes to `fake_outbound_messages`. A number ending in `0000` is refused, to try the failed state.
 
 The request shapes follow SMS Misr API v2 (`beta.smsmisr.com/developers/messaging`) and the WhatsApp Cloud API, but neither has been tried with a real account.
+
+## The link inside the app (TAS-1207)
+`/finish-signup?inviteId=…` has a screen in the app (`lib/features/auth/presentation/pages/invite_signup_screen.dart`). It is used only when the Remote Config key `invite_app_signup_enabled` is `true`; the key is not published, so it is off. The web page opens in the app's web view instead when the switch is off, for a chain admin, for an old invite without a channel, or while someone is signed in.
+
+Android: the App Link filter is in the manifest (`inviteLinkHost` per flavor). The phone hands the link to the app only after the website's `public/app-links/assetlinks.json` lists the package `com.tashil.delegate` with the signing fingerprint from Play Console.
+
+iPhone: not wired yet, the link stays in the browser. It needs, in one change: Associated Domains on the App ID in the Apple account, `com.apple.developer.associated-domains` = `applinks:tashil.sw-point.com` in `ios/Runner/Runner.entitlements`, and a scene delegate that passes only an https `/finish-signup` link to the router. `FlutterDeepLinkingEnabled` must stay `false` (TAS-1014: the Firebase reCAPTCHA return URL would reach the router).

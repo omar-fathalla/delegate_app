@@ -14560,4 +14560,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetHaveCode => 'I have a code';
+
+  @override
+  String get inviteBackToApp => 'Open the app';
 }

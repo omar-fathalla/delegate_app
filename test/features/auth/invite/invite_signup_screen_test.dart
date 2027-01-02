@@ -10,26 +10,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-final _now = DateTime(2027, 1, 2);
-
 SignupInvite _invite({
   String channel = 'sms',
   String role = 'company-admin',
   String email = '',
-  int days = 7,
-}) => SignupInvite.fromMap(
-  'inv1',
-  {
-    'channel': channel,
-    'roleToAssign': role,
-    'phoneNumber': '01011920001',
-    'email': email,
-    'companyName': 'شركة أ',
-    'status': 'pending',
-  },
-  now: _now,
-  expiresAt: _now.add(Duration(days: days)),
-);
+  String status = 'pending',
+}) => SignupInvite.fromMap('inv1', {
+  'channel': channel,
+  'roleToAssign': role,
+  'phoneNumber': '01011920001',
+  'email': email,
+  'companyName': 'شركة أ',
+  'status': status,
+});
 
 class _Api extends InviteSignupApi {
   _Api(this.invite, {this.signedIn = false});
@@ -40,7 +33,7 @@ class _Api extends InviteSignupApi {
   final registered = <String>[];
 
   @override
-  bool get hasSession => signedIn;
+  Future<bool> hasSession() async => signedIn;
   @override
   Future<SignupInvite?> load(String inviteId) async => invite;
   @override
@@ -83,6 +76,7 @@ Future<List<Uri>> _pump(
           },
         ),
       ),
+      GoRoute(path: '/', builder: (_, _) => const Text('HOME')),
       GoRoute(path: '/login', builder: (_, _) => const Text('LOGIN')),
     ],
   );
@@ -181,9 +175,14 @@ void main() {
     expect(find.text('الدعوة دي اتستخدمت قبل كده.'), findsOneWidget);
   });
 
-  testWidgets('an expired invite shows no form', (tester) async {
-    await _pump(tester, _Api(_invite(days: -1)));
+  testWidgets('a cancelled invite shows no form and leads back to the app', (
+    tester,
+  ) async {
+    await _pump(tester, _Api(_invite(status: 'canceled')));
     expect(find.byKey(const Key('invite_save')), findsNothing);
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.text('HOME'), findsOneWidget);
   });
 
   group('the web page opens instead', () {

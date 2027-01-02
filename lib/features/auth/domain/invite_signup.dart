@@ -62,12 +62,7 @@ class SignupInvite {
     required this.pending,
   });
 
-  factory SignupInvite.fromMap(
-    String id,
-    Map<String, dynamic> d, {
-    required DateTime now,
-    DateTime? expiresAt,
-  }) {
+  factory SignupInvite.fromMap(String id, Map<String, dynamic> d) {
     String s(String key) => d[key] is String ? (d[key] as String).trim() : '';
     return SignupInvite(
       id: id,
@@ -76,14 +71,14 @@ class SignupInvite {
       phone: s('phoneNumber'),
       email: s('email'),
       company: s('companyName'),
-      pending:
-          s('status') == 'pending' &&
-          expiresAt != null &&
-          expiresAt.isAfter(now),
+      pending: s('status') == 'pending',
     );
   }
 
   final String id, channel, role, phone, email, company;
+
+  /// The expiry is the server's to judge (`invite_expired`): the phone's own
+  /// clock may be wrong.
   final bool pending;
 
   /// WhatsApp / SMS: the account needs a code sent to the phone.

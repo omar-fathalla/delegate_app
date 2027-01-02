@@ -14422,4 +14422,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get resetHaveCode => 'عندي كود';
+
+  @override
+  String get inviteBackToApp => 'افتح التطبيق';
 }

@@ -12587,5 +12587,7 @@
   "resetSentLinkOrCode": "If this number is registered, you will get a link by email, or a code on your phone if your account has no email.",
   "@resetSentLinkOrCode": {"description": "TAS-1207 supervisor sign-up by invite"},
   "resetHaveCode": "I have a code",
-  "@resetHaveCode": {"description": "TAS-1207 supervisor sign-up by invite"}
+  "@resetHaveCode": {"description": "TAS-1207 supervisor sign-up by invite"},
+  "inviteBackToApp": "Open the app",
+  "@inviteBackToApp": {"description": "TAS-1207 supervisor sign-up by invite"}
 }

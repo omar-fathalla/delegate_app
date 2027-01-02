@@ -89,7 +89,9 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
       _reason = null;
     });
     if (widget.inviteId.isEmpty) return _fail('invite_not_found');
-    if (!await widget.isEnabled() || widget.api.hasSession) return _toWeb();
+    if (!await widget.isEnabled() || await widget.api.hasSession()) {
+      return _toWeb();
+    }
     final SignupInvite? invite;
     try {
       invite = await widget.api.load(widget.inviteId);
@@ -99,7 +101,7 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
     if (!mounted) return;
     if (invite == null) return _fail('invite_not_found');
     if (!invite.inApp) return _toWeb();
-    if (!invite.pending) return _fail('invite_expired');
+    if (!invite.pending) return _fail('invite_not_pending');
     setState(() {
       _invite = invite;
       _step = _Step.form;
@@ -243,8 +245,11 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
     key: key,
     builder: (context) {
       final theme = Theme.of(context);
-      final login = AppLocalizations.of(context)!.loginButton;
-      void toLogin() => context.go('/login');
+      final l10n = AppLocalizations.of(context)!;
+      // `/` restores the session of someone who is signed in, else the login.
+      final done = _step == _Step.done;
+      final leave = done ? l10n.loginButton : l10n.inviteBackToApp;
+      void onLeave() => context.go(done ? '/login' : '/');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -268,9 +273,9 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
           if (action != null) ...[
             FilledButton(onPressed: onAction, child: Text(action)),
             const SizedBox(height: TashilSpacing.sm),
-            TextButton(onPressed: toLogin, child: Text(login)),
+            TextButton(onPressed: onLeave, child: Text(leave)),
           ] else
-            FilledButton(onPressed: toLogin, child: Text(login)),
+            FilledButton(onPressed: onLeave, child: Text(leave)),
         ],
       );
     },

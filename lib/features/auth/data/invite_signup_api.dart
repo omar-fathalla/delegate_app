@@ -8,8 +8,16 @@ class InviteSignupApi {
   const InviteSignupApi();
 
   /// Someone is signed in (a guest session does not count).
-  bool get hasSession {
-    final user = FirebaseAuth.instance.currentUser;
+  /// The link may be what started the app, so this waits for Firebase to
+  /// restore the saved user (TAS-287).
+  Future<bool> hasSession() async {
+    final auth = FirebaseAuth.instance;
+    final user =
+        auth.currentUser ??
+        await auth.authStateChanges().first.timeout(
+          const Duration(seconds: 3),
+          onTimeout: () => null,
+        );
     return user != null && !user.isAnonymous;
   }
 
@@ -20,13 +28,7 @@ class InviteSignupApi {
         .get(const GetOptions(source: Source.server));
     final data = snap.data();
     if (data == null) return null;
-    final expires = data['expiresAt'];
-    return SignupInvite.fromMap(
-      inviteId,
-      data,
-      now: DateTime.now(),
-      expiresAt: expires is Timestamp ? expires.toDate() : null,
-    );
+    return SignupInvite.fromMap(inviteId, data);
   }
 
   /// Sends the code; returns the channel it went by.

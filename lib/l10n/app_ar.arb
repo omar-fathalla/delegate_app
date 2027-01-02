@@ -6724,5 +6724,6 @@
   "inviteErrorNetwork": "الاتصال بالنت ضعيف أو مقطوع. جرّب تاني.",
   "inviteErrorGeneric": "ماقدرناش نكمّل التسجيل. جرّب تاني.",
   "resetSentLinkOrCode": "لو الرقم ده مسجّل، هيوصلك لينك على الإيميل، أو كود على الموبايل لو حسابك من غير إيميل.",
-  "resetHaveCode": "عندي كود"
+  "resetHaveCode": "عندي كود",
+  "inviteBackToApp": "افتح التطبيق"
 }

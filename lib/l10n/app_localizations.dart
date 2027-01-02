@@ -24394,6 +24394,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I have a code'**
   String get resetHaveCode;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app'**
+  String get inviteBackToApp;
 }
 
 class _AppLocalizationsDelegate

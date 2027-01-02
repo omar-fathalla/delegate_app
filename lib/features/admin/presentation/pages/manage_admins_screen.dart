@@ -715,9 +715,7 @@ class _AdminCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final nameController = TextEditingController(text: admin.displayName);
     final phoneController = TextEditingController(text: admin.phoneNumber);
-    final emailController = TextEditingController(
-      text: shownEmail(admin.email),
-    );
+    final emailController = TextEditingController(text: admin.email);
     final formKey = GlobalKey<FormState>();
 
     showDialog(
@@ -746,12 +744,16 @@ class _AdminCard extends StatelessWidget {
                       ? l10n.pleaseEnterAdminPhone
                       : null,
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: emailController,
-                  decoration: InputDecoration(labelText: l10n.adminEmail),
-                  keyboardType: TextInputType.emailAddress,
-                ),
+                // TAS-1207: an account invited by phone signs in with its
+                // internal email, so that one is neither shown nor edited.
+                if (!isInternalLoginEmail(admin.email)) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: emailController,
+                    decoration: InputDecoration(labelText: l10n.adminEmail),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                ],
               ],
             ),
           ),
@@ -769,13 +771,7 @@ class _AdminCard extends StatelessWidget {
                     admin: AdminUser(
                       uid: admin.uid,
                       phoneNumber: phoneController.text.trim(),
-                      // TAS-1207: left empty, an account invited by phone
-                      // keeps its internal sign-in email.
-                      email:
-                          emailController.text.trim().isEmpty &&
-                              isInternalLoginEmail(admin.email)
-                          ? admin.email
-                          : emailController.text.trim(),
+                      email: emailController.text.trim(),
                       displayName: nameController.text.trim(),
                       role: admin.role,
                       createdAt: admin.createdAt,
