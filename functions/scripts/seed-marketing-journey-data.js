@@ -9,7 +9,7 @@
  *   (`attendance_logs/seed-fake-journey-<yyyymmdd>-<delegate>`);
  * - 2 tasks assigned to the marketing user, back to pending / inProgress;
  * - permission seed-fake-tas392-pp1 dates (-2 / +12 days) and its 2 field photos;
- * - 1 issued penalty on Fake Company Alpha;
+ * - 1 issued penalty on Fake Company Alpha, dated now so it heads the list;
  * - 2 notifications for the marketing user (one unread).
  *
  *   node scripts/seed-marketing-journey-data.js --project tashil-dev
@@ -129,7 +129,10 @@ async function main() {
     }
   }
 
-  // One issued penalty and two notifications.
+  // One issued penalty and two notifications. TAS-1203: the penalty is dated
+  // now, not days ago. The app lists penalties newest first and every journey
+  // run adds one, so an older date sinks it until the scroll jumps past it.
+  const penaltyAt = T.fromDate(now);
   await db.doc("penalties/seed-fake-tas393-pen-1").set({
     penaltyId: "seed-fake-tas393-pen-1", companyId: CO, companyUID: CO,
     companyName: "Fake Company Alpha", organizationId: ORG, organizationUID: ORG,
@@ -139,7 +142,7 @@ async function main() {
     fineAmount: 100, currency: "EGP", status: "ISSUED", evidenceFiles: [],
     targetDelegateId: "seed-fake-del-alpha-3", targetDelegateName: "Fake Delegate alpha 3",
     branchName: BRANCH_NAME, isRepeated: false, isConfidential: false,
-    createdAt: dayAt(-2, 10), issuedAt: dayAt(-2, 10), updatedAt: dayAt(-2, 10), ...tag,
+    createdAt: penaltyAt, issuedAt: penaltyAt, updatedAt: penaltyAt, ...tag,
   });
   for (const [id, type, title, body, read] of [
     ["seed-fake-tas393-notif-1", "task", "مهمة جديدة: مراجعة رف العروض",

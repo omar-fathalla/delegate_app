@@ -66,11 +66,13 @@ appId: com.tashil.delegate.dev
     visible: ".*Fake Company Alpha.*"
     timeout: 30000
 - tapOn: ".*Fake Company Alpha.*المخالفات.*"
-# Each run records one more penalty, so the seeded one can be below the fold.
+# The list is newest first and each run records one more penalty. The seed
+# dates this one now, so it is at the top however long the list gets
+# (TAS-1203). A long scroll is not reliable here: it can jump past a card.
 - scrollUntilVisible:
     element: ".*التواجد بدون تصريح \\(تجريبي TAS-393\\).*"
     direction: DOWN
-    timeout: 30000
+    timeout: 15000
 
 # Rules catalog (read-only).
 - tapOn: "لائحة المخالفات"
