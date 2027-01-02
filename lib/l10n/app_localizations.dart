@@ -24149,6 +24149,12 @@ abstract class AppLocalizations {
   /// **'This delegate has another account in your company. Ask technical support to check it first.'**
   String get fatOldAccount;
 
+  /// TAS-1202 two supervisors sent the same delegate
+  ///
+  /// In en, this message translates to:
+  /// **'Another supervisor in your company already sent this delegate\'s papers to Fathalla. Your draft is kept.'**
+  String get fatSentByOther;
+
   /// TAS-1193 papers of a delegate who already works in the company
   ///
   /// In en, this message translates to:

@@ -14292,6 +14292,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'المندوب متسجل في شركتك بحساب تاني. كلّم الدعم الفني يراجعه الأول.';
 
   @override
+  String get fatSentByOther =>
+      'مشرف تاني من شركتك بعت ورق المندوب ده لفتح الله قبلك. مسودتك محفوظة.';
+
+  @override
   String get fatIdentityLocked => 'نفس المسجل للمندوب، ومش بيتغير من هنا';
 
   @override

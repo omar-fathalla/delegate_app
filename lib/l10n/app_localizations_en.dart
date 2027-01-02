@@ -14422,6 +14422,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This delegate has another account in your company. Ask technical support to check it first.';
 
   @override
+  String get fatSentByOther =>
+      'Another supervisor in your company already sent this delegate\'s papers to Fathalla. Your draft is kept.';
+
+  @override
   String get fatIdentityLocked =>
       'As stored for the delegate; it is not changed here';
 
