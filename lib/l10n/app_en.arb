@@ -6205,9 +6205,8 @@
       }
     }
   },
-  "hrTabsDeselectAll": "Deselect all",
-  "hrTabsAllChainsJoined": "The company is registered in all available chains.",
-  "hrTabsNoChainsMatchSearch": "No chains match the search",
+  "hrTabsTypeFullChainName": "Type the full chain name in the search to request joining it.",
+  "hrTabsNoChainsMatchSearch": "No chain with this name. Type the full chain name.",
   "hrTabsRequestUnderReview": "Request under review",
   "hrTabsPendingCheckFailed": "Could not check earlier requests right now. You can still send; the admin will review any duplicate request.",
   "hrTabsChainApprovalNote": "After approval, the chain's branches appear automatically for all the company's active, paid-up delegates. No extra fee per chain.",

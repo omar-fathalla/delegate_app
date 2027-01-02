@@ -7701,14 +7701,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hrTabsDeselectAll => 'Deselect all';
+  String get hrTabsTypeFullChainName =>
+      'Type the full chain name in the search to request joining it.';
 
   @override
-  String get hrTabsAllChainsJoined =>
-      'The company is registered in all available chains.';
-
-  @override
-  String get hrTabsNoChainsMatchSearch => 'No chains match the search';
+  String get hrTabsNoChainsMatchSearch =>
+      'No chain with this name. Type the full chain name.';
 
   @override
   String get hrTabsRequestUnderReview => 'Request under review';

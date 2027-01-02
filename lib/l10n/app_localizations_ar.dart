@@ -7676,13 +7676,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get hrTabsDeselectAll => 'إلغاء الكل';
+  String get hrTabsTypeFullChainName =>
+      'اكتب اسم السلسلة بالكامل في البحث لطلب الانضمام إليها.';
 
   @override
-  String get hrTabsAllChainsJoined => 'الشركة مسجلة في كل السلاسل المتاحة.';
-
-  @override
-  String get hrTabsNoChainsMatchSearch => 'لا توجد سلاسل مطابقة للبحث';
+  String get hrTabsNoChainsMatchSearch =>
+      'لا توجد سلسلة بهذا الاسم. اكتب اسم السلسلة بالكامل.';
 
   @override
   String get hrTabsRequestUnderReview => 'طلب قيد المراجعة';
