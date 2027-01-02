@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -52,7 +53,7 @@ class HrWebAccountButton extends StatelessWidget {
       delegate.role,
       position: delegate.position,
     );
-    final email = delegate.email?.trim() ?? '';
+    final email = shownEmail(delegate.email);
     final phone = delegate.phoneNumber.trim();
 
     final isSupervisor = delegate.role == UserRole.admin;

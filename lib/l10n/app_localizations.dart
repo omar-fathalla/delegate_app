@@ -24202,6 +24202,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed from the company for good, Fathalla included'**
   String get fatWhereAllDelete;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'New supervisor account'**
+  String get inviteSignupTitle;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'{company} invited you to be a supervisor on Tashil.'**
+  String inviteSignupIntro(String company);
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Your mobile number'**
+  String get invitePhone;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Send me the code'**
+  String get inviteSendCode;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Send another code'**
+  String get inviteResendCode;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code on WhatsApp. It works for 10 minutes.'**
+  String get inviteCodeSentWhatsApp;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code by SMS. It works for 10 minutes.'**
+  String get inviteCodeSentSms;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation code'**
+  String get inviteCode;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code.'**
+  String get inviteCodeRequired;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name.'**
+  String get inviteNameRequired;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords do not match.'**
+  String get invitePasswordMismatch;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Create the account'**
+  String get inviteSave;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Creating the account…'**
+  String get inviteSaving;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is ready'**
+  String get inviteSignupDoneTitle;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with {phone} and the password you chose.'**
+  String inviteSignupDone(String phone);
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the sign-up page.'**
+  String get inviteSignupWeb;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Open the sign-up page'**
+  String get inviteSignupOpenWeb;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation was already used.'**
+  String get inviteErrorUsed;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation no longer works. Ask for a new one.'**
+  String get inviteErrorExpired;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'This invitation does not exist.'**
+  String get inviteErrorNotFound;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'The code is wrong.'**
+  String get inviteErrorCodeWrong;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'The code expired. Ask for a new one.'**
+  String get inviteErrorCodeExpired;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong tries. Ask for a new code.'**
+  String get inviteErrorCodeLocked;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Try again in an hour.'**
+  String get inviteErrorRateLimited;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'This number already has an account.'**
+  String get inviteErrorPhoneTaken;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Use a password of at least 8 characters.'**
+  String get inviteErrorWeakPassword;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'We could not send the code. Try again in a while.'**
+  String get inviteErrorSendFailed;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'We could not finish with this password. Try again or contact support.'**
+  String get inviteErrorSignIn;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'The connection is weak or offline. Try again.'**
+  String get inviteErrorNetwork;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'We could not finish the sign-up. Try again.'**
+  String get inviteErrorGeneric;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'If this number is registered, you will get a link by email, or a code on your phone if your account has no email.'**
+  String get resetSentLinkOrCode;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'I have a code'**
+  String get resetHaveCode;
+
+  /// TAS-1207 supervisor sign-up by invite
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app'**
+  String get inviteBackToApp;
 }
 
 class _AppLocalizationsDelegate

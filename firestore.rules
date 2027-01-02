@@ -2575,9 +2575,21 @@ service cloud.firestore {
           && d.expiresAt <= request.time + duration.value(7, 'd') + duration.value(10, 'm')
           && oid is string && oid != ''
           && d.get('role', rta) == rta
+          && inviteChannelOk(d, rta)
           && exists(/databases/$(database)/documents/organizations/$(oid))
           && (saOk || exists(/databases/$(database)/documents/organizations/$(oid)/companies/$(d.companyId)))
         ) : false;
+      }
+
+      // TAS-1192: the channel the invite goes out on. None = an older web
+      // (email). WhatsApp / SMS only for a company admin, who signs in to the
+      // app by phone. The send outcome (delivery) is written by functions only.
+      function inviteChannelOk(d, rta) {
+        let c = d.get('channel', '');
+        return !d.keys().hasAny(['delivery']) && (c == '' || (
+          c in ['email', 'sms', 'whatsapp']
+          && (c == 'email' || (rta == 'company-admin' && d.email == ''))
+          && d.phoneNumber.matches('^(01[0125][0-9]{8}|05[0-9]{8})$')));
       }
 
       function inviteUpdateOk() {
@@ -2601,7 +2613,8 @@ service cloud.firestore {
           o.get('status', '') == 'pending'
           && !o.keys().hasAny(['claimedBy', 'claimedByUid', 'claimedAt'])
           && d.get('status', '') != 'claimed'
-          && !changedKeys().hasAny(['claimedBy', 'claimedByUid', 'claimedByEmail', 'claimedAt', 'role', 'roleToAssign'])
+          && !changedKeys().hasAny(['claimedBy', 'claimedByUid', 'claimedByEmail', 'claimedAt', 'role', 'roleToAssign',
+            'channel', 'phoneNumber', 'email', 'delivery'])
           && (!changedKeys().hasAny(['expiresAt']) || (
             d.expiresAt is timestamp
             && d.expiresAt <= request.time + duration.value(7, 'd') + duration.value(10, 'm')))

@@ -76,12 +76,14 @@ android {
             dimension = "env"
             isDefault = true
             manifestPlaceholders["appLabel"] = "Tashil Employee"
+            manifestPlaceholders["inviteLinkHost"] = "tashil.sw-point.com"
         }
         create("dev") {
             dimension = "env"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             manifestPlaceholders["appLabel"] = "Tashil Dev"
+            manifestPlaceholders["inviteLinkHost"] = "tashil-admin-dev.web.app"
             manifestPlaceholders["GOOGLE_MAPS_ANDROID_API_KEY"] =
                 loadDevMapsAndroidKey().orEmpty()
             testInstrumentationRunner = "pl.leancode.patrol.PatrolJUnitRunner"

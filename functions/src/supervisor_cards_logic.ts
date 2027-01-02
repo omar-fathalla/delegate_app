@@ -11,6 +11,7 @@
  * Supervisor.
  */
 
+import {isPhoneLoginEmail} from "./phone_invite_logic";
 import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
 import {isActiveStaff} from "./staff_status";
 
@@ -171,7 +172,8 @@ export function toCard(uid: string, d: Record<string, unknown>): SupervisorCard 
     uid,
     displayName: personName(d),
     phoneNumber: str(d.phoneNumber) || str(d.phone),
-    email: str(d.email),
+    // TAS-1192: a phone-only supervisor has an internal login email; never show it.
+    email: isPhoneLoginEmail(d.email) ? "" : str(d.email),
     photoUrl: photoOf(d),
   };
 }

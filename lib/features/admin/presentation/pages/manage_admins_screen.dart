@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -642,7 +643,7 @@ class _AdminCard extends StatelessWidget {
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  if (admin.email.isNotEmpty) ...[
+                  if (shownEmail(admin.email).isNotEmpty) ...[
                     const SizedBox(height: 1),
                     Text(
                       admin.email,
@@ -743,12 +744,16 @@ class _AdminCard extends StatelessWidget {
                       ? l10n.pleaseEnterAdminPhone
                       : null,
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: emailController,
-                  decoration: InputDecoration(labelText: l10n.adminEmail),
-                  keyboardType: TextInputType.emailAddress,
-                ),
+                // TAS-1207: an account invited by phone signs in with its
+                // internal email, so that one is neither shown nor edited.
+                if (!isInternalLoginEmail(admin.email)) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: emailController,
+                    decoration: InputDecoration(labelText: l10n.adminEmail),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                ],
               ],
             ),
           ),

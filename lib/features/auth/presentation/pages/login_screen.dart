@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
+import 'package:delegate_app/features/auth/presentation/pages/invite_signup_screen.dart';
 import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/core/widgets/organization_selector_sheet.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
@@ -1156,13 +1158,22 @@ class _LoginScreenState extends State<LoginScreen>
       final outcome = await StaffPasswordResetApi().request(phone);
       if (!context.mounted) return;
       if (outcome != StaffResetOutcome.invalidPhone) {
-        showTashilSnackBarOn(messenger, switch (outcome) {
-          StaffResetOutcome.failed => l10n.resetLinkFailed,
-          // TAS-1035: App Check rejected the request.
-          StaffResetOutcome.appCheck => l10n.appCheckRejected,
-          StaffResetOutcome.sent ||
-          StaffResetOutcome.invalidPhone => l10n.resetLinkSentIfRegistered,
-        });
+        // TAS-1207: an account without an email gets a code for the web page.
+        final sent = outcome == StaffResetOutcome.sent;
+        showTashilSnackBarOn(
+          messenger,
+          switch (outcome) {
+            StaffResetOutcome.failed => l10n.resetLinkFailed,
+            // TAS-1035: App Check rejected the request.
+            StaffResetOutcome.appCheck => l10n.appCheckRejected,
+            StaffResetOutcome.sent ||
+            StaffResetOutcome.invalidPhone => l10n.resetSentLinkOrCode,
+          },
+          actionLabel: sent ? l10n.resetHaveCode : null,
+          onAction: sent
+              ? () => unawaited(openInviteWebPage(InviteLinks.phoneReset))
+              : null,
+        );
         return;
       }
     }
