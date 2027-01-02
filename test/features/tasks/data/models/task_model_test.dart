@@ -1,11 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-
-class MockDocumentSnapshot extends Mock
-    implements DocumentSnapshot<Map<String, dynamic>> {}
 
 void main() {
   final tCreatedAt = DateTime(2023, 1, 1);
@@ -61,29 +58,42 @@ void main() {
   });
 
   group('fromFirestore', () {
-    test('should return a valid model when creating from DocumentSnapshot', () {
-      final mockDocumentSnapshot = MockDocumentSnapshot();
-      when(() => mockDocumentSnapshot.id).thenReturn('task123');
-      when(() => mockDocumentSnapshot.data()).thenReturn({
-        'title': 'Test Task',
-        'description': 'Task description',
-        'priority': 'high',
-        'status': 'completed',
-        'assignedTo': 'delegate456',
-        'assignedToName': 'Delegate Name',
-        'companyId': 'company789',
-        'createdBy': 'admin123',
-        'createdByName': 'Admin Name',
-        'dueDate': Timestamp.fromDate(tDueDate),
-        'createdAt': Timestamp.fromDate(tCreatedAt),
-        'completedAt': Timestamp.fromDate(tCompletedAt),
-        'completedBy': 'delegate456',
-        'notes': 'Task completed successfully',
-      });
+    final data = {
+      'title': 'Test Task',
+      'description': 'Task description',
+      'priority': 'high',
+      'status': 'completed',
+      'assignedTo': 'delegate456',
+      'assignedToName': 'Delegate Name',
+      'companyId': 'company789',
+      'createdBy': 'admin123',
+      'createdByName': 'Admin Name',
+      'dueDate': Timestamp.fromDate(tDueDate),
+      'createdAt': Timestamp.fromDate(tCreatedAt),
+      'completedAt': Timestamp.fromDate(tCompletedAt),
+      'completedBy': 'delegate456',
+      'notes': 'Task completed successfully',
+    };
+    Future<TaskModel> read(Map<String, dynamic> data) async {
+      final ref = FakeFirebaseFirestore().doc('organizations/o1/tasks/task123');
+      await ref.set(data);
+      return TaskModel.fromFirestore(await ref.get());
+    }
 
-      final result = TaskModel.fromFirestore(mockDocumentSnapshot);
+    test('the document, and the chain it is in', () async {
+      final result = await read(data);
+      expect(result.organizationId, 'o1');
+      expect(result.chainIds, isEmpty);
+      expect(result.toFirestore(), tTaskModel.toFirestore());
+      expect(result.uid, 'task123');
+    });
 
-      expect(result, equals(tTaskModel));
+    test('the chains of a task for several (TAS-1194)', () async {
+      final chains = ['o1', 'o2'];
+      final result = await read({...data, 'chainIds': chains});
+      expect(result.chainIds, chains);
+      expect(result.toFirestore()['chainIds'], chains);
+      expect((await read({...data, 'chainIds': 'bad'})).chainIds, isEmpty);
     });
   });
 

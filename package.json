@@ -174,6 +174,8 @@
     "test:rules:tas910": "bash scripts/emulators_exec.sh --only firestore --project demo-tas910 \"node --test test/rules/tas910-photo-permission-requested-by.test.js\"",
     "test:rules:tas972-photo-permission-cancel": "bash scripts/emulators_exec.sh --only firestore --project demo-tas972 \"node --test test/rules/tas972-photo-permission-cancel.test.js\"",
     "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\"",
+    "test:rules:tas1194-tasks-across-chains": "bash scripts/emulators_exec.sh --only firestore --project demo-tas1194 \"node --test test/rules/tas1194-tasks-across-chains.test.js\"",
+    "test:rules:tas1194-task-notify": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas1194-fn \"node --test --test-concurrency=1 functions/test/task_notify_chains.emulator.test.js\"",
     "test:rules:task-proof-chain": "bash scripts/emulators_exec.sh --only firestore --project demo-task-proof-chain \"node --test test/rules/task-proof-other-chain.test.js\""
   },
   "devDependencies": {

@@ -17,6 +17,7 @@ import {
   assignmentNeedsCompanyDelegates,
   assignmentNeedsSectorStaff,
   parseAssignedTo,
+  taskChainIds,
   taskImageReaderIdsFromSources,
   taskUsersFromDelegateDocs,
   TaskUser,
@@ -339,11 +340,15 @@ export const getTaskImage = functions
         }
       }
       if (fallbackRecipientIds.length === 0) {
-        fallbackRecipientIds = await resolveRecipientIds(db, task.assignedTo, {
-          companyId,
-          organizationId,
-          createdBy,
-        });
+        // TAS-1194: the grant written below serves the copies in every chain.
+        const chains = taskChainIds(task.chainIds, organizationId);
+        const lists = await Promise.all((chains.length ? chains : [organizationId])
+          .map((org) => resolveRecipientIds(db, task.assignedTo, {
+            companyId,
+            organizationId: org,
+            createdBy,
+          })));
+        fallbackRecipientIds = [...new Set(lists.flat())];
       }
     }
     const decision = decideAuthorizedTaskImageRead({

@@ -31,6 +31,10 @@ class CreateTaskSubmitted extends CreateTaskEvent {
   final List<TaskChecklistItem> checklist;
   final bool requireAllChecklistItems;
 
+  /// TAS-1194: the sender works with the company in every chain, so the task
+  /// goes to the chain of whoever gets it ([taskChainsFor]).
+  final bool acrossChains;
+
   const CreateTaskSubmitted({
     required this.organizationId,
     required this.title,
@@ -48,6 +52,7 @@ class CreateTaskSubmitted extends CreateTaskEvent {
     this.proofRequired = false,
     this.checklist = const [],
     this.requireAllChecklistItems = false,
+    this.acrossChains = false,
   });
 
   @override
@@ -67,6 +72,7 @@ class CreateTaskSubmitted extends CreateTaskEvent {
     imagePaths,
     checklist,
     requireAllChecklistItems,
+    acrossChains,
   ];
 }
 
@@ -74,11 +80,16 @@ class LoadDelegatesRequested extends CreateTaskEvent {
   final String organizationId;
   final String companyId;
 
+  /// TAS-1194: with an empty [organizationId] (every chain of the company),
+  /// the chain whose copy of a delegate comes first.
+  final String preferOrganizationId;
+
   const LoadDelegatesRequested({
     required this.organizationId,
     required this.companyId,
+    this.preferOrganizationId = '',
   });
 
   @override
-  List<Object?> get props => [organizationId, companyId];
+  List<Object?> get props => [organizationId, companyId, preferOrganizationId];
 }

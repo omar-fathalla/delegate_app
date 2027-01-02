@@ -113,6 +113,9 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
   bool get _isShared => TaskCompletions.isShared(_task.assignedTo);
 
+  /// TAS-1194: every chain with a copy of this task.
+  List<String> get _chains => _task.chainsOr(widget.organizationId);
+
   /// TAS-1105: the step whose tick is being saved.
   String? _checklistBusy;
 
@@ -192,8 +195,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     if (comp == null || !_isShared) return;
     try {
       if (widget.isAdmin) {
-        final n = await comp.completedCount(
-          organizationId: widget.organizationId,
+        final n = await comp.completedCountAcross(
+          chainIds: _chains,
           taskId: _task.uid,
         );
         if (mounted) setState(() => _completedCount = n);
@@ -201,8 +204,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       }
       final self = _selfWriteId;
       if (self == null || _task.status == TaskStatus.cancelled) return;
-      final mine = await comp.mine(
-        organizationId: widget.organizationId,
+      final mine = await comp.mineAcross(
+        chainIds: _chains,
         taskId: _task.uid,
         selfId: self,
       );
@@ -345,10 +348,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     final uid = _selfWriteId;
     try {
       if (_canViewAllProofs) {
-        final all = await _proofs.listTaskProofs(
-          widget.organizationId,
-          _task.uid,
-        );
+        final all = [
+          for (final page in await Future.wait([
+            for (final org in _chains) _proofs.listTaskProofs(org, _task.uid),
+          ]))
+            ...page,
+        ];
         if (!mounted) return;
         final own = [
           for (final p in all)
@@ -1484,10 +1489,15 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         _buildField(
           label: name.isEmpty ? l10n.taskProofTitle : l10n.taskProofBy(name),
           child: TaskImageGallery(
-            key: ValueKey('proof-${proof.uploaderUid}-$_proofViewEpoch'),
+            key: ValueKey(
+              'proof-${proof.organizationId}-${proof.uploaderUid}'
+              '-$_proofViewEpoch',
+            ),
             imagePaths: proof.imagePaths,
             taskId: _task.uid,
-            organizationId: widget.organizationId,
+            organizationId: proof.organizationId.isEmpty
+                ? widget.organizationId
+                : proof.organizationId,
             fetcher: _proofFetcher,
           ),
         ),

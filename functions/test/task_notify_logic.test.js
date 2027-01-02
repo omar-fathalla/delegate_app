@@ -349,3 +349,17 @@ test("image readers keep a held or suspended assignee; notifications still skip 
   assert.deepEqual(fromSources, ["dlgA"]);
   assert.deepEqual(taskNotifyUserIdsFromSources(users, [], "dlgA", opts), []);
 });
+
+describe("chains of one task (TAS-1194)", () => {
+  const {taskChainIds, earlierTaskChains} = require("../lib/task_notify_logic");
+  test("earlier chains come before this one, in the stored order", () => {
+    assert.deepEqual(earlierTaskChains(["a", "b", "c"], "c"), ["a", "b"]);
+    assert.deepEqual(earlierTaskChains(["a", "b", "c"], "a"), []);
+  });
+  test("missing, malformed or foreign lists count as one chain", () => {
+    for (const bad of [undefined, null, "a", [], ["a"], ["a", "a"], ["b", "c"], [1, "a"], ["a", "x/y"]]) {
+      assert.deepEqual(taskChainIds(bad, "a"), [], JSON.stringify(bad));
+      assert.deepEqual(earlierTaskChains(bad, "a"), []);
+    }
+  });
+});

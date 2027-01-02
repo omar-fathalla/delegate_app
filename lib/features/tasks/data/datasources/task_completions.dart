@@ -79,7 +79,50 @@ class TaskCompletions {
     }
   }
 
-  /// How many recipients marked the task done (staff view).
+  /// The caller's own progress on a task with copies in [chainIds], the
+  /// furthest one: a delegate in two of these chains did the work once.
+  Future<({TaskStatus status, String? notes, DateTime? completedAt})?>
+  mineAcross({
+    required List<String> chainIds,
+    required String taskId,
+    required String selfId,
+  }) async {
+    final all = await Future.wait([
+      for (final org in chainIds)
+        mine(organizationId: org, taskId: taskId, selfId: selfId),
+    ]);
+    // `pending` < `inProgress` < `completed`; `save` refuses `cancelled`.
+    return all.nonNulls
+        .fold<({TaskStatus status, String? notes, DateTime? completedAt})?>(
+          null,
+          (best, m) =>
+              best == null || m.status.index > best.status.index ? m : best,
+        );
+  }
+
+  /// How many people marked the task done in any of [chainIds], each counted
+  /// once (staff view).
+  Future<int> completedCountAcross({
+    required List<String> chainIds,
+    required String taskId,
+  }) async {
+    if (chainIds.length == 1) {
+      return completedCount(organizationId: chainIds.single, taskId: taskId);
+    }
+    final pages = await Future.wait([
+      for (final org in chainIds)
+        _col(
+          org,
+          taskId,
+        ).where('status', isEqualTo: TaskStatus.completed.name).get(),
+    ]);
+    return {
+      for (final page in pages)
+        for (final doc in page.docs) doc.id,
+    }.length;
+  }
+
+  /// How many recipients marked the task done in one chain.
   Future<int> completedCount({
     required String organizationId,
     required String taskId,
@@ -101,8 +144,8 @@ class TaskCompletions {
     return Future.wait(
       tasks.map((t) async {
         if (!isShared(t.assignedTo)) return t;
-        final m = await mine(
-          organizationId: organizationId,
+        final m = await mineAcross(
+          chainIds: t.chainsOr(organizationId),
           taskId: t.uid,
           selfId: selfId,
         );

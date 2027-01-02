@@ -27,6 +27,8 @@ class TaskModel extends TaskEntity {
     super.proofRequired,
     super.checklist,
     super.requireAllChecklistItems,
+    super.organizationId,
+    super.chainIds,
   });
 
   factory TaskModel.fromFirestore(DocumentSnapshot doc) {
@@ -61,6 +63,8 @@ class TaskModel extends TaskEntity {
         data['checklistDone'],
       ),
       requireAllChecklistItems: data['requireAllChecklistItems'] == true,
+      organizationId: doc.reference.parent.parent?.id ?? '',
+      chainIds: chainIdsFrom(data),
     );
   }
 
@@ -109,7 +113,19 @@ class TaskModel extends TaskEntity {
         'checklistIds': [for (final item in checklist) item.id],
         'requireAllChecklistItems': requireAllChecklistItems,
       },
+      // TAS-1194: only on a task copied to more than one chain.
+      if (chainIds.length > 1) 'chainIds': chainIds,
     };
+  }
+
+  /// TAS-1194: the chains that hold a copy of the task in [data].
+  static List<String> chainIdsFrom(Map<String, dynamic>? data) {
+    final raw = data?['chainIds'];
+    return [
+      if (raw is List)
+        for (final id in raw)
+          if (id is String && id.isNotEmpty) id,
+    ];
   }
 
   /// TAS-1105: the update that ticks ([done]) or unticks one step: one key of
@@ -226,6 +242,8 @@ class TaskModel extends TaskEntity {
       proofRequired: entity.proofRequired,
       checklist: entity.checklist,
       requireAllChecklistItems: entity.requireAllChecklistItems,
+      organizationId: entity.organizationId,
+      chainIds: entity.chainIds,
     );
   }
 }

@@ -22,6 +22,7 @@ import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_p
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
+import 'package:delegate_app/features/tasks/domain/task_chains.dart';
 import 'package:delegate_app/features/tasks/domain/usecases/get_admin_tasks.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/admin_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/create_task_screen.dart';
@@ -174,7 +175,7 @@ class _BranchesMarketingHomeDesktopState
         for (final a in answers) a.getOrElse(() => const <TaskEntity>[]),
       ];
       _moreTasks = pages.any((p) => p.length == _tasksPage);
-      _tasks.items = [for (final p in pages) ...p];
+      _tasks.items = onePerTask([for (final p in pages) ...p]);
     });
   }
 

@@ -27,8 +27,16 @@ class CreateTaskSuccess extends CreateTaskState {
 class CreateTaskError extends CreateTaskState {
   final String message;
 
-  const CreateTaskError({required this.message, super.delegates});
+  /// TAS-1194: not sent, since the delegates of some chains did not load and
+  /// «الكل» would have missed them.
+  final bool delegatesIncomplete;
+
+  const CreateTaskError({
+    required this.message,
+    this.delegatesIncomplete = false,
+    super.delegates,
+  });
 
   @override
-  List<Object?> get props => [message, delegates];
+  List<Object?> get props => [message, delegatesIncomplete, delegates];
 }

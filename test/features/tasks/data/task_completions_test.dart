@@ -57,6 +57,38 @@ void main() {
     expect(TaskCompletions.isShared('del-1'), isFalse);
   });
 
+  group('a task in two chains (TAS-1194)', () {
+    Future<void> put(String org, String uid, TaskStatus status) => fs
+        .doc('organizations/$org/tasks/t/completions/$uid')
+        .set({'status': status.name});
+
+    test('each person counts once', () async {
+      await put('o1', 'both', TaskStatus.completed);
+      await put('o2', 'both', TaskStatus.completed);
+      await put('o2', 'general', TaskStatus.completed);
+      await put('o2', 'busy', TaskStatus.inProgress);
+      expect(
+        await comp.completedCountAcross(chainIds: ['o1', 'o2'], taskId: 't'),
+        2,
+      );
+      expect(await comp.completedCountAcross(chainIds: ['o1'], taskId: 't'), 1);
+    });
+
+    test('own progress is the furthest one', () async {
+      await put('o1', 'd', TaskStatus.inProgress);
+      await put('o2', 'd', TaskStatus.completed);
+      Future<TaskStatus?> mine(List<String> chains) async =>
+          (await comp.mineAcross(
+            chainIds: chains,
+            taskId: 't',
+            selfId: 'd',
+          ))?.status;
+      expect(await mine(['o1', 'o2']), TaskStatus.completed);
+      expect(await mine(['o1']), TaskStatus.inProgress);
+      expect(await mine(['o3']), isNull);
+    });
+  });
+
   test('save writes the caller own doc; a delegate never cancels', () async {
     await comp.save(
       organizationId: 'o1',

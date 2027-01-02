@@ -1118,11 +1118,16 @@ let level = taskEffectiveLevel(taskStaffLevel(role), role, comp);
 let org = taskOrgOf(ud);
 return level == 1 ? 1
 : level == 2 && org == orgId ? 2
-: level == 3 && org == orgId && comp != '' && comp == taskCompany ? 3
+: level == 3 && comp != '' && comp == taskCompany ? 3
 : 0;
 }
+function taskCreateScopeOk(co) {
+let scope = taskStaffScope(co);
+return scope == 1 || (scope > 0 && (taskOrgOf(taskUserData()) == orgId
+|| exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(co))));
+}
 function taskSenderKeys() {
-return ['title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt',
+return ['chainIds', 'title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt',
 'checklist', 'checklistIds', 'requireAllChecklistItems'];
 }
 function taskTouchesSenderKeys() {
@@ -1141,7 +1146,7 @@ let level = taskEffectiveLevel(taskAssignerLevel(role), role, comp);
 let org = taskOrgOf(ud);
 return level == 1 ? 1
 : level == 2 && org == orgId ? 2
-: level == 3 && org == orgId && comp != '' && comp == taskCompany ? 3
+: level == 3 && comp != '' && comp == taskCompany ? 3
 : 0;
 }
 function taskAssignmentKeys() {
@@ -1261,7 +1266,7 @@ taskStaffScope(resource.data.get('companyId', '')) > 0
 || (delegateInOrg(orgId) && delegateInCompany(resource.data.companyId))
 );
 allow create: if signedIn()
-&& taskStaffScope(request.resource.data.get('companyId', '')) > 0
+&& taskCreateScopeOk(request.resource.data.get('companyId', ''))
 && incomingTaskImageOk()
 && request.resource.data.get('checklistIds', []).size() <= 20
 && !('checklistDone' in request.resource.data);
@@ -1534,6 +1539,9 @@ ownsDelegateId(resource.data.get('delegateUID', ''))
 allow create: if false;
 allow update: if false;
 allow delete: if isGlobalStaff() || (isCompanyScopedStaff() && companyScoped());
+}
+match /{path=**}/tasks/{taskId} {
+allow list: if staffToken() && staffTargetOk('', resource.data.get('companyId', ''), false);
 }
 match /{path=**}/requests/{requestId} {
 function cgRequestStaffReadOk() {

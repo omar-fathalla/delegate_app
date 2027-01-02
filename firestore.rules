@@ -1903,6 +1903,9 @@ service cloud.firestore {
             ? ud.companyUID : claimString('companyId');
         }
         // Staff level if the caller may act on a task of company `taskCompany`.
+        // TAS-1194: company staff act on their own company's tasks in any
+        // chain (a general-companies delegate's task lives in that
+        // delegate's chain); another company stays refused everywhere.
         function taskStaffScope(taskCompany) {
           let ud = taskUserData();
           let role = ud.get('role', '') is string ? ud.get('role', '') : '';
@@ -1911,11 +1914,17 @@ service cloud.firestore {
           let org = taskOrgOf(ud);
           return level == 1 ? 1
             : level == 2 && org == orgId ? 2
-            : level == 3 && org == orgId && comp != '' && comp == taskCompany ? 3
+            : level == 3 && comp != '' && comp == taskCompany ? 3
             : 0;
         }
+        // A new task outside the caller's own chain needs the company there.
+        function taskCreateScopeOk(co) {
+          let scope = taskStaffScope(co);
+          return scope == 1 || (scope > 0 && (taskOrgOf(taskUserData()) == orgId
+            || exists(/databases/$(database)/documents/organizations/$(orgId)/companies/$(co))));
+        }
         function taskSenderKeys() {
-          return ['title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt',
+          return ['chainIds', 'title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt',
             'checklist', 'checklistIds', 'requireAllChecklistItems'];
         }
         function taskTouchesSenderKeys() {
@@ -1936,7 +1945,7 @@ service cloud.firestore {
           let org = taskOrgOf(ud);
           return level == 1 ? 1
             : level == 2 && org == orgId ? 2
-            : level == 3 && org == orgId && comp != '' && comp == taskCompany ? 3
+            : level == 3 && comp != '' && comp == taskCompany ? 3
             : 0;
         }
         function taskAssignmentKeys() {
@@ -2085,7 +2094,7 @@ service cloud.firestore {
           || (delegateInOrg(orgId) && delegateInCompany(resource.data.companyId))
         );
         allow create: if signedIn()
-          && taskStaffScope(request.resource.data.get('companyId', '')) > 0
+          && taskCreateScopeOk(request.resource.data.get('companyId', ''))
           && incomingTaskImageOk()
           // TAS-1105: at most 20 steps, and no ticks on a new task.
           && request.resource.data.get('checklistIds', []).size() <= 20
@@ -2511,6 +2520,12 @@ service cloud.firestore {
       allow create: if false;
       allow update: if false;
       allow delete: if isGlobalStaff() || (isCompanyScopedStaff() && companyScoped());
+    }
+
+    // TAS-1194: company staff list their company's tasks of every chain in one
+    // query. Reads of one task and every write stay with the nested rule.
+    match /{path=**}/tasks/{taskId} {
+      allow list: if staffToken() && staffTargetOk('', resource.data.get('companyId', ''), false);
     }
 
     match /{path=**}/requests/{requestId} {

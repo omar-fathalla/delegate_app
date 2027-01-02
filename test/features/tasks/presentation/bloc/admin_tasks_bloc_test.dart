@@ -299,4 +299,57 @@ void main() {
       expect((s.loadMoreFailed, s.isLoadingMore), (true, false));
     });
   });
+
+  // TAS-1194: a full page of copies is a full page (there is more to load),
+  // and each task shows once, also when its copy comes on the next page.
+  test('copies of one task show once and still page', () async {
+    TaskEntity copy(int i) => TaskEntity(
+      uid: 't${i ~/ 2}',
+      title: 't',
+      description: 'd',
+      priority: TaskPriority.high,
+      status: TaskStatus.pending,
+      assignedTo: 'all',
+      assignedToName: '',
+      companyId: 'comp1',
+      createdBy: 'a',
+      createdByName: 'A',
+      dueDate: DateTime(2027),
+      createdAt: DateTime(2026, 1, 30).subtract(Duration(days: i ~/ 2)),
+      organizationId: 'o${i % 2}',
+    );
+    final pages = [
+      [for (var i = 0; i < 20; i++) copy(i)],
+      [copy(19), copy(20)],
+    ];
+    var page = 0;
+    when(
+      () => mockGetAdminTasks(
+        any(),
+        any(),
+        status: any(named: 'status'),
+        limit: any(named: 'limit'),
+        lastDoc: any(named: 'lastDoc'),
+        adminId: any(named: 'adminId'),
+        adminRoleName: any(named: 'adminRoleName'),
+      ),
+    ).thenAnswer((_) async => Right(pages[page++]));
+    bloc.add(
+      const LoadAdminTasksRequested(organizationId: 'o0', companyId: 'comp1'),
+    );
+    await pumpEventQueue();
+    final first = bloc.state as AdminTasksLoaded;
+    expect(first.tasks, hasLength(10));
+    expect(first.hasReachedMax, isFalse);
+    bloc.add(
+      const LoadMoreAdminTasksRequested(
+        organizationId: 'o0',
+        companyId: 'comp1',
+      ),
+    );
+    await pumpEventQueue();
+    final next = bloc.state as AdminTasksLoaded;
+    expect(next.tasks.map((t) => t.uid), [for (var i = 0; i < 11; i++) 't$i']);
+    expect(next.hasReachedMax, isTrue);
+  });
 }

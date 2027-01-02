@@ -447,3 +447,29 @@ export function taskUsersFromDelegateDocs(docs: DelegateDocLike[]): TaskUser[] {
   }
   return Array.from(seen.values());
 }
+
+/** Chains one task may name (the app stores one copy of it in each). */
+const MAX_TASK_CHAINS = 200;
+
+/**
+ * TAS-1194: the chains that hold a copy of this task, in the order the app
+ * wrote them. A task in one chain has no `chainIds`. Empty when the field is
+ * missing, malformed, or does not name the chain the document is in.
+ */
+export function taskChainIds(chainIds: unknown, organizationId: string): string[] {
+  if (!Array.isArray(chainIds)) return [];
+  const ids = [...new Set(chainIds
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter((v) => v !== "" && !v.includes("/")))].slice(0, MAX_TASK_CHAINS);
+  return ids.length > 1 && ids.includes(organizationId) ? ids : [];
+}
+
+/**
+ * Chains whose copy of the task notifies before this one. A delegate who is a
+ * recipient in one of them already has the notification.
+ */
+export function earlierTaskChains(chainIds: unknown, organizationId: string): string[] {
+  const ids = taskChainIds(chainIds, organizationId);
+  return ids.slice(0, Math.max(0, ids.indexOf(organizationId)));
+}

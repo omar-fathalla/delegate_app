@@ -284,6 +284,35 @@ void main() {
     });
   });
 
+  testWidgets(
+    'company staff open their company\'s task of another chain (TAS-1194)',
+    (tester) async {
+      final sup = _copy(uid: 'sup-1', org: 'o1', role: UserRole.admin);
+      await seed('o2', 't1', _task(assignedTo: 'd-o2'));
+      final r = router('/tasks/t1?org=o2', extra: sup);
+      addTearDown(r.dispose);
+      await tester.pumpWidget(app(r));
+      await _settle(tester);
+      expect(details(tester).organizationId, 'o2');
+      expect(details(tester).isAdmin, isTrue);
+    },
+  );
+
+  testWidgets('staff of another company do not (TAS-1194)', (tester) async {
+    final sup = _copy(
+      uid: 'sup-2',
+      org: 'o1',
+      company: 'comp2',
+      role: UserRole.admin,
+    );
+    await seed('o2', 't1', _task(assignedTo: 'd-o2'));
+    final r = router('/tasks/t1?org=o2', extra: sup);
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await _settle(tester);
+    expect(find.byType(TaskDetailsScreen), findsNothing);
+  });
+
   testWidgets('bloc on o1, CurrentSession on o2, org=o2: opens at once', (
     tester,
   ) async {
@@ -439,7 +468,13 @@ void main() {
   testWidgets('staff copy in use: the saved list is not rewritten', (
     tester,
   ) async {
-    final admin = _copy(uid: 'a-o1', org: 'o1', role: UserRole.admin);
+    // Another company: staff open their own company's tasks with no switch.
+    final admin = _copy(
+      uid: 'a-o1',
+      org: 'o1',
+      company: 'comp2',
+      role: UserRole.admin,
+    );
     final o3 = _copy(uid: 'd-o3', org: 'o3');
     when(() => repo.refreshDelegateProfiles(any())).thenAnswer(
       (_) async =>
@@ -480,7 +515,13 @@ void main() {
   testWidgets('staff with a copy of the same role there: switch to it', (
     tester,
   ) async {
-    final a1 = _copy(uid: 'a-o1', org: 'o1', role: UserRole.admin);
+    // Two companies: the same company opens with no switch (TAS-1194).
+    final a1 = _copy(
+      uid: 'a-o1',
+      org: 'o1',
+      company: 'comp2',
+      role: UserRole.admin,
+    );
     final a2 = _copy(uid: 'a-o2', org: 'o2', role: UserRole.admin);
     when(
       () => repo.getCachedAllDelegates(),

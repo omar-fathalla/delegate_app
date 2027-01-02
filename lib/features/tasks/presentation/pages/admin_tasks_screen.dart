@@ -447,6 +447,8 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
         LoadAdminTasksRequested(
           organizationId: widget.adminDelegate.organizationUID,
           companyId: widget.adminDelegate.companyUID,
+          adminId: widget.adminDelegate.uid,
+          adminRoleName: widget.adminDelegate.role.name,
         ),
       );
     });
@@ -864,7 +866,10 @@ Future<void> openAdminTaskDetails(
   extra: {
     'task': task,
     'isAdmin': true,
-    'organizationId': admin.organizationUID,
+    // TAS-1194: the chain the task is stored in, not the viewer's.
+    'organizationId': task.organizationId.isEmpty
+        ? admin.organizationUID
+        : task.organizationId,
     'currentUserId': admin.uid,
     'currentUserRole': admin.role.name,
     'currentUserCompanyId': admin.companyUID,

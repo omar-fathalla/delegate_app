@@ -49,6 +49,19 @@ class TaskEntity extends Equatable {
   /// TAS-1105: «تم» only once every step is checked (the rules enforce it).
   final bool requireAllChecklistItems;
 
+  /// TAS-1194: the chain the task was read from; empty on a new one. Never
+  /// stored: it is the document's place.
+  final String organizationId;
+
+  /// TAS-1194: every chain that holds a copy of this task (same id), when
+  /// «الكل» reaches delegates of more than one chain. Empty otherwise.
+  final List<String> chainIds;
+
+  /// The chains to read or write this task in, [fallback] for an old or new
+  /// task that names none.
+  List<String> chainsOr(String fallback) =>
+      chainIds.isEmpty ? [fallback] : chainIds;
+
   bool get hasChecklist => checklist.isNotEmpty;
 
   /// Whether the delegate may mark the task done now.
@@ -89,6 +102,8 @@ class TaskEntity extends Equatable {
     this.proofRequired = false,
     this.checklist = const [],
     this.requireAllChecklistItems = false,
+    this.organizationId = '',
+    this.chainIds = const [],
   });
 
   TaskEntity copyWith({
@@ -114,6 +129,7 @@ class TaskEntity extends Equatable {
     bool? proofRequired,
     List<TaskChecklistItem>? checklist,
     bool? requireAllChecklistItems,
+    List<String>? chainIds,
     bool clearImage = false,
     bool clearImageUrl = false,
     bool clearCompletion = false,
@@ -144,6 +160,8 @@ class TaskEntity extends Equatable {
       checklist: checklist ?? this.checklist,
       requireAllChecklistItems:
           requireAllChecklistItems ?? this.requireAllChecklistItems,
+      organizationId: organizationId,
+      chainIds: chainIds ?? this.chainIds,
     );
   }
 
@@ -171,5 +189,7 @@ class TaskEntity extends Equatable {
     proofRequired,
     checklist,
     requireAllChecklistItems,
+    organizationId,
+    chainIds,
   ];
 }
