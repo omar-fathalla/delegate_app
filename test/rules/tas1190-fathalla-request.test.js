@@ -7,6 +7,7 @@
  *   npm run test:rules:tas1190
  */
 const {describe, test, before, after, beforeEach} = require("node:test");
+const assert = require("node:assert/strict");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {serverTimestamp} = require("firebase/firestore");
@@ -142,6 +143,61 @@ describe("the app's papers request to the base chain", () => {
         await assertSucceeds(marked(uid));
       });
     }
+
+    // TAS-1202: the app writes the copy and the request in one transaction
+    // that stops when the copy is there.
+    describe("two people of the company send at once", () => {
+      const SENT = new Error("sent by other");
+      const tx = (uid, requestId, {wait, stamp} = {}) => {
+        const db = as(uid);
+        const copy = db.doc(`${CO}/delegates/${UID}`);
+        return db.runTransaction(async (t) => {
+          if ((await t.get(copy)).exists) throw SENT;
+          if (wait) await wait();
+          t.set(copy, {...delegate(uid), existingDelegate: true});
+          t.set(db.doc(`${CO}/requests/${requestId}`), request(uid, {uid: requestId}));
+        }).then(async () => {
+          if (stamp) await seed((d) => d.doc(`${CO}/delegates/${UID}`).update({delegateSource: "web"}));
+        });
+      };
+      const left = async () => {
+        let out;
+        await seed(async (db) => {
+          out = [(await db.collection(`${CO}/requests`).get()).docs.map((d) => d.id),
+            (await db.doc(`${CO}/delegates/${UID}`).get()).data().createdBy];
+        });
+        return out;
+      };
+
+      for (const stamp of [false, true]) {
+        test(`one request, same national ID (stamped by the server: ${stamp})`, async () => {
+          // Both have read «no copy» before either writes.
+          let waiting = 0;
+          let open;
+          const gate = new Promise((r) => { open = r; });
+          const wait = () => { if (++waiting >= 2) open(); return gate; };
+          const ends = await Promise.allSettled([
+            tx("sup", "r-sup", {wait, stamp}), tx("admin", "r-admin", {wait, stamp}),
+          ]);
+          const won = ends.findIndex((e) => e.status === "fulfilled");
+          assert.deepEqual(ends.map((e) => e.status).sort(), ["fulfilled", "rejected"]);
+          const uid = ["sup", "admin"][won];
+          assert.deepEqual(await left(), [[`r-${uid}`], uid]);
+        });
+      }
+
+      test("the second one stops at the read", async () => {
+        await assertSucceeds(tx("sup", "r-sup"));
+        await assert.rejects(tx("hr", "r-hr"), SENT);
+        assert.deepEqual(await left(), [["r-sup"], "sup"]);
+      });
+
+      test("a plain batch would have made two requests", async () => {
+        await assertSucceeds(tx("sup", "r-sup"));
+        await assertSucceeds(marked("admin"));
+        assert.equal((await left())[0].length, 2);
+      });
+    });
 
     test("another company's supervisor cannot", async () => {
       await assertFails(marked("otherSup"));

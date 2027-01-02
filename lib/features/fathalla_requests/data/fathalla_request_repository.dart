@@ -35,6 +35,10 @@ const kFathallaBadPhone = 'fathalla_bad_phone';
 const kFathallaJustRemoved = 'fathalla_just_removed';
 const kFathallaOldAccount = 'fathalla_old_account';
 
+/// TAS-1202: someone else of the company sent this delegate's papers while
+/// this form was open.
+const kFathallaSentByOther = 'fathalla_sent_by_other';
+
 /// TAS-1193: a delegate who already works in the company, to be sent to the
 /// base chain with the same uid.
 class FathallaExistingDelegate {
@@ -104,7 +108,7 @@ typedef FathallaDuplicateCheck =
     Future<Map<dynamic, dynamic>> Function(Map<String, dynamic> data);
 
 /// Sends a new delegate of the base chain for review, in the website's order
-/// (TAS-1190): duplicate check, receipt codes, files, then one batch with the
+/// (TAS-1190): duplicate check, receipt codes, files, then one write with the
 /// pending delegate and the request. Failures are thrown as
 /// [SubscriptionSubmitFailure].
 class FathallaRequestRepository {
@@ -370,12 +374,21 @@ class FathallaRequestRepository {
     await refuseInMaintenance();
     if (existing != null) {
       // As it is now: the form may be a draft from days ago.
-      final now = await existingDelegate(
-        org: ctx.organizationUID,
-        co: ctx.companyUID,
-        uid: existing.uid,
-        sourceOrg: existing.sourceOrg,
-      );
+      final FathallaExistingDelegate now;
+      try {
+        now = await existingDelegate(
+          org: ctx.organizationUID,
+          co: ctx.companyUID,
+          uid: existing.uid,
+          sourceOrg: existing.sourceOrg,
+        );
+      } on SubscriptionSubmitFailure catch (f) {
+        // The form opens only while there is no copy.
+        if (f.reason != kFathallaAlreadyThere) rethrow;
+        // An earlier try of this form may still hold its codes.
+        await codeRegistry.releaseAll(ids.request);
+        throw _sentByOther;
+      }
       info = info.withIdentityOf(now.info);
       // Nobody is billed for a delegate registered from the app, so «يخصم من
       // الشركة» would charge no one (TAS-1193).
@@ -433,10 +446,27 @@ class FathallaRequestRepository {
       now: Timestamp.now(),
       existing: existing != null,
     );
-    final batch = db.batch()
-      ..set(company.collection('delegates').doc(ids.delegate), docs.delegate)
-      ..set(requestRef, docs.request);
-    await commitRequest(batch, requestRef, undo: undo);
+    final copyRef = company.collection('delegates').doc(ids.delegate);
+    if (existing == null) {
+      final batch = db.batch()
+        ..set(copyRef, docs.delegate)
+        ..set(requestRef, docs.request);
+      await commitRequest(batch, requestRef, undo: undo);
+      return false;
+    }
+    // TAS-1202: two people of the company may send the same delegate at once.
+    // The copy is looked for and written in one step, so only one gets in.
+    await _confirmWrite(
+      () => db.runTransaction((tx) async {
+        if ((await tx.get(copyRef)).exists) throw _sentByOther;
+        tx
+          ..set(copyRef, docs.delegate)
+          ..set(requestRef, docs.request);
+      }, timeout: commitTimeout),
+      requestRef,
+      undo: undo,
+      onlyCopy: copyRef,
+    );
     return false;
   }
 
@@ -448,23 +478,58 @@ class FathallaRequestRepository {
     DocumentReference<Map<String, dynamic>> request, {
     required Future<void> Function() undo,
     SubscriptionSubmitFailure? unconfirmed,
+  }) => _confirmWrite(
+    batch.commit,
+    request,
+    undo: undo,
+    unconfirmed: unconfirmed,
+  );
+
+  /// [onlyCopy]: the delegate [write] creates only while it is missing.
+  Future<void> _confirmWrite(
+    Future<void> Function() write,
+    DocumentReference<Map<String, dynamic>> request, {
+    required Future<void> Function() undo,
+    SubscriptionSubmitFailure? unconfirmed,
+    DocumentReference<Map<String, dynamic>>? onlyCopy,
   }) async {
     try {
-      await batch.commit().timeout(commitTimeout);
+      await write().timeout(commitTimeout);
     } catch (e) {
-      debugPrint('TAS-1190 request batch failed: $e');
+      debugPrint('TAS-1190 request write failed: $e');
       final bool saved;
+      var sentByOther = false;
       try {
+        // Asked first: a transaction that landed without an answer runs again
+        // and finds its own copy.
         saved = await savedOnServer(
           request,
         ).timeout(const Duration(seconds: 15));
+        // The one who lost the race may get `permission-denied`: the rules see
+        // the winner's copy before the transaction does.
+        if (!saved && onlyCopy != null) {
+          sentByOther =
+              (await onlyCopy
+                      .get(fromServer)
+                      .timeout(const Duration(seconds: 15)))
+                  .exists;
+        }
       } catch (_) {
         throw unconfirmed ?? _unconfirmed;
       }
       if (saved) return;
-      // Timed out: the write is still queued on the phone and may land later,
-      // so its codes and files must stay.
-      if (e is TimeoutException) throw unconfirmed ?? _unconfirmed;
+      if (sentByOther) {
+        await undo();
+        throw _sentByOther;
+      }
+      // Timed out: the write may still land (a batch stays queued on the
+      // phone), so its codes and files must stay.
+      if (e is TimeoutException ||
+          (onlyCopy != null &&
+              e is FirebaseException &&
+              e.code == 'deadline-exceeded')) {
+        throw unconfirmed ?? _unconfirmed;
+      }
       await undo();
       await refuseInMaintenance();
       throw submitBatchFailure(e, 'الطلب ماتحفظش. جرّب تاني.');
@@ -488,6 +553,11 @@ class FathallaRequestRepository {
   static final _companyMissing = submitFailure(
     kFathallaCompanyMissing,
     'شركتك مش مسجلة في فتح الله.',
+  );
+
+  static final _sentByOther = submitFailure(
+    kFathallaSentByOther,
+    'مشرف تاني من شركتك بعت ورق المندوب ده لفتح الله قبلك. مسودتك محفوظة.',
   );
 
   static final _unconfirmed = submitFailure(
@@ -550,7 +620,9 @@ class FathallaRequestRepository {
   ) async {
     final ext = fathallaFileExtension(file.name);
     final prefix = file.secondOption ? 'cert_' : '';
-    final stamp = DateTime.now().millisecondsSinceEpoch;
+    // Micro: two senders of one delegate share the folder, and the one who is
+    // refused deletes their own files (TAS-1202).
+    final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = '$folder/$key/$prefix${key}_$stamp.$ext';
     final url = await store.upload(
       path,

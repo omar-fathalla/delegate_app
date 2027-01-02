@@ -353,7 +353,7 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
   }
 
   Future<void> _sendPapers() async {
-    final sent = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => FathallaRequestFormScreen(
           supervisor: widget.supervisor,
@@ -363,7 +363,8 @@ class _FathallaDelegateSectionState extends State<FathallaDelegateSection> {
         ),
       ),
     );
-    if ((sent ?? false) && mounted) await _load();
+    // Also when nothing was sent: someone else may have sent them (TAS-1202).
+    if (mounted) await _load();
   }
 
   Future<void> _run(FathallaAction action) async {

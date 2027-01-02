@@ -215,3 +215,46 @@ class _QueuedMetadata extends Fake implements SnapshotMetadata {
   @override
   bool get hasPendingWrites => true;
 }
+
+/// Everything goes to [db]; the transaction that writes a request goes through
+/// [onRequest] (the one before it reserves the receipt codes). Counts batches.
+class RacingFirestore extends Fake implements FirebaseFirestore {
+  RacingFirestore(this.db, this.onRequest);
+
+  final FakeFirebaseFirestore db;
+
+  /// Gets the real run; what it throws or never answers is the outcome.
+  Future<void> Function(Future<void> Function() run) onRequest;
+  int transactions = 0;
+  int batches = 0;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc(String path) => db.doc(path);
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      db.collection(path);
+
+  @override
+  Query<Map<String, dynamic>> collectionGroup(String path) =>
+      db.collectionGroup(path);
+
+  @override
+  WriteBatch batch() {
+    batches++;
+    return db.batch();
+  }
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> handler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) async {
+    transactions++;
+    if (transactions.isOdd) return db.runTransaction(handler);
+    late T result;
+    await onRequest(() async => result = await db.runTransaction(handler));
+    return result;
+  }
+}

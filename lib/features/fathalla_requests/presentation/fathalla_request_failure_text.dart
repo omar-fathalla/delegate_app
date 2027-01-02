@@ -24,6 +24,7 @@ String fathallaFailureText(
   kFathallaBadPhone => l10n.fatBadPhone,
   kFathallaJustRemoved => l10n.fatJustRemoved,
   kFathallaOldAccount => l10n.fatOldAccount,
+  kFathallaSentByOther => l10n.fatSentByOther,
   kFathallaFollowupUnconfirmed => l10n.fatFollowupUnconfirmed,
   // A staging upload that was not allowed.
   final r when r.startsWith('intent_') => storageIntentFailureText(

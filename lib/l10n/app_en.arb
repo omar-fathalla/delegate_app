@@ -12506,6 +12506,8 @@
   "@fatJustRemoved": {"description": "TAS-1193 papers of a delegate who already works in the company"},
   "fatOldAccount": "This delegate has another account in your company. Ask technical support to check it first.",
   "@fatOldAccount": {"description": "TAS-1193 papers of a delegate who already works in the company"},
+  "fatSentByOther": "Another supervisor in your company already sent this delegate's papers to Fathalla. Your draft is kept.",
+  "@fatSentByOther": {"description": "TAS-1202 two supervisors sent the same delegate"},
   "fatIdentityLocked": "As stored for the delegate; it is not changed here",
   "@fatIdentityLocked": {"description": "TAS-1193 papers of a delegate who already works in the company"},
   "fatWhereEdit": "Edit what?",
