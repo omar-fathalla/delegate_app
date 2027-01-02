@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
+import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:delegate_app/features/tasks/domain/task_chains.dart';
@@ -182,18 +183,12 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
     final copies = await Future.wait([
       for (final org in chainIds)
         if (org != organizationId)
-          _taskCollection(org)
-              .doc(taskId)
-              .get()
-              .then<DocumentSnapshot?>(
-                (snap) => snap.exists ? snap : null,
-                onError: (Object e) =>
-                    e is FirebaseException && e.code == 'permission-denied'
-                    ? null
-                    : throw e,
-              ),
+          nullIfRefused(_taskCollection(org).doc(taskId).get()),
     ]);
-    return copies.nonNulls.toList();
+    return [
+      for (final copy in copies.nonNulls)
+        if (copy.exists) copy,
+    ];
   }
 
   @override
@@ -224,11 +219,12 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
     String? adminId,
     String? adminRoleName,
   }) async {
-    // TAS-1194: company staff see their company's tasks of every chain. A
-    // task with a copy in several chains comes back once a chain; the lists
-    // show it once (same uid).
-    final Query source =
-        tasksAcrossChains(roleName: adminRoleName, companyId: companyId)
+    // TAS-1194: company staff see their company's tasks of every chain.
+    final acrossChains = tasksAcrossChains(
+      roleName: adminRoleName,
+      companyId: companyId,
+    );
+    final Query source = acrossChains
         ? firestore.collectionGroup('tasks')
         : _taskCollection(organizationId);
     Query query = source.where('companyId', isEqualTo: companyId);
@@ -252,6 +248,10 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       query = query.where('status', isEqualTo: status.name);
     }
 
+    if (acrossChains && limit != null) {
+      return _pageOfTasks(query, limit, lastDoc);
+    }
+
     query = _after(query, lastDoc);
 
     if (limit != null) {
@@ -260,6 +260,40 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
 
     final snapshot = await query.getResilient();
     return snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList();
+  }
+
+  /// TAS-1194: [limit] different tasks. A task comes back once for each chain
+  /// it is in, so one read of [limit] documents may hold a single task, too
+  /// short a list to scroll for more. Fewer than [limit] means the end.
+  Future<List<TaskModel>> _pageOfTasks(
+    Query query,
+    int limit,
+    dynamic lastDoc,
+  ) async {
+    final tasks = <String, TaskModel>{};
+    var before = switch (lastDoc) {
+      final DocumentSnapshot doc => doc.get('createdAt') as Timestamp,
+      final DateTime createdAt => Timestamp.fromDate(createdAt),
+      _ => null,
+    };
+    var size = limit;
+    while (true) {
+      // The copies of a task share one createdAt: the next read starts after
+      // all of them.
+      final next = before == null
+          ? query
+          : query.where('createdAt', isLessThan: before);
+      final docs = (await next.limit(size).getResilient()).docs;
+      for (final doc in docs) {
+        if (tasks.containsKey(doc.id)) continue;
+        tasks[doc.id] = TaskModel.fromFirestore(doc);
+        if (tasks.length == limit) return tasks.values.toList();
+      }
+      if (docs.length < size) return tasks.values.toList();
+      before = docs.last.get('createdAt') as Timestamp;
+      // Mostly copies: read bigger pieces instead of many small ones.
+      size = limit * 5;
+    }
   }
 
   @override
@@ -595,14 +629,11 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
   @override
   Future<void> deleteTask(String organizationId, String taskId) async {
     final ref = _taskCollection(organizationId).doc(taskId);
-    var imagePaths = <String>[];
-    var chainIds = const <String>[];
-    try {
-      final snap = await ref.get();
-      final data = snap.data() as Map<String, dynamic>?;
-      imagePaths = _pathsFromDoc(data);
-      chainIds = TaskModel.chainIdsFrom(data);
-    } catch (_) {}
+    // TAS-1194: the task names the chains of its other copies. When it cannot
+    // be read nothing is deleted, or they would stay behind unseen.
+    final data = (await ref.get()).data() as Map<String, dynamic>?;
+    final imagePaths = _pathsFromDoc(data);
+    final chainIds = TaskModel.chainIdsFrom(data);
     // Proof storage deletes are performed by onTaskDeleted (admin SDK);
     // the sender cannot delete another user's proof objects. Drop the
     // task document first so the trigger sees the remaining proof docs.

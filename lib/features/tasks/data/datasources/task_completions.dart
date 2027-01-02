@@ -2,6 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:flutter/foundation.dart';
 
+/// TAS-1194: [read] of a task's copy in one chain, null when the rules refuse
+/// it. A copy that is gone (an old version deletes its own only) is refused,
+/// not answered as missing, and must not hide the other chains' copies.
+Future<T?> nullIfRefused<T>(Future<T> read) => read.then<T?>(
+  (value) => value,
+  onError: (Object e) =>
+      e is FirebaseException && e.code == 'permission-denied' ? null : throw e,
+);
+
 /// TAS-368: each recipient's own progress on a shared task («الكل»).
 ///
 /// A shared task is one document for the whole company, so a delegate who
@@ -111,13 +120,15 @@ class TaskCompletions {
     }
     final pages = await Future.wait([
       for (final org in chainIds)
-        _col(
-          org,
-          taskId,
-        ).where('status', isEqualTo: TaskStatus.completed.name).get(),
+        nullIfRefused(
+          _col(
+            org,
+            taskId,
+          ).where('status', isEqualTo: TaskStatus.completed.name).get(),
+        ),
     ]);
     return {
-      for (final page in pages)
+      for (final page in pages.nonNulls)
         for (final doc in page.docs) doc.id,
     }.length;
   }

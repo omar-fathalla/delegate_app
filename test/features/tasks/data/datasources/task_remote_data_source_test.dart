@@ -134,6 +134,64 @@ void main() {
       expect(await read('oG', made.uid), isNull);
     });
 
+    test(
+      'a page holds different tasks, however many copies each has',
+      () async {
+        for (var i = 0; i < 5; i++) {
+          for (final org in ['o1', 'o2', 'o3', 'o4']) {
+            await fakeFirestore
+                .doc('organizations/$org/tasks/t$i')
+                .set(
+                  TaskModel.fromEntity(
+                    tTaskModel.copyWith(createdAt: DateTime(2026, 1, 10 - i)),
+                  ).toFirestore(),
+                );
+          }
+        }
+        Future<List<TaskModel>> page(DateTime? after) =>
+            dataSource.getAdminTasks(
+              'o1',
+              'company123',
+              limit: 2,
+              lastDoc: after,
+              adminId: 'admin123',
+              adminRoleName: 'admin',
+            );
+        final pages = <List<String>>[];
+        DateTime? after;
+        do {
+          final tasks = await page(after);
+          pages.add([for (final t in tasks) t.uid]);
+          after = tasks.length < 2 ? null : tasks.last.createdAt;
+        } while (after != null);
+        expect(pages, [
+          ['t0', 't1'],
+          ['t2', 't3'],
+          ['t4'],
+        ]);
+      },
+    );
+
+    test('nothing is deleted when the task cannot be read', () async {
+      final guarded = FakeFirebaseFirestore(
+        securityRules: '''
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /organizations/{org}/tasks/{task} {
+      allow write: if true;
+      allow read: if false;
+    }
+  }
+}''',
+      );
+      await guarded.doc('organizations/oF/tasks/t').set({'title': 'x'});
+      await expectLater(
+        TaskRemoteDataSourceImpl(firestore: guarded).deleteTask('oF', 't'),
+        throwsA(anything),
+      );
+      expect(guarded.dump(), contains('"title": "x"'));
+    });
+
     test('a proof knows its chain', () async {
       await fakeFirestore.doc('organizations/oG/tasks/t/proofs/d').set({
         'uploadedBy': 'd',

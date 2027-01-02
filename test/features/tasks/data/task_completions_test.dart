@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -72,6 +73,18 @@ void main() {
         2,
       );
       expect(await comp.completedCountAcross(chainIds: ['o1'], taskId: 't'), 1);
+    });
+
+    test('a refused copy is empty, another error is an error', () async {
+      Future<int> fails(String code) => Future.error(
+        FirebaseException(plugin: 'cloud_firestore', code: code),
+      );
+      expect(await nullIfRefused(fails('permission-denied')), isNull);
+      expect(await nullIfRefused(Future.value(3)), 3);
+      await expectLater(
+        nullIfRefused(fails('unavailable')),
+        throwsA(isA<FirebaseException>()),
+      );
     });
 
     test('own progress is the furthest one', () async {

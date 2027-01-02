@@ -1,10 +1,12 @@
 import 'package:delegate_app/features/tasks/data/datasources/task_remote_data_source.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
+import 'package:delegate_app/features/tasks/domain/entities/task_proof.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/admin_tasks_bloc.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/admin_tasks_state.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_state.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_screen.dart';
+import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +67,7 @@ void main() {
     required String role,
     String company = 'c1',
     String? profileId,
+    Map<String, TaskProof> own = const {},
   }) async {
     // TAS-368 added a fact on shared tasks; keep the whole page on screen.
     tester.view.physicalSize = const Size(1080, 4000);
@@ -73,7 +76,7 @@ void main() {
     final proofs = _MockProofs();
     when(
       () => proofs.getTaskProof(any(), any(), any()),
-    ).thenAnswer((_) async => null);
+    ).thenAnswer((i) async => own[i.positionalArguments.first]);
     when(
       () => proofs.listTaskProofs(any(), any()),
     ).thenAnswer((_) async => const []);
@@ -176,5 +179,33 @@ void main() {
     expect(attach, findsOneWidget);
     verify(() => proofs.getTaskProof('o1', 't1', 'del-1')).called(1);
     verifyNever(() => proofs.getTaskProof(any(), any(), 'prof-2'));
+  });
+
+  testWidgets('own photos sent in another chain show, from that chain', (
+    tester,
+  ) async {
+    const path = 'task_proof/c1/del-2/proof_del-2_1.jpg';
+    await pump(
+      tester,
+      t: task(assignedTo: 'all').copyWith(chainIds: ['o1', 'o2']),
+      uid: 'del-2',
+      role: 'delegate',
+      own: const {
+        'o2': TaskProof(
+          uploaderUid: 'del-2',
+          imagePaths: [path],
+          organizationId: 'o2',
+        ),
+      },
+    );
+    await tester.pump();
+    final picker = tester.widget<TaskImagePickerList>(
+      find.byType(TaskImagePickerList),
+    );
+    expect(picker.initialPaths, [path]);
+    expect(picker.organizationId, 'o2');
+    // Let the photo's retries run out.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 }

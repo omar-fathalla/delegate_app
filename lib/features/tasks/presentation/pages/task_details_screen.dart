@@ -102,6 +102,13 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   int _imageViewEpoch = 0;
   List<TaskProof> _visibleProofs = const [];
   List<String> _ownProofPaths = [];
+
+  /// TAS-1194: the chain that holds the viewer's own proof, null while there
+  /// is none. Someone in two of the task's chains did the work once, so their
+  /// photos and progress go on where they started.
+  String? _ownProofChain;
+
+  String get _ownOrg => _ownProofChain ?? widget.organizationId;
   List<String> _savedOwnProofPaths = [];
   final List<String> _sessionProofUploads = [];
   bool _proofUploading = false;
@@ -287,10 +294,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   TaskRemoteDataSource get _proofs =>
       widget.proofSource ?? di.sl<TaskRemoteDataSource>();
 
-  TaskImageStorage get _proofStorage => TaskImageStorage.proof(
-    organizationId: widget.organizationId,
-    taskId: _task.uid,
-  );
+  TaskImageStorage get _proofStorage =>
+      TaskImageStorage.proof(organizationId: _ownOrg, taskId: _task.uid);
 
   TaskImageFetcher get _proofFetcher => TaskImageFetcher.proof();
 
@@ -350,9 +355,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       if (_canViewAllProofs) {
         final all = [
           for (final page in await Future.wait([
-            for (final org in _chains) _proofs.listTaskProofs(org, _task.uid),
+            for (final org in _chains)
+              org == widget.organizationId
+                  ? _proofs.listTaskProofs(org, _task.uid)
+                  : nullIfRefused(_proofs.listTaskProofs(org, _task.uid)),
           ]))
-            ...page,
+            ...?page,
         ];
         if (!mounted) return;
         final own = [
@@ -368,19 +376,27 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           _ownProofPaths = own.isEmpty
               ? []
               : List<String>.from(own.first.imagePaths);
+          _ownProofChain = own.isEmpty || own.first.organizationId.isEmpty
+              ? null
+              : own.first.organizationId;
           _savedOwnProofPaths = List<String>.from(_ownProofPaths);
           _proofViewEpoch++;
         });
         return;
       }
       if (uid == null || uid.isEmpty) return;
-      final mine = await _proofs.getTaskProof(
-        widget.organizationId,
-        _task.uid,
-        uid,
-      );
+      final found = await Future.wait([
+        for (final org in {widget.organizationId, ..._chains})
+          org == widget.organizationId
+              ? _proofs.getTaskProof(org, _task.uid, uid)
+              : nullIfRefused(_proofs.getTaskProof(org, _task.uid, uid)),
+      ]);
+      final mine = found.nonNulls.where((p) => !p.isEmpty).firstOrNull;
       if (!mounted) return;
       setState(() {
+        _ownProofChain = mine == null || mine.organizationId.isEmpty
+            ? null
+            : mine.organizationId;
         _visibleProofs = const [];
         _ownProofPaths = List<String>.from(mine?.imagePaths ?? const []);
         _savedOwnProofPaths = List<String>.from(_ownProofPaths);
@@ -406,7 +422,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     if (uid == null) return false;
     try {
       await _proofs.saveTaskProof(
-        organizationId: widget.organizationId,
+        organizationId: _ownOrg,
         taskId: _task.uid,
         uploaderUid: uid,
         imagePaths: List<String>.from(_ownProofPaths),
@@ -571,10 +587,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       // save puts the task back (see the BlocListener in build).
       _revertTo = _task;
       context.read<DelegateTasksBloc>().add(
-        UpdateTaskRequestedDelegate(
-          organizationId: widget.organizationId,
-          task: updatedTask,
-        ),
+        UpdateTaskRequestedDelegate(organizationId: _ownOrg, task: updatedTask),
       );
     }
 
@@ -1510,7 +1523,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           label: ownLabel ? l10n.taskProofTitle : '',
           child: TaskImagePickerList(
             key: ValueKey('proof-edit-$_proofViewEpoch'),
-            organizationId: widget.organizationId,
+            organizationId: _ownOrg,
             companyId: _task.companyId,
             initialPaths: _ownProofPaths,
             initialTaskId: _task.uid,
@@ -1554,7 +1567,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
             ),
             imagePaths: _ownProofPaths,
             taskId: _task.uid,
-            organizationId: widget.organizationId,
+            organizationId: _ownOrg,
             fetcher: _proofFetcher,
           ),
         ),
