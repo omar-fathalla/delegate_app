@@ -14317,4 +14317,109 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fatWhereAllDelete => 'حذف نهائي من الشركة، ومنها فتح الله';
+
+  @override
+  String get inviteSignupTitle => 'حساب مشرف جديد';
+
+  @override
+  String inviteSignupIntro(String company) {
+    return '$company بتدعوك تبقى مشرف على تسهيل.';
+  }
+
+  @override
+  String get invitePhone => 'رقم موبايلك';
+
+  @override
+  String get inviteSendCode => 'ابعتلي الكود';
+
+  @override
+  String get inviteResendCode => 'ابعت كود تاني';
+
+  @override
+  String get inviteCodeSentWhatsApp =>
+      'بعتنالك كود من 6 أرقام على واتساب، صالح 10 دقايق.';
+
+  @override
+  String get inviteCodeSentSms =>
+      'بعتنالك كود من 6 أرقام في رسالة SMS، صالح 10 دقايق.';
+
+  @override
+  String get inviteCode => 'كود التأكيد';
+
+  @override
+  String get inviteCodeRequired => 'اكتب الكود، 6 أرقام.';
+
+  @override
+  String get inviteNameRequired => 'اكتب اسمك.';
+
+  @override
+  String get invitePasswordMismatch => 'الباسوردين مش زي بعض.';
+
+  @override
+  String get inviteSave => 'اعمل الحساب';
+
+  @override
+  String get inviteSaving => 'بنعمل الحساب…';
+
+  @override
+  String get inviteSignupDoneTitle => 'حسابك جاهز';
+
+  @override
+  String inviteSignupDone(String phone) {
+    return 'ادخل برقم $phone والباسورد اللي كتبته.';
+  }
+
+  @override
+  String get inviteSignupWeb => 'بنفتح صفحة التسجيل.';
+
+  @override
+  String get inviteSignupOpenWeb => 'افتح صفحة التسجيل';
+
+  @override
+  String get inviteErrorUsed => 'الدعوة دي اتستخدمت قبل كده.';
+
+  @override
+  String get inviteErrorExpired => 'الدعوة دي مابقتش صالحة. اطلب دعوة جديدة.';
+
+  @override
+  String get inviteErrorNotFound => 'الدعوة مش موجودة.';
+
+  @override
+  String get inviteErrorCodeWrong => 'الكود غلط.';
+
+  @override
+  String get inviteErrorCodeExpired => 'الكود انتهى. اطلب كود جديد.';
+
+  @override
+  String get inviteErrorCodeLocked => 'محاولات غلط كتير. اطلب كود جديد.';
+
+  @override
+  String get inviteErrorRateLimited => 'محاولات كتير. جرّب تاني بعد ساعة.';
+
+  @override
+  String get inviteErrorPhoneTaken => 'الرقم ده عليه حساب قبل كده.';
+
+  @override
+  String get inviteErrorWeakPassword => 'استخدم باسورد 8 حروف على الأقل.';
+
+  @override
+  String get inviteErrorSendFailed =>
+      'ماقدرناش نبعت الكود. جرّب تاني بعد شوية.';
+
+  @override
+  String get inviteErrorSignIn =>
+      'ماقدرناش نكمّل بالباسورد ده. جرّب تاني أو كلّم الدعم.';
+
+  @override
+  String get inviteErrorNetwork => 'الاتصال بالنت ضعيف أو مقطوع. جرّب تاني.';
+
+  @override
+  String get inviteErrorGeneric => 'ماقدرناش نكمّل التسجيل. جرّب تاني.';
+
+  @override
+  String get resetSentLinkOrCode =>
+      'لو الرقم ده مسجّل، هيوصلك لينك على الإيميل، أو كود على الموبايل لو حسابك من غير إيميل.';
+
+  @override
+  String get resetHaveCode => 'عندي كود';
 }

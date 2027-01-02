@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -189,7 +190,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                         ? companySupervisorName
                         : 'مشرف الشركة'),
               'phoneNumber': phone,
-              'email': (sData['email'] as String?)?.trim() ?? '',
+              'email': shownEmail(sData['email']),
               'companyName': companyName,
             });
           }
@@ -221,7 +222,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                         ? companySupervisorName
                         : 'مشرف الشركة'),
               'phoneNumber': cleanPhone,
-              'email': (sData['email'] as String?)?.trim() ?? '',
+              'email': shownEmail(sData['email']),
               'companyName': companyName,
             });
           }
@@ -313,8 +314,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                         ? name
                         : companySupervisorName,
                     'phoneNumber': phone.isNotEmpty ? phone : companyPhone,
-                    'email':
-                        (adminData['email'] as String?)?.trim() ?? companyEmail,
+                    'email': shownEmail(adminData['email'] ?? companyEmail),
                     'companyName': companyName,
                   });
                 }
@@ -398,7 +398,7 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                 ...uData,
                 'displayName': name,
                 'phoneNumber': companyPhone,
-                'email': (uData['email'] as String?)?.trim() ?? companyEmail,
+                'email': shownEmail(uData['email'] ?? companyEmail),
                 'companyName': companyName,
               });
             }

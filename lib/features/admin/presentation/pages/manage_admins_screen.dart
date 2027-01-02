@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -642,7 +643,7 @@ class _AdminCard extends StatelessWidget {
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  if (admin.email.isNotEmpty) ...[
+                  if (shownEmail(admin.email).isNotEmpty) ...[
                     const SizedBox(height: 1),
                     Text(
                       admin.email,
@@ -714,7 +715,9 @@ class _AdminCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final nameController = TextEditingController(text: admin.displayName);
     final phoneController = TextEditingController(text: admin.phoneNumber);
-    final emailController = TextEditingController(text: admin.email);
+    final emailController = TextEditingController(
+      text: shownEmail(admin.email),
+    );
     final formKey = GlobalKey<FormState>();
 
     showDialog(
@@ -766,7 +769,13 @@ class _AdminCard extends StatelessWidget {
                     admin: AdminUser(
                       uid: admin.uid,
                       phoneNumber: phoneController.text.trim(),
-                      email: emailController.text.trim(),
+                      // TAS-1207: left empty, an account invited by phone
+                      // keeps its internal sign-in email.
+                      email:
+                          emailController.text.trim().isEmpty &&
+                              isInternalLoginEmail(admin.email)
+                          ? admin.email
+                          : emailController.text.trim(),
                       displayName: nameController.text.trim(),
                       role: admin.role,
                       createdAt: admin.createdAt,

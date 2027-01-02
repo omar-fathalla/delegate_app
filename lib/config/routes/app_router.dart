@@ -4,6 +4,8 @@ import 'package:delegate_app/core/services/push_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/config/routes/role_route_guard.dart';
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
+import 'package:delegate_app/features/auth/presentation/pages/invite_signup_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
@@ -96,6 +98,20 @@ final appRouter = GoRouter(
     // bookmarks land on the one M3 login screen. The forced-update redirect
     // above still runs first.
     GoRoute(path: '/hr/login', redirect: (context, state) => '/login'),
+    // TAS-1207: the link of a supervisor invite (App Link / Universal Link).
+    GoRoute(
+      path: InviteLinks.path,
+      pageBuilder: (context, state) {
+        final inviteId = state.uri.queryParameters['inviteId'] ?? '';
+        return AppMotionPage.fade(
+          state: state,
+          child: InviteSignupScreen(
+            key: ValueKey(inviteId),
+            inviteId: inviteId,
+          ),
+        );
+      },
+    ),
     GoRoute(
       path: '/home',
       pageBuilder: (context, state) {

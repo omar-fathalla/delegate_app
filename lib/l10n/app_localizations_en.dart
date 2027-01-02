@@ -14450,4 +14450,114 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get fatWhereAllDelete =>
       'Removed from the company for good, Fathalla included';
+
+  @override
+  String get inviteSignupTitle => 'New supervisor account';
+
+  @override
+  String inviteSignupIntro(String company) {
+    return '$company invited you to be a supervisor on Tashil.';
+  }
+
+  @override
+  String get invitePhone => 'Your mobile number';
+
+  @override
+  String get inviteSendCode => 'Send me the code';
+
+  @override
+  String get inviteResendCode => 'Send another code';
+
+  @override
+  String get inviteCodeSentWhatsApp =>
+      'We sent a 6-digit code on WhatsApp. It works for 10 minutes.';
+
+  @override
+  String get inviteCodeSentSms =>
+      'We sent a 6-digit code by SMS. It works for 10 minutes.';
+
+  @override
+  String get inviteCode => 'Confirmation code';
+
+  @override
+  String get inviteCodeRequired => 'Enter the 6-digit code.';
+
+  @override
+  String get inviteNameRequired => 'Enter your name.';
+
+  @override
+  String get invitePasswordMismatch => 'The passwords do not match.';
+
+  @override
+  String get inviteSave => 'Create the account';
+
+  @override
+  String get inviteSaving => 'Creating the account…';
+
+  @override
+  String get inviteSignupDoneTitle => 'Your account is ready';
+
+  @override
+  String inviteSignupDone(String phone) {
+    return 'Sign in with $phone and the password you chose.';
+  }
+
+  @override
+  String get inviteSignupWeb => 'Opening the sign-up page.';
+
+  @override
+  String get inviteSignupOpenWeb => 'Open the sign-up page';
+
+  @override
+  String get inviteErrorUsed => 'This invitation was already used.';
+
+  @override
+  String get inviteErrorExpired =>
+      'This invitation no longer works. Ask for a new one.';
+
+  @override
+  String get inviteErrorNotFound => 'This invitation does not exist.';
+
+  @override
+  String get inviteErrorCodeWrong => 'The code is wrong.';
+
+  @override
+  String get inviteErrorCodeExpired => 'The code expired. Ask for a new one.';
+
+  @override
+  String get inviteErrorCodeLocked =>
+      'Too many wrong tries. Ask for a new code.';
+
+  @override
+  String get inviteErrorRateLimited => 'Too many tries. Try again in an hour.';
+
+  @override
+  String get inviteErrorPhoneTaken => 'This number already has an account.';
+
+  @override
+  String get inviteErrorWeakPassword =>
+      'Use a password of at least 8 characters.';
+
+  @override
+  String get inviteErrorSendFailed =>
+      'We could not send the code. Try again in a while.';
+
+  @override
+  String get inviteErrorSignIn =>
+      'We could not finish with this password. Try again or contact support.';
+
+  @override
+  String get inviteErrorNetwork =>
+      'The connection is weak or offline. Try again.';
+
+  @override
+  String get inviteErrorGeneric =>
+      'We could not finish the sign-up. Try again.';
+
+  @override
+  String get resetSentLinkOrCode =>
+      'If this number is registered, you will get a link by email, or a code on your phone if your account has no email.';
+
+  @override
+  String get resetHaveCode => 'I have a code';
 }

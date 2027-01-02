@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/invite_signup.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:intl/intl.dart' hide TextDirection, Bidi;
@@ -1084,11 +1085,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _currentUser?.displayName ??
         '';
     final displayName = rawName.isNotEmpty ? rawName : l10n.defaultUserName;
-    final String email =
-        _firestoreUserData?['email'] ??
-        delegate?.email ??
-        _currentUser?.email ??
-        '';
+    final String email = shownEmail(
+      _firestoreUserData?['email'] ?? delegate?.email ?? _currentUser?.email,
+    );
     final String phone =
         _firestoreUserData?['phoneNumber'] ??
         delegate?.phoneNumber ??
