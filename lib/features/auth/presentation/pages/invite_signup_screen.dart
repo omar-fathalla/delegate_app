@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/features/auth/data/invite_signup_api.dart';
 import 'package:delegate_app/features/auth/domain/invite_signup.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/tashil_m3.dart';
@@ -204,7 +206,7 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
             child: switch (_step) {
               _Step.loading => const Padding(
                 padding: EdgeInsets.all(TashilSpacing.xxl),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: TashilLoadingIndicator()),
               ),
               _Step.form => _form(l10n),
               _Step.web => _result(
@@ -310,6 +312,7 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
               ),
               gap,
             ],
+            const RequiredFieldsNote(),
             TextFormField(
               key: const Key('invite_phone'),
               initialValue: invite.phone,
@@ -340,7 +343,7 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
                 textDirection: TextDirection.ltr,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [LengthLimitingTextInputFormatter(6)],
-                decoration: InputDecoration(labelText: l10n.inviteCode),
+                decoration: InputDecoration(labelText: '${l10n.inviteCode} *'),
                 validator: (v) =>
                     RegExp(r'^[\d٠-٩]{6}$').hasMatch((v ?? '').trim())
                     ? null
@@ -353,7 +356,7 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
               controller: _name,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.name],
-              decoration: InputDecoration(labelText: l10n.fullName),
+              decoration: InputDecoration(labelText: '${l10n.fullName} *'),
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? l10n.inviteNameRequired : null,
             ),
@@ -366,7 +369,7 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
               decoration: InputDecoration(
-                labelText: l10n.password,
+                labelText: '${l10n.password} *',
                 suffixIcon: eye,
               ),
               validator: (v) => (v ?? '').length < _minPassword
@@ -380,7 +383,9 @@ class _InviteSignupScreenState extends State<InviteSignupScreen> {
               obscureText: _hidden,
               textDirection: TextDirection.ltr,
               textInputAction: TextInputAction.done,
-              decoration: InputDecoration(labelText: l10n.confirmPassword),
+              decoration: InputDecoration(
+                labelText: '${l10n.confirmPassword} *',
+              ),
               validator: (v) =>
                   v == _password.text ? null : l10n.invitePasswordMismatch,
               onFieldSubmitted: (_) => _save(),
