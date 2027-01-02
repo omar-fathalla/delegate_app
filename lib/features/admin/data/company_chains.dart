@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
@@ -118,6 +119,27 @@ class CompanyChainCatalog {
     return out;
   }
 }
+
+/// TAS-1210: a company must not see the other chains on the system, so a
+/// chain it is not in is found only by typing its whole name: the stored name
+/// or the Arabic / English display name. Case, spacing and the usual Arabic
+/// spelling variants are ignored; a part of the name never matches.
+bool matchesFullChainName(CompanyChainOption chain, String query) {
+  final q = _chainNameKey(query);
+  if (q.isEmpty) return false;
+  return q == _chainNameKey(chain.name) ||
+      q == _chainNameKey(chainDisplayName(chain.name, isArabic: true)) ||
+      q == _chainNameKey(chainDisplayName(chain.name, isArabic: false));
+}
+
+String _chainNameKey(String name) => name
+    .toLowerCase()
+    .replaceAll(RegExp('[\\u064B-\\u065F\\u0640]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 /// Alphabetical, case-insensitive, stable on uid.
 int compareChainNames(CompanyChainOption a, CompanyChainOption b) {

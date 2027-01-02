@@ -599,10 +599,12 @@ service firebase.storage {
       allow read: if (canAccessWebIdDocs(compId)
         || orgAdminOwnsCompany(orgId, compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)));
-      allow delete: if (canAccessWebIdDocs(compId)
-        || (isNonAnonymous() && storageIsSelf(delegateUid)));
-      allow create, update: if (canAccessWebIdDocs(compId)
-        || (isNonAnonymous() && storageIsSelf(delegateUid)))
+      // TAS-1201: the delegate reads its own papers here and never writes
+      // them, before or after the review. No app version and no web page
+      // uploads here as the delegate (its own re-uploads go to
+      // delegate_documents/{uid}/); company staff and the web functions do.
+      allow delete: if canAccessWebIdDocs(compId);
+      allow create, update: if canAccessWebIdDocs(compId)
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
     // Storage ORs overlapping matches, so this residual must not also
